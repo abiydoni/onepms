@@ -1,0 +1,372 @@
+<?php
+
+use CodeIgniter\Router\RouteCollection;
+
+/**
+ * @var RouteCollection $routes
+ */
+$routes->get('/', 'Home::index');
+$routes->get('login-as-admin', 'Home::loginAsAdmin');
+$routes->get('logout', 'Home::logout');
+$routes->post('login/auth', 'LoginController::auth');
+$routes->get('home/setLang/(:segment)', 'Home::setLang/$1');
+
+
+// ---------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------
+$routes->group('dashboard', function ($routes) {
+    $routes->get('hotel-news', 'DashboardController::hotelNews');
+    $routes->get('global-event', 'DashboardController::globalEvent');
+    $routes->get('policy-update', 'DashboardController::policyUpdate');
+    $routes->get('room-statistics', 'DashboardController::roomStatistics');
+    $routes->get('revenue-stats', 'DashboardController::revenueStats');
+    $routes->get('occupancy-rate', 'DashboardController::occupancyRate');
+    $routes->get('daily-chart', 'DashboardController::dailyChart');
+    $routes->get('monthly-trend', 'DashboardController::monthlyTrend');
+});
+
+// ---------------------------------------------------------------
+// Accounting
+// ---------------------------------------------------------------
+$routes->group('accounting', function ($routes) {
+    $routes->get('audit', 'Accounting\AuditController::index');
+    $routes->post('audit/run', 'Accounting\AuditController::runAudit');
+    
+    $routes->get('folio',       'Accounting\FolioController::index');
+    $routes->get('inventory',   'Accounting\InventoryController::index');
+    $routes->get('ar',          'Accounting\ARController::index');
+    $routes->get('ap',          'Accounting\APController::index');
+    $routes->get('cashier',     'Accounting\CashierController::index');
+    $routes->get('income-audit','Accounting\IncomeAuditController::index');
+    $routes->get('gl',          'Accounting\GLController::index');
+});
+
+// ---------------------------------------------------------------
+// Setup → Users
+// ---------------------------------------------------------------
+$routes->group('setup/users', function ($routes) {
+    // User List (pms_users)
+    $routes->get('list',              'Setup\UserController::index');
+    $routes->get('list/create',       'Setup\UserController::create');
+    $routes->post('list/store',       'Setup\UserController::store');
+    $routes->get('list/edit/(:num)',  'Setup\UserController::edit/$1');
+    $routes->post('list/update/(:num)','Setup\UserController::update/$1');
+    $routes->post('list/delete/(:num)','Setup\UserController::delete/$1');
+    $routes->post('list/toggle/(:num)','Setup\UserController::toggle/$1');
+
+    // User Roles (assign roles to users)
+    $routes->get('roles',             'Setup\UserRoleController::index');
+    $routes->get('roles/(:num)',      'Setup\UserRoleController::show/$1');
+    $routes->post('roles/assign',     'Setup\UserRoleController::assign');
+    $routes->post('roles/revoke',     'Setup\UserRoleController::revoke');
+
+    // Permissions & Roles (pms_roles + permission matrix)
+    $routes->get('permissions',                     'Setup\PermissionController::index');
+    $routes->post('permissions/store-role',         'Setup\PermissionController::storeRole');
+    $routes->post('permissions/update-role/(:num)', 'Setup\PermissionController::updateRole/$1');
+    $routes->post('permissions/delete-role/(:num)', 'Setup\PermissionController::deleteRole/$1');
+    $routes->get('permissions/show',                'Setup\PermissionController::showDefault');
+    $routes->get('permissions/show/(:num)',         'Setup\PermissionController::show/$1');
+    $routes->post('permissions/apply-default/(:num)', 'Setup\PermissionController::applyDefault/$1');
+    $routes->post('permissions/sync',               'Setup\PermissionController::sync');
+});
+
+// ---------------------------------------------------------------
+// Setup → System
+// ---------------------------------------------------------------
+$routes->group('setup/system', function ($routes) {
+
+    // Menu Manager (modules, sub-menus, items)
+    $routes->get('menus',               'Setup\MenuController::index');
+    $routes->post('menus/module/store', 'Setup\MenuController::storeModule');
+    $routes->post('menus/module/update/(:num)', 'Setup\MenuController::updateModule/$1');
+    $routes->post('menus/module/delete/(:num)', 'Setup\MenuController::deleteModule/$1');
+    $routes->post('menus/submenu/store', 'Setup\MenuController::storeSubMenu');
+    $routes->post('menus/submenu/update/(:num)', 'Setup\MenuController::updateSubMenu/$1');
+    $routes->post('menus/submenu/delete/(:num)', 'Setup\MenuController::deleteSubMenu/$1');
+    $routes->post('menus/item/store',   'Setup\MenuController::storeItem');
+    $routes->post('menus/item/update/(:num)', 'Setup\MenuController::updateItem/$1');
+    $routes->post('menus/item/delete/(:num)', 'Setup\MenuController::deleteItem/$1');
+
+    // Logs
+    $routes->post('logs/clear', 'Setup\LogController::clear');
+
+    // Backup
+    $routes->post('backup/generate', 'Setup\BackupController::generate');
+    $routes->get('backup/download',  'Setup\BackupController::download');
+    $routes->post('backup/restore',  'Setup\BackupController::restore');
+    $routes->post('backup/delete',   'Setup\BackupController::delete');
+});// ---------------------------------------------------------------
+// Front Office
+// ---------------------------------------------------------------
+$routes->group('front-office', function ($routes) {
+    $routes->get('guest',                         'FrontOffice\GuestController::index');
+    $routes->post('guest/store',                  'FrontOffice\GuestController::store');
+    $routes->post('guest/update/(:num)',          'FrontOffice\GuestController::update/$1');
+    $routes->post('guest/toggle-blacklist/(:num)','FrontOffice\GuestController::toggleBlacklist/$1');
+    $routes->post('guest/delete/(:num)',          'FrontOffice\GuestController::delete/$1');
+    $routes->get('reservation', 'FrontOffice\ReservationController::index');
+    $routes->get('reservation/create', 'FrontOffice\ReservationController::create');
+    $routes->get('reservation/(:num)', 'FrontOffice\ReservationController::show/$1');
+    $routes->post('reservation/store', 'FrontOffice\ReservationController::store');
+    $routes->get('reservation/available-rooms/(:num)', 'FrontOffice\ReservationController::getAvailableRooms/$1');
+    $routes->get('reservation/availability-check',     'FrontOffice\ReservationController::availabilityCheck');
+    $routes->post('reservation/assign-room', 'FrontOffice\ReservationController::assignRoom');
+    $routes->post('reservation/update-room/(:num)', 'FrontOffice\ReservationController::updateRoom/$1');
+    $routes->post('reservation/check-in/(:num)', 'FrontOffice\ReservationController::checkIn/$1');
+    $routes->post('reservation/check-out/(:num)', 'FrontOffice\ReservationController::checkOut/$1');
+    $routes->post('reservation/cancel/(:num)', 'FrontOffice\ReservationController::cancel/$1');
+    $routes->post('reservation/no-show/(:num)', 'FrontOffice\ReservationController::markNoShow/$1');
+    $routes->post('reservation/restore/(:num)', 'FrontOffice\ReservationController::restore/$1');
+    
+    $routes->get('folio',                         'FrontOffice\FolioController::index');
+    $routes->get('folio/(:num)',                  'FrontOffice\FolioController::show/$1');
+    $routes->get('folio/invoice/(:num)',          'FrontOffice\FolioController::invoice/$1');
+    $routes->post('folio/post-charge',            'FrontOffice\FolioController::postCharge');
+    $routes->post('folio/post-room-charge/(:num)','FrontOffice\FolioController::postRoomCharge/$1');
+    $routes->post('folio/add-payment',            'FrontOffice\FolioController::addPayment');
+    $routes->post('folio/transfer-item',          'FrontOffice\FolioController::transferItem');
+    $routes->post('folio/void-item/(:num)',       'FrontOffice\FolioController::voidItem/$1');
+    $routes->post('folio/save-notes/(:num)',      'FrontOffice\FolioController::saveNotes/$1');
+
+    $routes->get('guest/search-ajax',             'FrontOffice\GuestController::searchAjax');
+    $routes->post('guest/store-ajax',             'FrontOffice\GuestController::storeAjax');
+    $routes->get('check-in',                      'FrontOffice\CheckInController::index');
+    $routes->post('check-in/walk-in-store',       'FrontOffice\CheckInController::walkInStore');
+    $routes->get('cashier',                       'FrontOffice\FolioController::index');
+
+    // Group CI (Kedatangan Grup, Rooming List, Check-In Grup, Check-Out Grup)
+    $routes->get('group-arrival',                       'FrontOffice\GroupCiController::arrival');
+    $routes->get('group-rooming-list',                  'FrontOffice\GroupCiController::roomingList');
+    $routes->post('group-rooming-list/save',            'FrontOffice\GroupCiController::saveRoomingList');
+    $routes->post('group-rooming-list/auto-assign/(:num)', 'FrontOffice\GroupCiController::autoAssignVr/$1');
+    $routes->get('group-check-in',                      'FrontOffice\GroupCiController::groupCheckIn');
+    $routes->post('group-check-in/process/(:num)',      'FrontOffice\GroupCiController::processCheckIn/$1');
+    $routes->get('group-check-out',                     'FrontOffice\GroupCiController::groupCheckOut');
+    $routes->post('group-check-out/process/(:num)',     'FrontOffice\GroupCiController::processCheckOut/$1');
+
+    // Night Audit (Posting Room Charge, Checklist, Laporan)
+    $routes->get('room-charge-posting',                 'FrontOffice\NightAuditController::roomChargePosting');
+    $routes->post('room-charge-posting/post',           'FrontOffice\NightAuditController::postRoomCharges');
+    $routes->get('audit-checklist',                     'FrontOffice\NightAuditController::checklist');
+    $routes->get('night-audit-report',                  'FrontOffice\NightAuditController::report');
+});
+
+// ---------------------------------------------------------------
+// Housekeeping
+// ---------------------------------------------------------------
+$routes->group('housekeeping', function ($routes) {
+    $routes->get('status', 'Housekeeping\StatusController::index');
+    $routes->post('status/update-ajax', 'Housekeeping\StatusController::updateAjax');
+});
+
+// ---------------------------------------------------------------
+// Accounting
+// ---------------------------------------------------------------
+$routes->group('accounting', function ($routes) {
+    $routes->get('audit', 'Accounting\AuditController::index');
+    $routes->post('audit/run', 'Accounting\AuditController::run');
+    $routes->get('income-audit', 'Accounting\IncomeAuditController::index');
+});
+
+// ---------------------------------------------------------------
+// Setup
+// ---------------------------------------------------------------
+$routes->group('setup', function ($routes) {
+    $routes->get('system', 'Setup\SystemController::index');
+
+    // Company Setup (Profil Hotel, Pajak & Service, Template Invoice)
+    $routes->get('hotel-profile',                    'Setup\CompanyController::hotelProfile');
+    $routes->post('hotel-profile/store',             'Setup\CompanyController::storeCompany');
+    $routes->post('hotel-profile/update/(:num)',     'Setup\CompanyController::updateCompany/$1');
+    $routes->post('hotel-profile/set-default/(:num)','Setup\CompanyController::setDefaultCompany/$1');
+    $routes->post('hotel-profile/delete/(:num)',     'Setup\CompanyController::deleteCompany/$1');
+
+    $routes->get('tax-service',                      'Setup\CompanyController::taxService');
+    $routes->post('tax-service/store',               'Setup\CompanyController::storeTaxService');
+    $routes->post('tax-service/update/(:num)',       'Setup\CompanyController::updateTaxService/$1');
+    $routes->post('tax-service/toggle/(:num)',       'Setup\CompanyController::toggleTaxService/$1');
+    $routes->post('tax-service/delete/(:num)',       'Setup\CompanyController::deleteTaxService/$1');
+
+    $routes->get('invoice-template',                     'Setup\CompanyController::invoiceTemplate');
+    $routes->post('invoice-template/store',              'Setup\CompanyController::storeInvoiceTemplate');
+    $routes->post('invoice-template/update/(:num)',      'Setup\CompanyController::updateInvoiceTemplate/$1');
+    $routes->post('invoice-template/set-default/(:num)', 'Setup\CompanyController::setDefaultTemplate/$1');
+    $routes->post('invoice-template/delete/(:num)',      'Setup\CompanyController::deleteInvoiceTemplate/$1');
+
+    // Branch Setup (Daftar Cabang & Pengaturan Properti)
+    $routes->get('branch-list',                        'Setup\BranchController::index');
+    $routes->post('branch-list/store',                 'Setup\BranchController::store');
+    $routes->post('branch-list/update/(:num)',         'Setup\BranchController::update/$1');
+    $routes->post('branch-list/set-main/(:num)',       'Setup\BranchController::setMain/$1');
+    $routes->post('branch-list/toggle/(:num)',         'Setup\BranchController::toggle/$1');
+    $routes->post('branch-list/delete/(:num)',         'Setup\BranchController::delete/$1');
+
+    $routes->get('property-settings',                  'Setup\BranchController::propertySettings');
+    $routes->post('property-settings/save/(:num)',     'Setup\BranchController::savePropertySetting/$1');
+    
+    // Finance Setup
+    $routes->group('finance', function ($routes) {
+        $routes->get('transaction-types', 'Setup\TransactionTypeController::index');
+        $routes->post('transaction-types/store', 'Setup\TransactionTypeController::store');
+        $routes->post('transaction-types/update/(:num)', 'Setup\TransactionTypeController::update/$1');
+        $routes->post('transaction-types/delete/(:num)', 'Setup\TransactionTypeController::delete/$1');
+
+        $routes->get('payment-types',                  'Setup\FinanceSetupController::paymentTypes');
+        $routes->post('payment-types/store',           'Setup\FinanceSetupController::storePaymentType');
+        $routes->post('payment-types/update/(:num)',   'Setup\FinanceSetupController::updatePaymentType/$1');
+        $routes->post('payment-types/toggle/(:num)',   'Setup\FinanceSetupController::togglePaymentType/$1');
+        $routes->post('payment-types/delete/(:num)',   'Setup\FinanceSetupController::deletePaymentType/$1');
+
+        $routes->get('bank-accounts',                     'Setup\FinanceSetupController::bankAccounts');
+        $routes->post('bank-accounts/store',              'Setup\FinanceSetupController::storeBankAccount');
+        $routes->post('bank-accounts/update/(:num)',      'Setup\FinanceSetupController::updateBankAccount/$1');
+        $routes->post('bank-accounts/set-default/(:num)', 'Setup\FinanceSetupController::setDefaultBank/$1');
+        $routes->post('bank-accounts/toggle/(:num)',      'Setup\FinanceSetupController::toggleBankAccount/$1');
+        $routes->post('bank-accounts/delete/(:num)',      'Setup\FinanceSetupController::deleteBankAccount/$1');
+    });
+
+    // Room Types Setup (Daftar Tipe, Tipe Kasur, Fitur Kamar)
+    $routes->get('type-list',                 'Setup\RoomTypeController::index');
+    $routes->post('type-list/store',          'Setup\RoomTypeController::store');
+    $routes->post('type-list/update/(:num)',  'Setup\RoomTypeController::update/$1');
+    $routes->post('type-list/toggle/(:num)',  'Setup\RoomTypeController::toggle/$1');
+    $routes->post('type-list/delete/(:num)',  'Setup\RoomTypeController::delete/$1');
+
+    $routes->get('bed-type',                  'Setup\RoomTypeController::bedTypes');
+    $routes->post('bed-type/store',           'Setup\RoomTypeController::storeBedType');
+    $routes->post('bed-type/update/(:num)',   'Setup\RoomTypeController::updateBedType/$1');
+    $routes->post('bed-type/toggle/(:num)',   'Setup\RoomTypeController::toggleBedType/$1');
+    $routes->post('bed-type/delete/(:num)',   'Setup\RoomTypeController::deleteBedType/$1');
+
+    $routes->get('features',                  'Setup\RoomTypeController::features');
+    $routes->post('features/store',           'Setup\RoomTypeController::storeFeature');
+    $routes->post('features/update/(:num)',   'Setup\RoomTypeController::updateFeature/$1');
+    $routes->post('features/toggle/(:num)',   'Setup\RoomTypeController::toggleFeature/$1');
+    $routes->post('features/delete/(:num)',   'Setup\RoomTypeController::deleteFeature/$1');
+
+    // Room Info Setup (Daftar Kamar, Lantai & Wing, Master Status Kamar)
+    $routes->get('room-master',                     'Setup\RoomInfoController::rooms');
+    $routes->post('room-master/store',              'Setup\RoomInfoController::storeRoom');
+    $routes->post('room-master/bulk-generate',      'Setup\RoomInfoController::bulkGenerateRooms');
+    $routes->post('room-master/update/(:num)',      'Setup\RoomInfoController::updateRoom/$1');
+    $routes->post('room-master/toggle/(:num)',      'Setup\RoomInfoController::toggleRoom/$1');
+    $routes->post('room-master/delete/(:num)',      'Setup\RoomInfoController::deleteRoom/$1');
+
+    $routes->get('floors-wings',                    'Setup\RoomInfoController::floorsWings');
+    $routes->post('floors-wings/store',             'Setup\RoomInfoController::storeFloorWing');
+    $routes->post('floors-wings/update/(:num)',     'Setup\RoomInfoController::updateFloorWing/$1');
+    $routes->post('floors-wings/toggle/(:num)',     'Setup\RoomInfoController::toggleFloorWing/$1');
+    $routes->post('floors-wings/delete/(:num)',     'Setup\RoomInfoController::deleteFloorWing/$1');
+
+    $routes->get('room-statuses',                   'Setup\RoomInfoController::roomStatuses');
+    $routes->post('room-statuses/store',            'Setup\RoomInfoController::storeRoomStatus');
+    $routes->post('room-statuses/update/(:num)',    'Setup\RoomInfoController::updateRoomStatus/$1');
+    $routes->post('room-statuses/toggle/(:num)',    'Setup\RoomInfoController::toggleRoomStatus/$1');
+    $routes->post('room-statuses/delete/(:num)',    'Setup\RoomInfoController::deleteRoomStatus/$1');
+
+    // Meeting Room & Banquet Setup (Daftar Ruang Meeting & Paket Banquet)
+    $routes->get('venues',                          'Setup\MeetingRoomController::venues');
+    $routes->post('venues/store',                   'Setup\MeetingRoomController::storeVenue');
+    $routes->post('venues/update/(:num)',           'Setup\MeetingRoomController::updateVenue/$1');
+    $routes->post('venues/toggle/(:num)',           'Setup\MeetingRoomController::toggleVenue/$1');
+    $routes->post('venues/delete/(:num)',           'Setup\MeetingRoomController::deleteVenue/$1');
+
+    $routes->get('banquet-packages',                'Setup\MeetingRoomController::packages');
+    $routes->post('banquet-packages/store',         'Setup\MeetingRoomController::storePackage');
+    $routes->post('banquet-packages/update/(:num)', 'Setup\MeetingRoomController::updatePackage/$1');
+    $routes->post('banquet-packages/toggle/(:num)', 'Setup\MeetingRoomController::togglePackage/$1');
+    $routes->post('banquet-packages/delete/(:num)', 'Setup\MeetingRoomController::deletePackage/$1');
+
+    // Employee Master Setup (Master Departemen & Master Shift Kerja)
+    $routes->get('departments',                     'Setup\EmployeeMasterController::departments');
+    $routes->post('departments/store',              'Setup\EmployeeMasterController::storeDepartment');
+    $routes->post('departments/update/(:num)',      'Setup\EmployeeMasterController::updateDepartment/$1');
+    $routes->post('departments/toggle/(:num)',      'Setup\EmployeeMasterController::toggleDepartment/$1');
+    $routes->post('departments/delete/(:num)',      'Setup\EmployeeMasterController::deleteDepartment/$1');
+
+    $routes->get('shifts',                          'Setup\EmployeeMasterController::shifts');
+    $routes->post('shifts/store',                   'Setup\EmployeeMasterController::storeShift');
+    $routes->post('shifts/update/(:num)',           'Setup\EmployeeMasterController::updateShift/$1');
+    $routes->post('shifts/toggle/(:num)',           'Setup\EmployeeMasterController::toggleShift/$1');
+    $routes->post('shifts/delete/(:num)',           'Setup\EmployeeMasterController::deleteShift/$1');
+
+    // Guest Master Setup (Tipe Tamu & VIP, Daftar Blacklist)
+    $routes->get('guest-types',                     'Setup\GuestMasterController::guestTypes');
+    $routes->post('guest-types/store',              'Setup\GuestMasterController::storeGuestType');
+    $routes->post('guest-types/update/(:num)',      'Setup\GuestMasterController::updateGuestType/$1');
+    $routes->post('guest-types/toggle/(:num)',      'Setup\GuestMasterController::toggleGuestType/$1');
+    $routes->post('guest-types/delete/(:num)',      'Setup\GuestMasterController::deleteGuestType/$1');
+
+    $routes->get('guest-blacklist',                 'Setup\GuestMasterController::blacklist');
+    $routes->post('guest-blacklist/add',            'Setup\GuestMasterController::addToBlacklist');
+    $routes->post('guest-blacklist/remove/(:num)',  'Setup\GuestMasterController::removeFromBlacklist/$1');
+
+    // Rate Master Setup (Tarif Kamar & Biaya Tambahan)
+    $routes->get('room-rate',                       'Setup\RateMasterController::roomRates');
+    $routes->post('room-rate/store',                'Setup\RateMasterController::storeRoomRate');
+    $routes->post('room-rate/update/(:num)',        'Setup\RateMasterController::updateRoomRate/$1');
+    $routes->post('room-rate/toggle/(:num)',        'Setup\RateMasterController::toggleRoomRate/$1');
+    $routes->post('room-rate/delete/(:num)',        'Setup\RateMasterController::deleteRoomRate/$1');
+
+    $routes->get('extra-charge',                    'Setup\RateMasterController::extraCharges');
+    $routes->post('extra-charge/store',             'Setup\RateMasterController::storeExtraCharge');
+    $routes->post('extra-charge/update/(:num)',     'Setup\RateMasterController::updateExtraCharge/$1');
+    $routes->post('extra-charge/toggle/(:num)',     'Setup\RateMasterController::toggleExtraCharge/$1');
+    $routes->post('extra-charge/delete/(:num)',     'Setup\RateMasterController::deleteExtraCharge/$1');
+
+    // Room Types & Pricing
+    $routes->group('room', function ($routes) {
+        $routes->get('types', 'Setup\RoomTypeController::index');
+        $routes->post('types/store', 'Setup\RoomTypeController::store');
+        $routes->post('types/update/(:num)', 'Setup\RoomTypeController::update/$1');
+        $routes->post('types/toggle/(:num)', 'Setup\RoomTypeController::toggle/$1');
+        $routes->post('types/delete/(:num)', 'Setup\RoomTypeController::delete/$1');
+
+        $routes->get('rates', 'Setup\RatePlanController::index');
+        $routes->post('rates/store', 'Setup\RatePlanController::store');
+        $routes->post('rates/update/(:num)', 'Setup\RatePlanController::update/$1');
+        $routes->post('rates/toggle/(:num)', 'Setup\RatePlanController::toggle/$1');
+        $routes->post('rates/delete/(:num)', 'Setup\RatePlanController::delete/$1');
+        $routes->post('rates/breakdown/store/(:num)', 'Setup\RatePlanController::storeBreakdown/$1');
+        $routes->post('rates/breakdown/delete/(:num)', 'Setup\RatePlanController::deleteBreakdown/$1');
+    });
+});
+
+// --- Generated Placeholders ---
+$routes->get('housekeeping/task-list', 'HousekeepingController::taskList');
+$routes->get('housekeeping/assign-task', 'HousekeepingController::assignTask');
+$routes->get('housekeeping/linen-stock', 'HousekeepingController::linenStock');
+$routes->get('housekeeping/linen-laundry', 'HousekeepingController::linenLaundry');
+$routes->get('fnb/pos-order', 'FnbController::posOrder');
+$routes->get('fnb/pos-table', 'FnbController::posTable');
+$routes->get('fnb/pos-history', 'FnbController::posHistory');
+$routes->get('fnb/menu-list', 'FnbController::menuList');
+$routes->get('fnb/menu-category', 'FnbController::menuCategory');
+$routes->get('fnb/kitchen-display', 'FnbController::kitchenDisplay');
+$routes->get('fnb/kitchen-queue', 'FnbController::kitchenQueue');
+$routes->get('accounting/store-list', 'AccountingController::storeList');
+$routes->get('accounting/requisition', 'AccountingController::requisition');
+$routes->get('accounting/stock-opname', 'AccountingController::stockOpname');
+$routes->get('accounting/invoice-list', 'AccountingController::invoiceList');
+$routes->get('accounting/outstanding', 'AccountingController::outstanding');
+$routes->get('accounting/ar-payment', 'AccountingController::arPayment');
+$routes->get('accounting/purchase-invoice', 'AccountingController::purchaseInvoice');
+$routes->get('accounting/vendor-list', 'AccountingController::vendorList');
+$routes->get('accounting/payment-voucher', 'AccountingController::paymentVoucher');
+$routes->get('accounting/coa-list', 'AccountingController::coaList');
+$routes->get('accounting/coa-groups', 'AccountingController::coaGroups');
+$routes->get('accounting/journal-entry', 'AccountingController::journalEntry');
+$routes->get('accounting/journal-list', 'AccountingController::journalList');
+$routes->get('accounting/journal-approve', 'AccountingController::journalApprove');
+$routes->get('accounting/general-ledger', 'AccountingController::generalLedger');
+$routes->get('accounting/trial-balance', 'AccountingController::trialBalance');
+$routes->get('accounting/income-statement', 'AccountingController::incomeStatement');
+$routes->get('accounting/balance-sheet', 'AccountingController::balanceSheet');
+$routes->get('accounting/cash-flow', 'AccountingController::cashFlow');
+
+// --- Dynamic Fallback for Registered Hotel PMS Menu Items ---
+foreach (['dashboard', 'front-office', 'housekeeping', 'fnb', 'sales', 'engineering', 'hrd', 'accounting', 'reports', 'setup', 'info'] as $prefix) {
+    $routes->get("{$prefix}/(:any)", 'ModulePageController::show');
+}

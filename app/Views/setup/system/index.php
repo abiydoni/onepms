@@ -1,0 +1,663 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('content') ?>
+<div class="p-6">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800"><?= ld('App.system_management') ?></h1>
+            <p class="text-sm text-slate-500"><?= ld('App.system_desc') ?></p>
+        </div>
+        <div class="flex gap-2">
+            <button class="bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors flex items-center gap-2">
+                <i class="cil-reload"></i> <?= ld('App.reset_cache') ?>
+            </button>
+            <button class="bg-pms-primary text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-pms-primary-dark transition-all shadow-sm flex items-center gap-2">
+                <i class="cil-save"></i> <?= ld('App.save_changes') ?>
+            </button>
+        </div>
+    </div>
+
+    <!-- Tabs Container -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="flex border-b border-slate-100 bg-slate-50/50 p-1">
+            <?php 
+                $tabs = [
+                    'menu'   => ['label' => ld('App.menu_manager'), 'icon' => 'cil-list'],
+                    'lang'   => ['label' => ld('App.localization'), 'icon' => 'cil-language'],
+                    'logs'   => ['label' => ld('App.system_logs'),  'icon' => 'cil-notes'],
+                    'backup' => ['label' => ld('App.backup'),       'icon' => 'cil-storage'],
+                ];
+            ?>
+            <?php foreach ($tabs as $key => $t): ?>
+                <a href="<?= base_url('setup/system?tab=' . $key) ?>" 
+                   class="flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold transition-all <?= $tab == $key ? 'bg-white text-pms-primary shadow-sm' : 'text-slate-500 hover:text-slate-700' ?>">
+                    <i class="<?= $t['icon'] ?>"></i>
+                    <?= $t['label'] ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="p-8">
+            <?php if ($tab == 'menu'): ?>
+                <!-- Menu Manager UI (Mirrored from /setup/system/menus) -->
+                <?php if(session('success')): ?>
+                <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm font-medium">
+                    <i class="cil-check-circle mr-1"></i><?= esc(session('success')) ?>
+                </div>
+                <?php endif; ?>
+                <?php if(session('error')): ?>
+                <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium">
+                    <i class="cil-warning mr-1"></i><?= esc(session('error')) ?>
+                </div>
+                <?php endif; ?>
+
+                <div class="space-y-3">
+                <?php foreach($modules as $mod): ?>
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <!-- Module Bar -->
+                    <div class="flex items-center gap-3 px-5 py-3 bg-slate-800 text-white">
+                        <?= pms_render_icon($mod['icon'], 'w-5 h-5', 'text-lg text-blue-400') ?>
+                        <span class="font-black text-sm"><?= esc($mod['name_en']) ?></span>
+                        <code class="text-[10px] text-slate-400 ml-1"><?= esc($mod['module_key']) ?></code>
+                        <?php if(!$mod['is_active']): ?><span class="bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full">OFF</span><?php endif; ?>
+                        <div class="ml-auto flex gap-2">
+                            <button onclick="window.openAddSub(<?= $mod['id'] ?>, '<?= esc($mod['name_en']) ?>')" class="px-3 py-1 bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold rounded-lg transition-colors">
+                                <i class="cil-plus"></i> Sub-menu
+                            </button>
+                            <button onclick="window.openEditModule(<?= htmlspecialchars(json_encode($mod)) ?>)" class="p-1.5 bg-white/10 hover:bg-amber-400 rounded-lg transition-colors">
+                                <i class="cil-pencil text-sm"></i>
+                            </button>
+                            <form method="post" action="<?= base_url('setup/system/menus/module/delete/'.$mod['id']) ?>" class="inline">
+                                <?= csrf_field() ?>
+                                <button type="button" onclick="window.confirmDelete(this.form, 'Hapus module <?= esc($mod['name_en']) ?>?')" class="p-1.5 bg-white/10 hover:bg-rose-500 rounded-lg transition-colors">
+                                    <i class="cil-trash text-sm"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <?php foreach($mod['sub_menus'] as $sub): ?>
+                    <div class="border-b border-slate-50">
+                        <!-- Sub-menu Row -->
+                        <div class="flex items-center gap-3 px-5 py-2.5 bg-slate-50">
+                            <div class="w-1 h-4 rounded-full bg-blue-400 ml-3 flex-shrink-0"></div>
+                            <div class="w-7 h-7 rounded-lg bg-<?= esc($sub['color']) ?>-100 text-<?= esc($sub['color']) ?>-600 flex items-center justify-center text-sm flex-shrink-0">
+                                <?= pms_render_icon($sub['icon'], 'w-5 h-5', '') ?>
+                            </div>
+                            <span class="text-xs font-black text-slate-700"><?= esc($sub['name_en']) ?></span>
+                            <code class="text-[9px] text-slate-400"><?= esc($sub['sub_key']) ?></code>
+                            <?php if(!$sub['is_active']): ?><span class="bg-rose-100 text-rose-600 text-[9px] font-black px-1.5 py-0.5 rounded">OFF</span><?php endif; ?>
+                            <div class="ml-auto flex gap-2 items-center">
+                                <button onclick="window.openAddItem(<?= $sub['id'] ?>, '<?= esc($sub['name_en']) ?>')" class="px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-lg hover:bg-blue-200">
+                                    <i class="cil-plus"></i> Item
+                                </button>
+                                <button onclick="window.openEditSub(<?= htmlspecialchars(json_encode($sub)) ?>)" class="p-1.5 bg-slate-200 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-colors">
+                                    <i class="cil-pencil text-xs"></i>
+                                </button>
+                                <form method="post" action="<?= base_url('setup/system/menus/submenu/delete/'.$sub['id']) ?>" class="inline">
+                                    <?= csrf_field() ?>
+                                    <button type="button" onclick="window.confirmDelete(this.form, 'Hapus sub-menu ini?')" class="p-1.5 bg-slate-200 text-slate-600 hover:bg-rose-100 hover:text-rose-600 rounded-lg transition-colors">
+                                        <i class="cil-trash text-xs"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <!-- Items -->
+                        <?php foreach($sub['items'] as $item): ?>
+                        <div class="flex items-center gap-3 px-5 py-2 hover:bg-slate-50 group">
+                            <div class="w-px h-4 bg-slate-200 ml-12 flex-shrink-0"></div>
+                            <?= pms_render_icon($item['icon'], 'w-4 h-4', 'text-slate-400 text-xs flex-shrink-0') ?>
+                            <span class="text-xs text-slate-600 flex-1"><?= esc($item['name_en']) ?></span>
+                            <code class="text-[9px] text-slate-300"><?= esc($item['item_key']) ?></code>
+                            <?php if($item['route']): ?><code class="text-[9px] text-blue-300"><?= esc($item['route']) ?></code><?php endif; ?>
+                            <?php if(!$item['is_active']): ?><span class="bg-rose-100 text-rose-600 text-[9px] font-black px-1.5 py-0.5 rounded">OFF</span><?php endif; ?>
+                            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="window.openEditItem(<?= htmlspecialchars(json_encode($item)) ?>)" class="p-1 bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-700 rounded-lg"><i class="cil-pencil text-xs"></i></button>
+                                <form method="post" action="<?= base_url('setup/system/menus/item/delete/'.$item['id']) ?>" class="inline">
+                                    <?= csrf_field() ?>
+                                    <button type="button" onclick="window.confirmDelete(this.form, 'Hapus item ini?')" class="p-1 bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-600 rounded-lg">
+                                        <i class="cil-trash text-xs"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endforeach; ?>
+                </div>
+
+            <?php elseif ($tab == 'lang'): ?>
+                <!-- Localization UI -->
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-bold text-slate-800"><?= ld('App.localization_setup') ?></h2>
+                    <button class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-100 transition-colors flex items-center gap-2">
+                        <i class="cil-language"></i> <?= ld('App.add_language') ?>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <?php if(!empty($langs)): foreach($langs as $l): ?>
+                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 hover:shadow-md transition-shadow relative overflow-hidden">
+                        <?php if($l['active']): ?>
+                            <div class="absolute top-0 right-0 bg-emerald-500 text-white text-[9px] font-black px-3 py-1 rounded-bl-lg uppercase tracking-wider"><?= ld('App.active') ?></div>
+                        <?php endif; ?>
+                        <div class="flex items-center gap-4 mb-6">
+                            <div class="text-4xl"><?= $l['flag'] ?></div>
+                            <div>
+                                <h3 class="font-bold text-slate-800"><?= esc($l['name']) ?></h3>
+                                <code class="text-xs text-slate-400 bg-slate-50 px-2 py-0.5 rounded"><?= esc($l['code']) ?></code>
+                            </div>
+                        </div>
+                        <div class="space-y-2 mb-6">
+                            <div class="flex justify-between text-xs font-bold text-slate-600">
+                                <span><?= ld('App.translation_progress') ?></span>
+                                <span><?= $l['progress'] ?>%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                <div class="bg-<?= $l['progress'] == 100 ? 'emerald' : 'blue' ?>-500 h-2 rounded-full" style="width: <?= $l['progress'] ?>%"></div>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-1"><?= $l['files'] ?> <?= ld('App.lang_files_indexed') ?></p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="alert('Language Editor coming soon!')" class="flex-1 py-2 bg-slate-50 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-100 transition-colors"><?= ld('App.edit_translations') ?></button>
+                            <button class="p-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-amber-50 hover:text-amber-600 transition-colors"><i class="cil-settings"></i></button>
+                        </div>
+                    </div>
+                    <?php endforeach; endif; ?>
+                </div>
+
+            <?php elseif ($tab == 'logs'): ?>
+                <!-- System Logs UI -->
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-bold text-slate-800"><?= ld('App.system_logs') ?></h2>
+                    <div class="flex gap-2">
+                        <select class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl text-sm outline-none">
+                            <option><?= ld('App.all_levels') ?></option>
+                            <option>Error</option>
+                            <option>Warning</option>
+                            <option>Info</option>
+                        </select>
+                        <form method="post" action="<?= base_url('setup/system/logs/clear') ?>" onsubmit="return confirm('<?= ld('App.clear_logs_confirm') ?>')">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="bg-rose-50 text-rose-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-rose-100 transition-colors flex items-center gap-2">
+                                <i class="cil-trash"></i> <?= ld('App.clear_logs') ?>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
+                                <th class="px-6 py-4 font-black">Timestamp</th>
+                                <th class="px-6 py-4 font-black">Level</th>
+                                <th class="px-6 py-4 font-black">Message</th>
+                                <th class="px-6 py-4 font-black">User/IP</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm divide-y divide-slate-50 font-mono text-xs">
+                            <?php if(!empty($logs)): foreach($logs as $lg): ?>
+                            <tr class="hover:bg-slate-50 transition-colors">
+                                <td class="px-6 py-3 text-slate-500 whitespace-nowrap"><?= $lg['time'] ?></td>
+                                <td class="px-6 py-3">
+                                    <span class="px-2 py-0.5 rounded bg-<?= $lg['color'] ?>-50 text-<?= $lg['color'] ?>-600 font-bold">
+                                        <?= esc($lg['level']) ?>
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3 text-slate-700"><?= $lg['msg'] ?></td>
+                                <td class="px-6 py-3 text-slate-400"><?= esc($lg['user']) ?></td>
+                            </tr>
+                            <?php endforeach; else: ?>
+                            <tr><td colspan="4" class="px-6 py-8 text-center text-slate-500"><?= ld('App.no_data') ?></td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                    <div class="px-6 py-4 border-t border-slate-50 bg-slate-50/50 flex justify-between items-center text-xs text-slate-500">
+                        <span><?= ld('App.showing_latest') ?> <?= count($logs ?? []) ?> <?= ld('App.logs') ?></span>
+                        <div class="flex gap-1">
+                            <button class="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50" disabled><?= ld('App.prev') ?></button>
+                            <button class="px-2 py-1 bg-white border border-slate-200 rounded hover:bg-slate-50" disabled><?= ld('App.next') ?></button>
+                        </div>
+                    </div>
+                </div>
+
+            <?php elseif ($tab == 'backup'): ?>
+                <!-- Backup UI -->
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800"><?= ld('App.db_backups') ?></h2>
+                        <p class="text-xs text-slate-500"><?= ld('App.backup_desc') ?></p>
+                    </div>
+                    <form method="post" action="<?= base_url('setup/system/backup/generate') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-emerald-600 transition-colors flex items-center gap-2 shadow-sm shadow-emerald-200">
+                            <i class="cil-cloud-download"></i> <?= ld('App.generate_backup') ?>
+                        </button>
+                    </form>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-blue-50 rounded-2xl p-5 border border-blue-100 flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
+                            <i class="cil-history text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-blue-600 uppercase tracking-wide"><?= ld('App.last_backup') ?></p>
+                            <h4 class="text-lg font-black text-slate-800 mt-0.5"><?= !empty($backups) ? esc($backups[0]['date']) : 'Never' ?></h4>
+                            <p class="text-xs text-slate-500 mt-1"><?= !empty($backups) && $backups[0]['type'] == 'Automated' ? ld('App.automated_daily_backup') : '' ?></p>
+                        </div>
+                    </div>
+                    <div class="bg-purple-50 rounded-2xl p-5 border border-purple-100 flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0">
+                            <i class="cil-sdcard text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-purple-600 uppercase tracking-wide"><?= ld('App.storage_used') ?></p>
+                            <h4 class="text-lg font-black text-slate-800 mt-0.5">
+                                <?= (isset($storage_used) && $storage_used >= 1048576) ? number_format($storage_used / 1048576, 2) . ' MB' : (isset($storage_used) ? number_format($storage_used / 1024, 2) . ' KB' : '0 KB') ?>
+                            </h4>
+                            <p class="text-xs text-slate-500 mt-1"><?= ld('App.across') ?> <?= count($backups ?? []) ?> <?= ld('App.snapshot_files') ?></p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 rounded-2xl p-5 border border-slate-100 flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-full bg-white text-slate-600 flex items-center justify-center flex-shrink-0 shadow-sm">
+                            <i class="cil-settings text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-500 uppercase tracking-wide"><?= ld('App.auto_backup') ?></p>
+                            <h4 class="text-lg font-black text-slate-800 mt-0.5"><?= ld('App.enabled') ?></h4>
+                            <p class="text-xs text-slate-500 mt-1"><?= ld('App.runs_daily_midnight') ?></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-100">
+                                <th class="px-6 py-4 font-black"><?= ld('App.filename') ?></th>
+                                <th class="px-6 py-4 font-black"><?= ld('App.type') ?></th>
+                                <th class="px-6 py-4 font-black"><?= ld('App.size') ?></th>
+                                <th class="px-6 py-4 font-black"><?= ld('App.date_created') ?></th>
+                                <th class="px-6 py-4 font-black text-right"><?= ld('App.action') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm divide-y divide-slate-50">
+                            <?php if(!empty($backups)): foreach($backups as $bk): ?>
+                            <tr class="hover:bg-slate-50 transition-colors group">
+                                <td class="px-6 py-4 font-bold text-slate-700 font-mono text-xs">
+                                    <i class="cil-file text-slate-400 mr-2"></i><?= esc($bk['file']) ?>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span class="px-2 py-1 rounded-md <?= $bk['type'] == 'Automated' ? 'bg-slate-100 text-slate-600' : 'bg-blue-50 text-blue-600' ?> text-[10px] font-black uppercase tracking-wide">
+                                        <?= ld('App.' . strtolower($bk['type'])) ?>
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-slate-500 text-xs"><?= esc($bk['size']) ?></td>
+                                <td class="px-6 py-4 text-slate-500 text-xs"><?= esc($bk['date']) ?></td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <a href="<?= base_url('setup/system/backup/download?file=' . urlencode($bk['file'])) ?>" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg inline-flex" title="Download"><i class="cil-cloud-download text-sm"></i></a>
+                                        
+                                        <form method="post" action="<?= base_url('setup/system/backup/restore') ?>" class="inline" onsubmit="return confirm('<?= ld('App.restore_confirm') ?>')">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="file" value="<?= esc($bk['file']) ?>">
+                                            <button type="submit" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg inline-flex" title="Restore"><i class="cil-action-undo text-sm"></i></button>
+                                        </form>
+                                        
+                                        <form method="post" action="<?= base_url('setup/system/backup/delete') ?>" class="inline" onsubmit="return confirm('<?= ld('App.delete_backup_confirm') ?>')">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="file" value="<?= esc($bk['file']) ?>">
+                                            <button type="submit" class="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg inline-flex" title="<?= ld('App.delete') ?>"><i class="cil-trash text-sm"></i></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endforeach; else: ?>
+                            <tr><td colspan="5" class="px-6 py-8 text-center text-slate-500"><?= ld('App.no_backups_found') ?></td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+            <?php else: ?>
+                <div class="flex flex-col items-center justify-center py-20">
+                    <img src="https://illustrations.popsy.co/slate/work-from-home.svg" class="w-64 h-64 mb-8 opacity-50 grayscale" alt="Under Construction">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2"><?= sprintf(ld('App.module_under_construction'), ucfirst($tab)) ?></h3>
+                    <p class="text-slate-500 max-w-md text-center"><?= ld('App.module_under_construction_desc') ?></p>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('extra_content') ?>
+    <!-- ===== MODALS (Placed in extra_content so backdrop blocks header/sidebar/footer) ===== -->
+    <?php if ($tab == 'menu'): ?>
+        <?php $colorOptions = ['blue','emerald','orange','purple','rose','slate','amber','cyan','yellow']; ?>
+        
+        <!-- Add Module -->
+        <div id="modal-add-module" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-plus mr-1"></i><?= ld('App.add_module') ?></h3>
+                    <button type="button" onclick="window.closeModal('modal-add-module')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form method="post" action="<?= base_url('setup/system/menus/module/store') ?>" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <div><label class="label-xs">Module Key*</label><input type="text" name="module_key" required class="input-sm font-mono"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input type="text" name="icon" placeholder="cil-speedometer" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input type="number" name="sort_order" value="1" class="input-sm"></div>
+                    </div>
+                    <div>
+                        <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                        <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" class="input-sm text-[11px] bg-white">
+                        <p class="text-[10px] text-slate-400 mt-1"><?= ld('App.upload_icon_hint') ?></p>
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-add-module')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edit Module -->
+        <div id="modal-edit-module" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-pencil mr-1"></i><?= ld('App.edit_module') ?></h3>
+                    <button type="button" onclick="window.closeModal('modal-edit-module')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form id="form-edit-module" method="post" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <div><label class="label-xs">Module Key*</label><input id="em-key" type="text" name="module_key" required class="input-sm font-mono"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input id="em-nid" type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input id="em-nen" type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input id="em-icon" type="text" name="icon" oninput="window.previewIconField('em-icon','em-preview')" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input id="em-sort" type="number" name="sort_order" class="input-sm"></div>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div id="em-preview" class="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                            <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" onchange="window.previewIconUpload(this,'em-preview')" class="w-full text-[11px]">
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                        <input id="em-active" type="checkbox" name="is_active" value="1" class="w-4 h-4 rounded accent-emerald-500"> <?= ld('App.active') ?>
+                    </label>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-edit-module')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Add Sub-menu -->
+        <div id="modal-add-sub" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-plus mr-1"></i>Tambah Sub-menu ke <span id="as-module-name" class="text-pms-primary"></span></h3>
+                    <button type="button" onclick="window.closeModal('modal-add-sub')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form method="post" action="<?= base_url('setup/system/menus/submenu/store') ?>" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="module_id" id="as-module-id">
+                    <div><label class="label-xs">Sub Key*</label><input type="text" name="sub_key" required class="input-sm font-mono"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input type="text" name="icon" placeholder="cil-menu" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.color') ?></label>
+                            <select name="color" class="input-sm">
+                                <?php foreach($colorOptions as $c): ?><option value="<?= $c ?>"><?= ucfirst($c) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                        <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" class="input-sm text-[11px] bg-white">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Route</label><input type="text" name="route" placeholder="/path" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input type="number" name="sort_order" value="1" class="input-sm"></div>
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-add-sub')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edit Sub-menu -->
+        <div id="modal-edit-sub" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-pencil mr-1"></i><?= ld('App.edit_submenu') ?></h3>
+                    <button type="button" onclick="window.closeModal('modal-edit-sub')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form id="form-edit-sub" method="post" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <div><label class="label-xs">Sub Key*</label><input id="es-key" type="text" name="sub_key" required class="input-sm font-mono"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input id="es-nid" type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input id="es-nen" type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input id="es-icon" type="text" name="icon" oninput="window.previewIconField('es-icon','es-preview')" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.color') ?></label>
+                            <select id="es-color" name="color" class="input-sm">
+                                <?php foreach($colorOptions as $c): ?><option value="<?= $c ?>"><?= ucfirst($c) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div id="es-preview" class="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                            <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" onchange="window.previewIconUpload(this,'es-preview')" class="w-full text-[11px]">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Route</label><input id="es-route" type="text" name="route" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input id="es-sort" type="number" name="sort_order" class="input-sm"></div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                        <input id="es-active" type="checkbox" name="is_active" value="1" class="w-4 h-4 rounded accent-emerald-500"> <?= ld('App.active') ?>
+                    </label>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-edit-sub')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Add Item -->
+        <div id="modal-add-item" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-plus mr-1"></i>Tambah Item ke <span id="ai-sub-name" class="text-pms-primary"></span></h3>
+                    <button type="button" onclick="window.closeModal('modal-add-item')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form method="post" action="<?= base_url('setup/system/menus/item/store') ?>" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="sub_menu_id" id="ai-sub-id">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Item Key*</label><input type="text" name="item_key" required class="input-sm font-mono"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input type="number" name="sort_order" value="1" class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Route (CI4 path)</label><input type="text" name="route" placeholder="setup/users/list" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input type="text" name="icon" placeholder="cil-circle" class="input-sm"></div>
+                    </div>
+                    <div>
+                        <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                        <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" class="input-sm text-[11px] bg-white">
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-add-item')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edit Item -->
+        <div id="modal-edit-item" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-800"><i class="cil-pencil mr-1"></i>Edit Menu Item</h3>
+                    <button type="button" onclick="window.closeModal('modal-edit-item')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+                </div>
+                <form id="form-edit-item" method="post" enctype="multipart/form-data" class="p-5 space-y-3.5">
+                    <?= csrf_field() ?>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Item Key*</label><input id="ei-key" type="text" name="item_key" required class="input-sm font-mono"></div>
+                        <div><label class="label-xs"><?= ld('App.sort_order') ?></label><input id="ei-sort" type="number" name="sort_order" class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs"><?= ld('App.name_id') ?>*</label><input id="ei-nid" type="text" name="name_id" required class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.name_en') ?>*</label><input id="ei-nen" type="text" name="name_en" required class="input-sm"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="label-xs">Route</label><input id="ei-route" type="text" name="route" class="input-sm"></div>
+                        <div><label class="label-xs"><?= ld('App.icon_css_or_path') ?></label><input id="ei-icon" type="text" name="icon" oninput="window.previewIconField('ei-icon','ei-preview')" class="input-sm"></div>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div id="ei-preview" class="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <label class="label-xs"><?= ld('App.upload_icon_image') ?></label>
+                            <input type="file" name="icon_file" accept=".png,.svg,.webp,.jpg,.jpeg,.gif,.ico" onchange="window.previewIconUpload(this,'ei-preview')" class="w-full text-[11px]">
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+                        <input id="ei-active" type="checkbox" name="is_active" value="1" class="w-4 h-4 rounded accent-emerald-500"> <?= ld('App.active') ?>
+                    </label>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" onclick="window.closeModal('modal-edit-item')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600"><?= ld('App.cancel') ?></button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-pms-primary text-white shadow-sm"><?= ld('App.save') ?></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <style>
+    .label-xs { display:block; font-size:10px; font-weight:900; color:#475569; margin-bottom:4px; text-transform: uppercase; }
+    .input-sm  { width:100%; padding:6px 10px; font-size:12px; border:1px solid #e2e8f0; border-radius:10px; outline:none; }
+    .input-sm:focus { border-color:var(--pms-primary); box-shadow:0 0 0 3px rgba(var(--pms-primary),0.1); }
+    </style>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+    <script>
+        window.openModal  = id => typeof pmsOpenModal === 'function' ? pmsOpenModal(id) : document.getElementById(id)?.classList.replace('hidden', 'flex');
+        window.closeModal = id => typeof pmsCloseModal === 'function' ? pmsCloseModal(id) : document.getElementById(id)?.classList.replace('flex', 'hidden');
+
+        window.previewIconField = (inputId, previewId) => {
+            const val = document.getElementById(inputId)?.value || '';
+            const box = document.getElementById(previewId);
+            if (!box) return;
+            box.innerHTML = typeof pmsRenderIcon === 'function' ? pmsRenderIcon(val, 'w-7 h-7', 'text-xl') : `<i class="${val} text-xl"></i>`;
+        };
+
+        window.previewIconUpload = (fileInput, previewId) => {
+            const box = document.getElementById(previewId);
+            if (!box || !fileInput.files || !fileInput.files[0]) return;
+            const url = URL.createObjectURL(fileInput.files[0]);
+            box.innerHTML = `<img src="${url}" alt="preview" class="w-7 h-7 object-contain">`;
+        };
+
+        window.openEditModule = (mod) => {
+            const form = document.getElementById('form-edit-module');
+            if(!form) return;
+            form.reset();
+            form.action = `<?= base_url('setup/system/menus/module/update') ?>/${mod.id}`;
+            document.getElementById('em-key').value    = mod.module_key;
+            document.getElementById('em-nid').value    = mod.name_id;
+            document.getElementById('em-nen').value    = mod.name_en;
+            document.getElementById('em-icon').value   = mod.icon || '';
+            document.getElementById('em-sort').value   = mod.sort_order || 1;
+            document.getElementById('em-active').checked = !!parseInt(mod.is_active);
+            window.previewIconField('em-icon', 'em-preview');
+            window.openModal('modal-edit-module');
+        };
+
+        window.openAddSub = (modId, modName) => {
+            document.getElementById('as-module-id').value   = modId;
+            document.getElementById('as-module-name').textContent = modName;
+            window.openModal('modal-add-sub');
+        };
+
+        window.openEditSub = (sub) => {
+            const form = document.getElementById('form-edit-sub');
+            if(!form) return;
+            form.reset();
+            form.action = `<?= base_url('setup/system/menus/submenu/update') ?>/${sub.id}`;
+            document.getElementById('es-key').value   = sub.sub_key;
+            document.getElementById('es-nid').value   = sub.name_id;
+            document.getElementById('es-nen').value   = sub.name_en;
+            document.getElementById('es-icon').value  = sub.icon || '';
+            document.getElementById('es-color').value = sub.color;
+            document.getElementById('es-route').value = sub.route || '';
+            document.getElementById('es-sort').value  = sub.sort_order || 1;
+            document.getElementById('es-active').checked = !!parseInt(sub.is_active);
+            window.previewIconField('es-icon', 'es-preview');
+            window.openModal('modal-edit-sub');
+        };
+
+        window.openAddItem = (subId, subName) => {
+            document.getElementById('ai-sub-id').value = subId;
+            document.getElementById('ai-sub-name').textContent = subName;
+            window.openModal('modal-add-item');
+        };
+
+        window.openEditItem = (item) => {
+            const form = document.getElementById('form-edit-item');
+            if(!form) return;
+            form.reset();
+            form.action = `<?= base_url('setup/system/menus/item/update') ?>/${item.id}`;
+            document.getElementById('ei-key').value   = item.item_key;
+            document.getElementById('ei-nid').value   = item.name_id;
+            document.getElementById('ei-nen').value   = item.name_en;
+            document.getElementById('ei-route').value = item.route || '';
+            document.getElementById('ei-icon').value  = item.icon || '';
+            document.getElementById('ei-sort').value  = item.sort_order || 1;
+            document.getElementById('ei-active').checked = !!parseInt(item.is_active);
+            window.previewIconField('ei-icon', 'ei-preview');
+            window.openModal('modal-edit-item');
+        };
+
+        window.confirmDelete = (form, message) => {
+            if (typeof pmsConfirmSubmit === 'function') {
+                pmsConfirmSubmit(form, { title: '<?= esc(ld('App.confirm_delete_title'), 'js') ?>', text: message || '<?= esc(ld('App.confirm_delete_text'), 'js') ?>', danger: true });
+                return;
+            }
+            if (confirm(message || '<?= esc(ld('App.confirm_delete_text'), 'js') ?>')) form.submit();
+        };
+
+        document.querySelectorAll('[id^="modal-"]').forEach(m => {
+            m.onclick = (e) => { if(e.target===m) window.closeModal(m.id); };
+        });
+    </script>
+<?= $this->endSection() ?>

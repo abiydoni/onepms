@@ -1,0 +1,1347 @@
+<?php
+
+namespace App\Database\Seeds;
+
+use CodeIgniter\Database\Seeder;
+
+/**
+ * OnePmsSeeder
+ *
+ * Consolidated master seeder untuk OnePMS.
+ * Jalankan: php spark db:seed OnePmsSeeder
+ */
+class OnePmsSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->seedModules($now);
+        $this->seedSubMenus($now);
+        $this->seedMenuItems($now);
+        $this->seedRoles($now);
+        $this->seedStandardPermissions();
+        $this->seedUsers($now);
+        $this->seedRoomMaster();
+        $this->seedAccountingMaster();
+        $this->seedCompanyMaster($now);
+    }
+
+    private function seedModules(string $now): void
+    {
+        $modules = [
+            ['module_key' => 'dashboard', 'name_id' => 'Dasbor', 'name_en' => 'Dashboard', 'icon' => 'cil-speedometer', 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'front_office', 'name_id' => 'Front Office', 'name_en' => 'Front Office', 'icon' => 'cil-building', 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'housekeeping', 'name_id' => 'Tata Graha', 'name_en' => 'Housekeeping', 'icon' => 'cil-house', 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'fnb', 'name_id' => 'F&B', 'name_en' => 'F&B', 'icon' => 'cil-restaurant', 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'sales', 'name_id' => 'Penjualan', 'name_en' => 'Sales', 'icon' => 'cil-bullhorn', 'sort_order' => 5, 'is_active' => 1],
+            ['module_key' => 'engineering', 'name_id' => 'Teknik', 'name_en' => 'Engineering', 'icon' => 'cil-cog', 'sort_order' => 6, 'is_active' => 1],
+            ['module_key' => 'hrd', 'name_id' => 'HRD', 'name_en' => 'HRD', 'icon' => 'cil-people', 'sort_order' => 7, 'is_active' => 1],
+            ['module_key' => 'accounting', 'name_id' => 'Akuntansi', 'name_en' => 'Accounting', 'icon' => 'cil-bank', 'sort_order' => 8, 'is_active' => 1],
+            ['module_key' => 'reports', 'name_id' => 'Laporan', 'name_en' => 'Reports', 'icon' => 'cil-chart-line', 'sort_order' => 9, 'is_active' => 1],
+            ['module_key' => 'setup', 'name_id' => 'Pengaturan', 'name_en' => 'Settings', 'icon' => 'cil-options', 'sort_order' => 10, 'is_active' => 1],
+            ['module_key' => 'info', 'name_id' => 'Informasi', 'name_en' => 'Info', 'icon' => 'cil-info', 'sort_order' => 11, 'is_active' => 1],
+        ];
+
+        foreach ($modules as $row) {
+            $exists = $this->db->table('pms_modules')->where('module_key', $row['module_key'])->get()->getRowArray();
+            if (!$exists) {
+                $this->db->table('pms_modules')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+    }
+
+    private function seedSubMenus(string $now): void
+    {
+        $moduleMap = array_column(
+            $this->db->table('pms_modules')->select('id, module_key')->get()->getResultArray(),
+            'id',
+            'module_key'
+        );
+
+        $subMenus = [
+            ['module_key' => 'dashboard', 'sub_key' => 'billboard', 'name_id' => 'Billboard', 'name_en' => 'Billboard', 'icon' => 'cil-lightbulb', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'dashboard', 'sub_key' => 'statistics', 'name_id' => 'Statistik', 'name_en' => 'Statistics', 'icon' => 'cil-chart-line', 'color' => 'emerald', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'dashboard', 'sub_key' => 'charts', 'name_id' => 'Grafik', 'name_en' => 'Charts', 'icon' => 'cil-graph', 'color' => 'purple', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'dashboard', 'sub_key' => 'achievement', 'name_id' => 'Pencapaian', 'name_en' => 'Achievement', 'icon' => 'cil-badge', 'color' => 'orange', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'dashboard', 'sub_key' => 'agenda', 'name_id' => 'Agenda', 'name_en' => 'Agenda', 'icon' => 'cil-calendar', 'color' => 'rose', 'route' => null, 'sort_order' => 5, 'is_active' => 1],
+            ['module_key' => 'front_office', 'sub_key' => 'reservation', 'name_id' => 'Reservasi', 'name_en' => 'Reservation', 'icon' => 'cil-calendar-check', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'front_office', 'sub_key' => 'check_in', 'name_id' => 'Check In', 'name_en' => 'Check In', 'icon' => 'cil-user-follow', 'color' => 'blue', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'front_office', 'sub_key' => 'cashier', 'name_id' => 'Kasir', 'name_en' => 'Cashier', 'icon' => 'cil-money', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'front_office', 'sub_key' => 'group_ci', 'name_id' => 'Group CI', 'name_en' => 'Group CI', 'icon' => 'cil-people', 'color' => 'purple', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'front_office', 'sub_key' => 'night_audit', 'name_id' => 'Night Audit', 'name_en' => 'Night Audit', 'icon' => 'cil-moon', 'color' => 'slate', 'route' => null, 'sort_order' => 5, 'is_active' => 1],
+            ['module_key' => 'housekeeping', 'sub_key' => 'hk_status', 'name_id' => 'Status HK', 'name_en' => 'HK Status', 'icon' => 'cil-house', 'color' => 'orange', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'housekeeping', 'sub_key' => 'hk_task', 'name_id' => 'Tugas HK', 'name_en' => 'HK Task', 'icon' => 'cil-task', 'color' => 'blue', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'housekeeping', 'sub_key' => 'hk_inventory', 'name_id' => 'Inventori', 'name_en' => 'Inventory', 'icon' => 'cil-storage', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'housekeeping', 'sub_key' => 'linen', 'name_id' => 'Linen', 'name_en' => 'Linen', 'icon' => 'cil-layers', 'color' => 'purple', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'fnb', 'sub_key' => 'pos', 'name_id' => 'POS', 'name_en' => 'POS', 'icon' => 'cil-fastfood', 'color' => 'orange', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'fnb', 'sub_key' => 'fnb_menu', 'name_id' => 'Menu', 'name_en' => 'Menu', 'icon' => 'cil-list', 'color' => 'blue', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'fnb', 'sub_key' => 'kitchen', 'name_id' => 'Dapur', 'name_en' => 'Kitchen', 'icon' => 'cil-restaurant', 'color' => 'rose', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'fnb', 'sub_key' => 'fnb_stock', 'name_id' => 'Stok', 'name_en' => 'Stock', 'icon' => 'cil-cart', 'color' => 'emerald', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'sales', 'sub_key' => 'leads', 'name_id' => 'Prospek', 'name_en' => 'Leads', 'icon' => 'cil-bullhorn', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'sales', 'sub_key' => 'customer', 'name_id' => 'Pelanggan', 'name_en' => 'Customer', 'icon' => 'cil-user', 'color' => 'purple', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'sales', 'sub_key' => 'contract', 'name_id' => 'Kontrak', 'name_en' => 'Contract', 'icon' => 'cil-file', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'sales', 'sub_key' => 'event', 'name_id' => 'Event', 'name_en' => 'Event', 'icon' => 'cil-star', 'color' => 'orange', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'engineering', 'sub_key' => 'work_order', 'name_id' => 'Work Order', 'name_en' => 'Work Order', 'icon' => 'cil-settings', 'color' => 'slate', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'engineering', 'sub_key' => 'maintenance', 'name_id' => 'Pemeliharaan', 'name_en' => 'Maintenance', 'icon' => 'cil-cog', 'color' => 'blue', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'engineering', 'sub_key' => 'energy', 'name_id' => 'Energi', 'name_en' => 'Energy', 'icon' => 'cil-bolt', 'color' => 'yellow', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'engineering', 'sub_key' => 'asset', 'name_id' => 'Aset', 'name_en' => 'Asset', 'icon' => 'cil-tag', 'color' => 'emerald', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'hrd', 'sub_key' => 'employee', 'name_id' => 'Karyawan', 'name_en' => 'Employee', 'icon' => 'cil-people', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'hrd', 'sub_key' => 'attendance', 'name_id' => 'Absensi', 'name_en' => 'Attendance', 'icon' => 'cil-clock', 'color' => 'orange', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'hrd', 'sub_key' => 'payroll', 'name_id' => 'Penggajian', 'name_en' => 'Payroll', 'icon' => 'cil-bank', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'hrd', 'sub_key' => 'leave', 'name_id' => 'Cuti', 'name_en' => 'Leave', 'icon' => 'cil-exit-to-app', 'color' => 'rose', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'warehouse', 'name_id' => 'Gudang', 'name_en' => 'Warehouse', 'icon' => 'cil-storage', 'color' => 'slate', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'inventory', 'name_id' => 'Inventori', 'name_en' => 'Inventory', 'icon' => 'cil-list-rich', 'color' => 'blue', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'purchasing', 'name_id' => 'Pembelian', 'name_en' => 'Purchasing', 'icon' => 'cil-cart', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'ar', 'name_id' => 'Piutang (AR)', 'name_en' => 'Account Receivable', 'icon' => 'cil-user-follow', 'color' => 'orange', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'ap', 'name_id' => 'Hutang (AP)', 'name_en' => 'Account Payable', 'icon' => 'cil-user-unfollow', 'color' => 'rose', 'route' => null, 'sort_order' => 5, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'gen_cashier', 'name_id' => 'Kasir Umum', 'name_en' => 'Gen. Cashier', 'icon' => 'cil-bank', 'color' => 'blue', 'route' => null, 'sort_order' => 6, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'income_audit', 'name_id' => 'Audit Pendapatan', 'name_en' => 'Income Auditor', 'icon' => 'cil-check-alt', 'color' => 'emerald', 'route' => null, 'sort_order' => 7, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'coa', 'name_id' => 'COA', 'name_en' => 'COA', 'icon' => 'cil-list-numbered', 'color' => 'slate', 'route' => null, 'sort_order' => 8, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'journal', 'name_id' => 'Jurnal', 'name_en' => 'Journal', 'icon' => 'cil-book', 'color' => 'blue', 'route' => null, 'sort_order' => 9, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'ledger', 'name_id' => 'Buku Besar', 'name_en' => 'Ledger', 'icon' => 'cil-library', 'color' => 'purple', 'route' => null, 'sort_order' => 10, 'is_active' => 1],
+            ['module_key' => 'accounting', 'sub_key' => 'financial', 'name_id' => 'Laporan Keuangan', 'name_en' => 'Financial', 'icon' => 'cil-chart-pie', 'color' => 'emerald', 'route' => null, 'sort_order' => 11, 'is_active' => 1],
+            ['module_key' => 'reports', 'sub_key' => 'daily', 'name_id' => 'Harian', 'name_en' => 'Daily', 'icon' => 'cil-calendar', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'reports', 'sub_key' => 'monthly', 'name_id' => 'Bulanan', 'name_en' => 'Monthly', 'icon' => 'cil-history', 'color' => 'orange', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'reports', 'sub_key' => 'financial_report', 'name_id' => 'Keuangan', 'name_en' => 'Financial', 'icon' => 'cil-chart-line', 'color' => 'emerald', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'reports', 'sub_key' => 'audit_log', 'name_id' => 'Log Audit', 'name_en' => 'Audit Log', 'icon' => 'cil-shield-alt', 'color' => 'slate', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'company', 'name_id' => 'Perusahaan', 'name_en' => 'Company', 'icon' => 'cil-building', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'branch', 'name_id' => 'Cabang', 'name_en' => 'Branch', 'icon' => 'cil-map', 'color' => 'emerald', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'users', 'name_id' => 'Pengguna', 'name_en' => 'Users', 'icon' => 'cil-user-follow', 'color' => 'purple', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'room_type', 'name_id' => 'Tipe Kamar', 'name_en' => 'Room Type', 'icon' => 'cil-room', 'color' => 'cyan', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'room_info', 'name_id' => 'Info Kamar', 'name_en' => 'Room Info', 'icon' => 'cil-house', 'color' => 'emerald', 'route' => null, 'sort_order' => 5, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'meeting_room', 'name_id' => 'Ruang Meeting', 'name_en' => 'Meeting Room', 'icon' => 'cil-people', 'color' => 'purple', 'route' => null, 'sort_order' => 6, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'employee_data', 'name_id' => 'Data Karyawan', 'name_en' => 'Employee Data', 'icon' => 'cil-user-follow', 'color' => 'orange', 'route' => null, 'sort_order' => 7, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'guest_master', 'name_id' => 'Master Tamu', 'name_en' => 'Guest Master', 'icon' => 'cil-address-book', 'color' => 'cyan', 'route' => null, 'sort_order' => 8, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'rate_master', 'name_id' => 'Master Tarif', 'name_en' => 'Rate Master', 'icon' => 'cil-tags', 'color' => 'rose', 'route' => null, 'sort_order' => 9, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'finance_setup', 'name_id' => 'Pengaturan Keuangan', 'name_en' => 'Finance Setup', 'icon' => 'cil-bank', 'color' => 'emerald', 'route' => null, 'sort_order' => 10, 'is_active' => 1],
+            ['module_key' => 'setup', 'sub_key' => 'system', 'name_id' => 'Sistem', 'name_en' => 'System', 'icon' => 'cil-options', 'color' => 'slate', 'route' => null, 'sort_order' => 11, 'is_active' => 1],
+            ['module_key' => 'info', 'sub_key' => 'app_info', 'name_id' => 'Info Aplikasi', 'name_en' => 'App Info', 'icon' => 'cil-info', 'color' => 'blue', 'route' => null, 'sort_order' => 1, 'is_active' => 1],
+            ['module_key' => 'info', 'sub_key' => 'help', 'name_id' => 'Bantuan', 'name_en' => 'Help', 'icon' => 'cil-chat-bubble', 'color' => 'emerald', 'route' => null, 'sort_order' => 2, 'is_active' => 1],
+            ['module_key' => 'info', 'sub_key' => 'changelog', 'name_id' => 'Catatan Rilis', 'name_en' => 'Change Log', 'icon' => 'cil-history', 'color' => 'orange', 'route' => null, 'sort_order' => 3, 'is_active' => 1],
+            ['module_key' => 'info', 'sub_key' => 'system_log', 'name_id' => 'Log Sistem', 'name_en' => 'System Log', 'icon' => 'cil-shield-alt', 'color' => 'rose', 'route' => null, 'sort_order' => 4, 'is_active' => 1],
+            ['module_key' => 'info', 'sub_key' => 'license', 'name_id' => 'Info Lisensi', 'name_en' => 'License Info', 'icon' => 'cil-lock-locked', 'color' => 'slate', 'route' => null, 'sort_order' => 5, 'is_active' => 1],
+        ];
+
+        foreach ($subMenus as $row) {
+            $moduleId = $moduleMap[$row['module_key']] ?? null;
+            if (!$moduleId) {
+                continue;
+            }
+            unset($row['module_key']);
+            $exists = $this->db->table('pms_sub_menus')
+                ->where('module_id', $moduleId)
+                ->where('sub_key', $row['sub_key'])
+                ->get()->getRowArray();
+            if (!$exists) {
+                $this->db->table('pms_sub_menus')->insert(array_merge($row, [
+                    'module_id'  => $moduleId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+    }
+
+    private function seedMenuItems(string $now): void
+    {
+        $subMap = array_column(
+            $this->db->table('pms_sub_menus')->select('id, sub_key')->get()->getResultArray(),
+            'id',
+            'sub_key'
+        );
+
+        $items = [
+            ['sub_key' => 'billboard', 'item_key' => 'hotel_news', 'name_id' => 'Berita Hotel', 'name_en' => 'Hotel News', 'icon' => 'cil-notes', 'route' => 'dashboard/hotel-news', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'billboard', 'item_key' => 'global_event', 'name_id' => 'Event Global', 'name_en' => 'Global Event', 'icon' => 'cil-star', 'route' => 'dashboard/global-event', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'billboard', 'item_key' => 'policy_update', 'name_id' => 'Update Kebijakan', 'name_en' => 'Policy Update', 'icon' => 'cil-shield-alt', 'route' => 'dashboard/policy-update', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'statistics', 'item_key' => 'room_statistics', 'name_id' => 'Statistik Kamar', 'name_en' => 'Room Statistics', 'icon' => 'cil-bed', 'route' => 'dashboard/room-statistics', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'statistics', 'item_key' => 'revenue_stats', 'name_id' => 'Statistik Pendapatan', 'name_en' => 'Revenue Stats', 'icon' => 'cil-money', 'route' => 'dashboard/revenue-stats', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'statistics', 'item_key' => 'occupancy_rate', 'name_id' => 'Tingkat Hunian', 'name_en' => 'Occupancy Rate', 'icon' => 'cil-chart-pie', 'route' => 'dashboard/occupancy-rate', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'charts', 'item_key' => 'daily_chart', 'name_id' => 'Grafik Harian', 'name_en' => 'Daily Chart', 'icon' => 'cil-graph', 'route' => 'dashboard/daily-chart', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'charts', 'item_key' => 'monthly_trend', 'name_id' => 'Tren Bulanan', 'name_en' => 'Monthly Trend', 'icon' => 'cil-history', 'route' => 'dashboard/monthly-trend', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'reservation', 'item_key' => 'new_reservation', 'name_id' => 'Reservasi Baru', 'name_en' => 'New Reservation', 'icon' => 'cil-plus', 'route' => 'front-office/reservation?tab=new', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'reservation', 'item_key' => 'reservation_list', 'name_id' => 'Daftar Reservasi', 'name_en' => 'Reservation List', 'icon' => 'cil-list', 'route' => 'front-office/reservation?tab=list', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'reservation', 'item_key' => 'group_booking', 'name_id' => 'Booking Grup', 'name_en' => 'Group Booking', 'icon' => 'cil-people', 'route' => 'front-office/reservation?tab=group', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'reservation', 'item_key' => 'cancelled', 'name_id' => 'Dibatalkan', 'name_en' => 'Cancelled', 'icon' => 'cil-x-circle', 'route' => 'front-office/reservation?tab=cancelled', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'check_in', 'item_key' => 'arrival_list', 'name_id' => 'Daftar Kedatangan', 'name_en' => 'Arrival List', 'icon' => 'cil-list', 'route' => 'front-office/check-in?tab=arrival', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'check_in', 'item_key' => 'in_house_ci', 'name_id' => 'In House', 'name_en' => 'In House', 'icon' => 'cil-home', 'route' => 'front-office/check-in?tab=inhouse', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'check_in', 'item_key' => 'checked_out_ci', 'name_id' => 'Sudah Keluar', 'name_en' => 'Checked Out', 'icon' => 'cil-account-logout', 'route' => 'front-office/check-in?tab=out', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'check_in', 'item_key' => 'walk_in', 'name_id' => 'Walk In', 'name_en' => 'Walk In', 'icon' => 'cil-plus', 'route' => 'front-office/check-in?tab=walkin', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'check_in', 'item_key' => 'room_assignment', 'name_id' => 'Penugasan Kamar', 'name_en' => 'Room Assignment', 'icon' => 'cil-bed', 'route' => 'front-office/check-in?tab=assignment', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'cashier', 'item_key' => 'in_house_cashier', 'name_id' => 'Dalam Kamar', 'name_en' => 'In House', 'icon' => 'cil-money', 'route' => 'front-office/folio', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'cashier', 'item_key' => 'checked_out_cash', 'name_id' => 'Sudah Keluar', 'name_en' => 'Checked Out', 'icon' => 'cil-check-alt', 'route' => 'front-office/cashier?tab=out', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'cashier', 'item_key' => 'group_folio', 'name_id' => 'Folio Grup', 'name_en' => 'Group Folio', 'icon' => 'cil-group', 'route' => 'front-office/cashier?tab=group', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'cashier', 'item_key' => 'find_folio', 'name_id' => 'Cari Folio', 'name_en' => 'Find Folio', 'icon' => 'cil-magnifying-glass', 'route' => 'front-office/cashier?tab=find', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'cashier', 'item_key' => 'billing_details', 'name_id' => 'Detail Tagihan', 'name_en' => 'Billing Details', 'icon' => 'cil-description', 'route' => 'front-office/cashier?tab=billing', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'hk_status', 'item_key' => 'room_status_map', 'name_id' => 'Peta Status Kamar', 'name_en' => 'Room Status Map', 'icon' => 'cil-house', 'route' => 'housekeeping/status?tab=map', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'hk_status', 'item_key' => 'dirty_rooms', 'name_id' => 'Kamar Kotor', 'name_en' => 'Dirty Rooms', 'icon' => 'cil-x', 'route' => 'housekeeping/status?tab=dirty', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'hk_status', 'item_key' => 'clean_rooms', 'name_id' => 'Kamar Bersih', 'name_en' => 'Clean Rooms', 'icon' => 'cil-check', 'route' => 'housekeeping/status?tab=clean', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'hk_status', 'item_key' => 'status_log', 'name_id' => 'Log Status', 'name_en' => 'Status Log', 'icon' => 'cil-history', 'route' => 'housekeeping/status?tab=log', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'rate_plans_breakdowns', 'name_id' => 'Rate Plan & Breakdown', 'name_en' => 'Rate Plan & Breakdown', 'icon' => 'cil-layers', 'route' => 'setup/room/rates', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'room_rate', 'name_id' => 'Tarif Kamar', 'name_en' => 'Room Rate', 'icon' => 'cil-money', 'route' => 'setup/room-rate', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'extra_charge', 'name_id' => 'Biaya Tambahan', 'name_en' => 'Extra Charge', 'icon' => 'cil-plus', 'route' => 'setup/extra-charge', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'system', 'item_key' => 'menu_manager', 'name_id' => 'Manajer Menu', 'name_en' => 'Menu Manager', 'icon' => 'cil-list', 'route' => 'setup/system?tab=menu', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'system', 'item_key' => 'localization', 'name_id' => 'Lokalisasi', 'name_en' => 'Localization', 'icon' => 'cil-language', 'route' => 'setup/system?tab=lang', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'system', 'item_key' => 'system_logs', 'name_id' => 'Log Sistem', 'name_en' => 'System Logs', 'icon' => 'cil-notes', 'route' => 'setup/system?tab=logs', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'system', 'item_key' => 'backup_restore', 'name_id' => 'Backup & Restore', 'name_en' => 'Backup & Restore', 'icon' => 'cil-storage', 'route' => 'setup/system?tab=backup', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'hk_task', 'item_key' => 'task_list', 'name_id' => 'Daftar Tugas', 'name_en' => 'Task List', 'icon' => 'cil-list', 'route' => 'housekeeping/task-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'hk_task', 'item_key' => 'assign_task', 'name_id' => 'Assign Tugas', 'name_en' => 'Assign Task', 'icon' => 'cil-task', 'route' => 'housekeeping/assign-task', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'linen', 'item_key' => 'linen_stock', 'name_id' => 'Stok Linen', 'name_en' => 'Linen Stock', 'icon' => 'cil-layers', 'route' => 'housekeeping/linen-stock', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'linen', 'item_key' => 'linen_laundry', 'name_id' => 'Laundry', 'name_en' => 'Laundry', 'icon' => 'cil-loop', 'route' => 'housekeeping/linen-laundry', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'pos', 'item_key' => 'pos_order', 'name_id' => 'Order POS', 'name_en' => 'POS Order', 'icon' => 'cil-fastfood', 'route' => 'fnb/pos-order', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'pos', 'item_key' => 'pos_table', 'name_id' => 'Manajemen Meja', 'name_en' => 'Table Mgmt', 'icon' => 'cil-grid', 'route' => 'fnb/pos-table', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'pos', 'item_key' => 'pos_history', 'name_id' => 'Riwayat Order', 'name_en' => 'Order History', 'icon' => 'cil-history', 'route' => 'fnb/pos-history', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'fnb_menu', 'item_key' => 'menu_list', 'name_id' => 'Daftar Menu', 'name_en' => 'Menu List', 'icon' => 'cil-list', 'route' => 'fnb/menu-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'fnb_menu', 'item_key' => 'menu_category', 'name_id' => 'Kategori Menu', 'name_en' => 'Menu Category', 'icon' => 'cil-tags', 'route' => 'fnb/menu-category', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'kitchen', 'item_key' => 'kitchen_display', 'name_id' => 'Display Dapur', 'name_en' => 'Kitchen Display', 'icon' => 'cil-restaurant', 'route' => 'fnb/kitchen-display', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'kitchen', 'item_key' => 'kitchen_queue', 'name_id' => 'Antrian Masak', 'name_en' => 'Cooking Queue', 'icon' => 'cil-list', 'route' => 'fnb/kitchen-queue', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'warehouse', 'item_key' => 'store_list', 'name_id' => 'Daftar Gudang', 'name_en' => 'Store List', 'icon' => 'cil-building', 'route' => 'accounting/store-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'warehouse', 'item_key' => 'requisition', 'name_id' => 'Permintaan', 'name_en' => 'Requisition', 'icon' => 'cil-file', 'route' => 'accounting/requisition', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'warehouse', 'item_key' => 'stock_opname', 'name_id' => 'Stock Opname', 'name_en' => 'Stock Opname', 'icon' => 'cil-task', 'route' => 'accounting/stock-opname', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'ar', 'item_key' => 'invoice_list', 'name_id' => 'Daftar Invoice', 'name_en' => 'Invoice List', 'icon' => 'cil-list', 'route' => 'accounting/invoice-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'ar', 'item_key' => 'outstanding', 'name_id' => 'Belum Dibayar', 'name_en' => 'Outstanding', 'icon' => 'cil-warning', 'route' => 'accounting/outstanding', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'ar', 'item_key' => 'ar_payment', 'name_id' => 'Pembayaran AR', 'name_en' => 'AR Payment', 'icon' => 'cil-money', 'route' => 'accounting/ar-payment', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'ap', 'item_key' => 'purchase_invoice', 'name_id' => 'Invoice Pembelian', 'name_en' => 'Purchase Invoice', 'icon' => 'cil-file', 'route' => 'accounting/purchase-invoice', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'ap', 'item_key' => 'vendor_list', 'name_id' => 'Daftar Vendor', 'name_en' => 'Vendor List', 'icon' => 'cil-people', 'route' => 'accounting/vendor-list', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'ap', 'item_key' => 'payment_voucher', 'name_id' => 'Voucher Bayar', 'name_en' => 'Payment Voucher', 'icon' => 'cil-money', 'route' => 'accounting/payment-voucher', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'coa', 'item_key' => 'coa_list', 'name_id' => 'Daftar COA', 'name_en' => 'COA List', 'icon' => 'cil-list-numbered', 'route' => 'accounting/coa-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'coa', 'item_key' => 'coa_groups', 'name_id' => 'Kelompok Akun', 'name_en' => 'COA Groups', 'icon' => 'cil-folder', 'route' => 'accounting/coa-groups', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'journal', 'item_key' => 'journal_entry', 'name_id' => 'Input Jurnal', 'name_en' => 'Journal Entry', 'icon' => 'cil-plus', 'route' => 'accounting/journal-entry', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'journal', 'item_key' => 'journal_list', 'name_id' => 'Daftar Jurnal', 'name_en' => 'Journal List', 'icon' => 'cil-book', 'route' => 'accounting/journal-list', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'journal', 'item_key' => 'journal_approve', 'name_id' => 'Persetujuan', 'name_en' => 'Approval', 'icon' => 'cil-check', 'route' => 'accounting/journal-approve', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'ledger', 'item_key' => 'general_ledger', 'name_id' => 'Buku Besar Umum', 'name_en' => 'General Ledger', 'icon' => 'cil-library', 'route' => 'accounting/general-ledger', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'ledger', 'item_key' => 'trial_balance', 'name_id' => 'Neraca Saldo', 'name_en' => 'Trial Balance', 'icon' => 'cil-balance-scale', 'route' => 'accounting/trial-balance', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'financial', 'item_key' => 'income_statement', 'name_id' => 'Laporan Laba Rugi', 'name_en' => 'Income Statement', 'icon' => 'cil-chart-pie', 'route' => 'accounting/income-statement', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'financial', 'item_key' => 'balance_sheet', 'name_id' => 'Neraca', 'name_en' => 'Balance Sheet', 'icon' => 'cil-notes', 'route' => 'accounting/balance-sheet', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'financial', 'item_key' => 'cash_flow', 'name_id' => 'Arus Kas', 'name_en' => 'Cash Flow', 'icon' => 'cil-money', 'route' => 'accounting/cash-flow', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'room_type', 'item_key' => 'type_list', 'name_id' => 'Daftar Tipe', 'name_en' => 'Type List', 'icon' => 'cil-list', 'route' => 'setup/type-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'room_type', 'item_key' => 'bed_type', 'name_id' => 'Tipe Kasur', 'name_en' => 'Bed Type', 'icon' => 'cil-bed', 'route' => 'setup/bed-type', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'room_type', 'item_key' => 'features', 'name_id' => 'Fitur Kamar', 'name_en' => 'Features', 'icon' => 'cil-star', 'route' => 'setup/features', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'users', 'item_key' => 'user_list', 'name_id' => 'Daftar Pengguna', 'name_en' => 'User List', 'icon' => 'cil-people', 'route' => 'setup/users/list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'users', 'item_key' => 'user_roles', 'name_id' => 'Role Pengguna', 'name_en' => 'User Roles', 'icon' => 'cil-user-follow', 'route' => 'setup/users/roles', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'users', 'item_key' => 'permissions', 'name_id' => 'Hak Akses', 'name_en' => 'Permissions', 'icon' => 'cil-shield-alt', 'route' => 'setup/users/permissions', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'night_audit', 'item_key' => 'run_night_audit', 'name_id' => 'Jalankan Audit', 'name_en' => 'Run Night Audit', 'icon' => 'cil-media-play', 'route' => 'accounting/audit', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'income_audit', 'item_key' => 'view_income_audit', 'name_id' => 'Laporan Audit', 'name_en' => 'Audit Report', 'icon' => 'cil-chart', 'route' => 'accounting/income-audit', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'finance_setup', 'item_key' => 'transaction_types', 'name_id' => 'Tipe Transaksi', 'name_en' => 'Transaction Types', 'icon' => 'cil-list-numbered', 'route' => 'setup/finance/transaction-types', 'sort_order' => 1, 'is_active' => 1],
+
+            // === DASHBOARD (Tambahan) ===
+            ['sub_key' => 'achievement', 'item_key' => 'kpi_summary', 'name_id' => 'Ringkasan KPI', 'name_en' => 'KPI Summary', 'icon' => 'cil-speedometer', 'route' => 'dashboard/kpi-summary', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'achievement', 'item_key' => 'revenue_target', 'name_id' => 'Target Pendapatan', 'name_en' => 'Revenue Target', 'icon' => 'cil-chart-line', 'route' => 'dashboard/revenue-target', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'achievement', 'item_key' => 'department_score', 'name_id' => 'Performa Departemen', 'name_en' => 'Department Performance', 'icon' => 'cil-badge', 'route' => 'dashboard/department-score', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'agenda', 'item_key' => 'today_events', 'name_id' => 'Agenda Hari Ini', 'name_en' => 'Today Events', 'icon' => 'cil-calendar', 'route' => 'dashboard/today-events', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'agenda', 'item_key' => 'vip_arrivals', 'name_id' => 'Kedatangan VIP', 'name_en' => 'VIP Arrivals', 'icon' => 'cil-star', 'route' => 'dashboard/vip-arrivals', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'agenda', 'item_key' => 'meeting_schedule', 'name_id' => 'Jadwal Meeting & Banquet', 'name_en' => 'Meeting & Banquet Schedule', 'icon' => 'cil-clock', 'route' => 'dashboard/meeting-schedule', 'sort_order' => 3, 'is_active' => 1],
+
+            // === FRONT OFFICE (Tambahan) ===
+            ['sub_key' => 'reservation', 'item_key' => 'guest_profile_fo', 'name_id' => 'Profil Tamu', 'name_en' => 'Guest Profiles', 'icon' => 'cil-address-book', 'route' => 'front-office/guest', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'group_ci', 'item_key' => 'group_arrival', 'name_id' => 'Kedatangan Grup', 'name_en' => 'Group Arrivals', 'icon' => 'cil-people', 'route' => 'front-office/group-arrival', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'group_ci', 'item_key' => 'group_rooming_list', 'name_id' => 'Rooming List Grup', 'name_en' => 'Group Rooming List', 'icon' => 'cil-list', 'route' => 'front-office/group-rooming-list', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'group_ci', 'item_key' => 'group_check_in', 'name_id' => 'Check-In Grup', 'name_en' => 'Group Check-In', 'icon' => 'cil-user-follow', 'route' => 'front-office/group-check-in', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'group_ci', 'item_key' => 'group_check_out', 'name_id' => 'Check-Out Grup', 'name_en' => 'Group Check-Out', 'icon' => 'cil-account-logout', 'route' => 'front-office/group-check-out', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'night_audit', 'item_key' => 'room_charge_posting', 'name_id' => 'Posting Room Charge', 'name_en' => 'Room Charge Posting', 'icon' => 'cil-calculator', 'route' => 'front-office/room-charge-posting', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'night_audit', 'item_key' => 'audit_checklist', 'name_id' => 'Checklist Night Audit', 'name_en' => 'Night Audit Checklist', 'icon' => 'cil-task', 'route' => 'front-office/audit-checklist', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'night_audit', 'item_key' => 'night_audit_report', 'name_id' => 'Laporan Night Audit', 'name_en' => 'Night Audit Report', 'icon' => 'cil-description', 'route' => 'front-office/night-audit-report', 'sort_order' => 4, 'is_active' => 1],
+
+            // === HOUSEKEEPING (Tambahan) ===
+            ['sub_key' => 'hk_status', 'item_key' => 'ooo_ooi_rooms', 'name_id' => 'Kamar OOO / OOI', 'name_en' => 'OOO / OOI Rooms', 'icon' => 'cil-ban', 'route' => 'housekeeping/ooo-ooi', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'hk_task', 'item_key' => 'room_inspection', 'name_id' => 'Inspeksi Kamar', 'name_en' => 'Room Inspection', 'icon' => 'cil-check-circle', 'route' => 'housekeeping/room-inspection', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'hk_task', 'item_key' => 'lost_and_found', 'name_id' => 'Barang Hilang (Lost & Found)', 'name_en' => 'Lost & Found', 'icon' => 'cil-briefcase', 'route' => 'housekeeping/lost-and-found', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'hk_inventory', 'item_key' => 'amenities_stock', 'name_id' => 'Stok Amenities', 'name_en' => 'Amenities Stock', 'icon' => 'cil-storage', 'route' => 'housekeeping/amenities-stock', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'hk_inventory', 'item_key' => 'minibar_stock', 'name_id' => 'Stok Minibar', 'name_en' => 'Minibar Stock', 'icon' => 'cil-drink', 'route' => 'housekeeping/minibar-stock', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'hk_inventory', 'item_key' => 'cleaning_supplies', 'name_id' => 'Perlengkapan Kebersihan', 'name_en' => 'Cleaning Supplies', 'icon' => 'cil-drop', 'route' => 'housekeeping/cleaning-supplies', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'linen', 'item_key' => 'linen_par_stock', 'name_id' => 'Par Stock Linen', 'name_en' => 'Linen Par Stock', 'icon' => 'cil-chart', 'route' => 'housekeeping/linen-par-stock', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'linen', 'item_key' => 'guest_laundry', 'name_id' => 'Laundry Tamu', 'name_en' => 'Guest Laundry', 'icon' => 'cil-tags', 'route' => 'housekeeping/guest-laundry', 'sort_order' => 4, 'is_active' => 1],
+
+            // === F&B (Tambahan) ===
+            ['sub_key' => 'pos', 'item_key' => 'room_service_order', 'name_id' => 'Room Service', 'name_en' => 'Room Service Order', 'icon' => 'cil-bell', 'route' => 'fnb/room-service', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'pos', 'item_key' => 'shift_closing', 'name_id' => 'Tutup Kasir Outlet', 'name_en' => 'Outlet Shift Closing', 'icon' => 'cil-lock-locked', 'route' => 'fnb/shift-closing', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'fnb_menu', 'item_key' => 'recipe_costing', 'name_id' => 'Resep & HPP', 'name_en' => 'Recipe & Costing', 'icon' => 'cil-calculator', 'route' => 'fnb/recipe-costing', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'fnb_menu', 'item_key' => 'outlet_list', 'name_id' => 'Daftar Outlet', 'name_en' => 'Outlet List', 'icon' => 'cil-building', 'route' => 'fnb/outlet-list', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'kitchen', 'item_key' => 'prep_list', 'name_id' => 'Daftar Persiapan', 'name_en' => 'Kitchen Prep List', 'icon' => 'cil-notes', 'route' => 'fnb/prep-list', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'kitchen', 'item_key' => 'kitchen_requisition', 'name_id' => 'Permintaan Bahan Dapur', 'name_en' => 'Kitchen Requisition', 'icon' => 'cil-file', 'route' => 'fnb/kitchen-requisition', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'fnb_stock', 'item_key' => 'fnb_stock_list', 'name_id' => 'Stok Bahan F&B', 'name_en' => 'F&B Stock List', 'icon' => 'cil-storage', 'route' => 'fnb/stock-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'fnb_stock', 'item_key' => 'fnb_stock_movement', 'name_id' => 'Mutasi Stok F&B', 'name_en' => 'F&B Stock Movement', 'icon' => 'cil-swap-horizontal', 'route' => 'fnb/stock-movement', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'fnb_stock', 'item_key' => 'fnb_waste_log', 'name_id' => 'Catat Waste & Spoilage', 'name_en' => 'Waste & Spoilage Log', 'icon' => 'cil-trash', 'route' => 'fnb/waste-log', 'sort_order' => 3, 'is_active' => 1],
+
+            // === SALES ===
+            ['sub_key' => 'leads', 'item_key' => 'lead_list', 'name_id' => 'Daftar Prospek', 'name_en' => 'Lead List', 'icon' => 'cil-list', 'route' => 'sales/lead-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'leads', 'item_key' => 'sales_pipeline', 'name_id' => 'Pipeline Penjualan', 'name_en' => 'Sales Pipeline', 'icon' => 'cil-chart-line', 'route' => 'sales/pipeline', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'leads', 'item_key' => 'sales_activity', 'name_id' => 'Aktivitas & Follow Up', 'name_en' => 'Sales Activity', 'icon' => 'cil-phone', 'route' => 'sales/activity', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'customer', 'item_key' => 'corporate_accounts', 'name_id' => 'Akun Corporate', 'name_en' => 'Corporate Accounts', 'icon' => 'cil-building', 'route' => 'sales/corporate-accounts', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'customer', 'item_key' => 'travel_agents', 'name_id' => 'Travel Agent & OTA', 'name_en' => 'Travel Agents & OTA', 'icon' => 'cil-globe-alt', 'route' => 'sales/travel-agents', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'customer', 'item_key' => 'vip_members', 'name_id' => 'Member & VIP', 'name_en' => 'VIP & Loyalty', 'icon' => 'cil-star', 'route' => 'sales/vip-members', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'contract', 'item_key' => 'corporate_rates', 'name_id' => 'Kontrak Tarif Corporate', 'name_en' => 'Corporate Rate Contracts', 'icon' => 'cil-file', 'route' => 'sales/corporate-rates', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'contract', 'item_key' => 'allotment_mgmt', 'name_id' => 'Manajemen Allotment', 'name_en' => 'Allotment Management', 'icon' => 'cil-grid', 'route' => 'sales/allotment', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'contract', 'item_key' => 'promo_vouchers', 'name_id' => 'Promo & Voucher', 'name_en' => 'Promos & Vouchers', 'icon' => 'cil-tags', 'route' => 'sales/promos', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'event', 'item_key' => 'banquet_booking', 'name_id' => 'Booking Banquet & Meeting', 'name_en' => 'Banquet Booking', 'icon' => 'cil-calendar-check', 'route' => 'sales/banquet-booking', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'event', 'item_key' => 'beo_list', 'name_id' => 'Banquet Event Order (BEO)', 'name_en' => 'Banquet Event Order (BEO)', 'icon' => 'cil-notes', 'route' => 'sales/beo-list', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'event', 'item_key' => 'function_calendar', 'name_id' => 'Kalender Ruang Function', 'name_en' => 'Function Room Calendar', 'icon' => 'cil-calendar', 'route' => 'sales/function-calendar', 'sort_order' => 3, 'is_active' => 1],
+
+            // === ENGINEERING ===
+            ['sub_key' => 'work_order', 'item_key' => 'wo_list', 'name_id' => 'Daftar Work Order', 'name_en' => 'Work Order List', 'icon' => 'cil-list', 'route' => 'engineering/wo-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'work_order', 'item_key' => 'wo_create', 'name_id' => 'Buat Work Order', 'name_en' => 'Create Work Order', 'icon' => 'cil-plus', 'route' => 'engineering/wo-create', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'work_order', 'item_key' => 'wo_history', 'name_id' => 'Riwayat Perbaikan', 'name_en' => 'Repair History', 'icon' => 'cil-history', 'route' => 'engineering/wo-history', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'maintenance', 'item_key' => 'pm_schedule', 'name_id' => 'Jadwal Preventive Maintenance', 'name_en' => 'PM Schedule', 'icon' => 'cil-calendar', 'route' => 'engineering/pm-schedule', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'maintenance', 'item_key' => 'room_maintenance', 'name_id' => 'Perawatan Kamar', 'name_en' => 'Room Maintenance', 'icon' => 'cil-bed', 'route' => 'engineering/room-maintenance', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'maintenance', 'item_key' => 'equipment_checklist', 'name_id' => 'Checklist Peralatan', 'name_en' => 'Equipment Checklist', 'icon' => 'cil-task', 'route' => 'engineering/equipment-checklist', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'energy', 'item_key' => 'electricity_log', 'name_id' => 'Catat Meter Listrik', 'name_en' => 'Electricity Meter Log', 'icon' => 'cil-bolt', 'route' => 'engineering/electricity-log', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'energy', 'item_key' => 'water_log', 'name_id' => 'Catat Meter Air', 'name_en' => 'Water Meter Log', 'icon' => 'cil-drop', 'route' => 'engineering/water-log', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'energy', 'item_key' => 'gas_fuel_log', 'name_id' => 'Catat Gas & BBM', 'name_en' => 'Gas & Fuel Log', 'icon' => 'cil-fire', 'route' => 'engineering/gas-fuel-log', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'asset', 'item_key' => 'asset_register', 'name_id' => 'Daftar Aset', 'name_en' => 'Asset Register', 'icon' => 'cil-layers', 'route' => 'engineering/asset-register', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'asset', 'item_key' => 'sparepart_stock', 'name_id' => 'Stok Sparepart', 'name_en' => 'Sparepart Stock', 'icon' => 'cil-cog', 'route' => 'engineering/sparepart-stock', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'asset', 'item_key' => 'asset_warranty', 'name_id' => 'Kondisi & Garansi Aset', 'name_en' => 'Asset Warranty & Status', 'icon' => 'cil-shield-alt', 'route' => 'engineering/asset-warranty', 'sort_order' => 3, 'is_active' => 1],
+
+            // === HRD ===
+            ['sub_key' => 'employee', 'item_key' => 'employee_list', 'name_id' => 'Daftar Karyawan', 'name_en' => 'Employee Directory', 'icon' => 'cil-people', 'route' => 'hrd/employee-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'employee', 'item_key' => 'department_list', 'name_id' => 'Departemen & Jabatan', 'name_en' => 'Departments & Positions', 'icon' => 'cil-sitemap', 'route' => 'hrd/departments', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'employee', 'item_key' => 'employee_contract', 'name_id' => 'Kontrak & Dokumen', 'name_en' => 'Contracts & Documents', 'icon' => 'cil-file', 'route' => 'hrd/contracts', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'attendance', 'item_key' => 'daily_attendance', 'name_id' => 'Absensi Harian', 'name_en' => 'Daily Attendance', 'icon' => 'cil-clock', 'route' => 'hrd/daily-attendance', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'attendance', 'item_key' => 'shift_roster', 'name_id' => 'Jadwal Shift', 'name_en' => 'Shift Roster', 'icon' => 'cil-calendar', 'route' => 'hrd/shift-roster', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'attendance', 'item_key' => 'overtime_log', 'name_id' => 'Data Lembur', 'name_en' => 'Overtime Log', 'icon' => 'cil-av-timer', 'route' => 'hrd/overtime', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'payroll', 'item_key' => 'salary_structure', 'name_id' => 'Struktur Gaji', 'name_en' => 'Salary Structure', 'icon' => 'cil-list', 'route' => 'hrd/salary-structure', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'payroll', 'item_key' => 'service_charge_dist', 'name_id' => 'Distribusi Service Charge', 'name_en' => 'Service Charge Distribution', 'icon' => 'cil-chart-pie', 'route' => 'hrd/service-charge', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'payroll', 'item_key' => 'payroll_process', 'name_id' => 'Proses Penggajian', 'name_en' => 'Payroll Run', 'icon' => 'cil-money', 'route' => 'hrd/payroll-run', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'payroll', 'item_key' => 'payslip_list', 'name_id' => 'Slip Gaji', 'name_en' => 'Payslips', 'icon' => 'cil-description', 'route' => 'hrd/payslips', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'leave', 'item_key' => 'leave_request', 'name_id' => 'Pengajuan Cuti', 'name_en' => 'Leave Requests', 'icon' => 'cil-calendar-check', 'route' => 'hrd/leave-requests', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'leave', 'item_key' => 'leave_balance', 'name_id' => 'Saldo Cuti', 'name_en' => 'Leave Balances', 'icon' => 'cil-bar-chart', 'route' => 'hrd/leave-balances', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'leave', 'item_key' => 'holiday_calendar', 'name_id' => 'Kalender Hari Libur', 'name_en' => 'Holiday Calendar', 'icon' => 'cil-sun', 'route' => 'hrd/holidays', 'sort_order' => 3, 'is_active' => 1],
+
+            // === ACCOUNTING (Tambahan) ===
+            ['sub_key' => 'inventory', 'item_key' => 'item_master', 'name_id' => 'Master Barang', 'name_en' => 'Item Master', 'icon' => 'cil-tags', 'route' => 'accounting/item-master', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'inventory', 'item_key' => 'stock_card', 'name_id' => 'Kartu Stok', 'name_en' => 'Stock Card', 'icon' => 'cil-notes', 'route' => 'accounting/stock-card', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'inventory', 'item_key' => 'stock_transfer', 'name_id' => 'Transfer / Mutasi Stok', 'name_en' => 'Stock Transfer', 'icon' => 'cil-swap-horizontal', 'route' => 'accounting/stock-transfer', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'inventory', 'item_key' => 'receiving_list', 'name_id' => 'Penerimaan Barang (Receiving)', 'name_en' => 'Receiving', 'icon' => 'cil-truck', 'route' => 'accounting/receiving', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'purchasing', 'item_key' => 'purchase_request', 'name_id' => 'Permintaan Pembelian (PR)', 'name_en' => 'Purchase Request (PR)', 'icon' => 'cil-file', 'route' => 'accounting/purchase-request', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'purchasing', 'item_key' => 'purchase_order', 'name_id' => 'Pesanan Pembelian (PO)', 'name_en' => 'Purchase Order (PO)', 'icon' => 'cil-cart', 'route' => 'accounting/purchase-order', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'purchasing', 'item_key' => 'po_approval', 'name_id' => 'Persetujuan PO', 'name_en' => 'PO Approval', 'icon' => 'cil-check-circle', 'route' => 'accounting/po-approval', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'ar', 'item_key' => 'ar_aging', 'name_id' => 'Aging Piutang (AR)', 'name_en' => 'AR Aging Report', 'icon' => 'cil-clock', 'route' => 'accounting/ar-aging', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'ap', 'item_key' => 'ap_aging', 'name_id' => 'Aging Hutang (AP)', 'name_en' => 'AP Aging Report', 'icon' => 'cil-clock', 'route' => 'accounting/ap-aging', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'gen_cashier', 'item_key' => 'daily_remittance', 'name_id' => 'Setoran Kasir Harian', 'name_en' => 'Daily Cashier Remittance', 'icon' => 'cil-money', 'route' => 'accounting/daily-remittance', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'gen_cashier', 'item_key' => 'petty_cash', 'name_id' => 'Kas Kecil (Petty Cash)', 'name_en' => 'Petty Cash', 'icon' => 'cil-wallet', 'route' => 'accounting/petty-cash', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'gen_cashier', 'item_key' => 'bank_reconciliation', 'name_id' => 'Rekonsiliasi Bank', 'name_en' => 'Bank Reconciliation', 'icon' => 'cil-bank', 'route' => 'accounting/bank-reconciliation', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'income_audit', 'item_key' => 'daily_revenue_summary', 'name_id' => 'Ringkasan Revenue Harian', 'name_en' => 'Daily Revenue Summary', 'icon' => 'cil-bar-chart', 'route' => 'accounting/daily-revenue', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'income_audit', 'item_key' => 'rebate_allowance', 'name_id' => 'Rebate & Allowance', 'name_en' => 'Rebates & Allowances', 'icon' => 'cil-tags', 'route' => 'accounting/rebate-allowance', 'sort_order' => 3, 'is_active' => 1],
+
+            // === REPORTS ===
+            ['sub_key' => 'daily', 'item_key' => 'daily_flash_report', 'name_id' => 'Daily Flash Report', 'name_en' => 'Daily Flash Report', 'icon' => 'cil-bolt', 'route' => 'reports/daily-flash', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'daily', 'item_key' => 'manager_report', 'name_id' => 'Laporan Manager Harian', 'name_en' => 'Manager Daily Report', 'icon' => 'cil-chart-line', 'route' => 'reports/manager-daily', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'daily', 'item_key' => 'arrival_departure_report', 'name_id' => 'Laporan Arrival & Departure', 'name_en' => 'Arrival & Departure Report', 'icon' => 'cil-calendar', 'route' => 'reports/arrival-departure', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'daily', 'item_key' => 'inhouse_guest_report', 'name_id' => 'Daftar Tamu In-House', 'name_en' => 'In-House Guest List', 'icon' => 'cil-home', 'route' => 'reports/inhouse-guests', 'sort_order' => 4, 'is_active' => 1],
+            ['sub_key' => 'monthly', 'item_key' => 'monthly_occupancy', 'name_id' => 'Okupansi Bulanan', 'name_en' => 'Monthly Occupancy', 'icon' => 'cil-bed', 'route' => 'reports/monthly-occupancy', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'monthly', 'item_key' => 'monthly_revenue', 'name_id' => 'Pendapatan Bulanan', 'name_en' => 'Monthly Revenue', 'icon' => 'cil-money', 'route' => 'reports/monthly-revenue', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'monthly', 'item_key' => 'segment_production', 'name_id' => 'Produksi Segmen Pasar', 'name_en' => 'Market Segment Production', 'icon' => 'cil-chart-pie', 'route' => 'reports/segment-production', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'financial_report', 'item_key' => 'tax_service_report', 'name_id' => 'Laporan Pajak & Service', 'name_en' => 'Tax & Service Report', 'icon' => 'cil-file', 'route' => 'reports/tax-service', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'financial_report', 'item_key' => 'city_ledger_report', 'name_id' => 'Laporan City Ledger', 'name_en' => 'City Ledger Report', 'icon' => 'cil-credit-card', 'route' => 'reports/city-ledger', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'financial_report', 'item_key' => 'department_pnl', 'name_id' => 'Laba Rugi Per Departemen', 'name_en' => 'Departmental P&L', 'icon' => 'cil-spreadsheet', 'route' => 'reports/department-pnl', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'audit_log', 'item_key' => 'user_activity_log', 'name_id' => 'Log Aktivitas User', 'name_en' => 'User Activity Log', 'icon' => 'cil-history', 'route' => 'reports/user-activity-log', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'audit_log', 'item_key' => 'folio_void_log', 'name_id' => 'Log Void & Koreksi Folio', 'name_en' => 'Folio Void & Correction Log', 'icon' => 'cil-warning', 'route' => 'reports/folio-void-log', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'audit_log', 'item_key' => 'rate_override_log', 'name_id' => 'Log Perubahan Tarif', 'name_en' => 'Rate Override Log', 'icon' => 'cil-pencil', 'route' => 'reports/rate-override-log', 'sort_order' => 3, 'is_active' => 1],
+
+            // === SETUP (Tambahan) ===
+            ['sub_key' => 'company', 'item_key' => 'hotel_profile', 'name_id' => 'Profil Hotel', 'name_en' => 'Hotel Profile', 'icon' => 'cil-building', 'route' => 'setup/hotel-profile', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'company', 'item_key' => 'tax_service_setup', 'name_id' => 'Pengaturan Pajak & Service', 'name_en' => 'Tax & Service Setup', 'icon' => 'cil-calculator', 'route' => 'setup/tax-service', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'company', 'item_key' => 'invoice_template', 'name_id' => 'Template Invoice & Kop', 'name_en' => 'Invoice & Receipt Template', 'icon' => 'cil-print', 'route' => 'setup/invoice-template', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'branch', 'item_key' => 'branch_list', 'name_id' => 'Daftar Cabang / Properti', 'name_en' => 'Branch / Property List', 'icon' => 'cil-building', 'route' => 'setup/branch-list', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'branch', 'item_key' => 'property_settings', 'name_id' => 'Pengaturan Properti', 'name_en' => 'Property Settings', 'icon' => 'cil-settings', 'route' => 'setup/property-settings', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'room_info', 'item_key' => 'room_master_list', 'name_id' => 'Daftar Kamar', 'name_en' => 'Room Master List', 'icon' => 'cil-door', 'route' => 'setup/room-master', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'room_info', 'item_key' => 'floor_wing_setup', 'name_id' => 'Pengaturan Lantai & Wing', 'name_en' => 'Floors & Wings Setup', 'icon' => 'cil-layers', 'route' => 'setup/floors-wings', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'room_info', 'item_key' => 'room_status_master', 'name_id' => 'Master Status Kamar', 'name_en' => 'Room Status Master', 'icon' => 'cil-tags', 'route' => 'setup/room-statuses', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'meeting_room', 'item_key' => 'venue_list', 'name_id' => 'Daftar Ruang Meeting & Ballroom', 'name_en' => 'Venues & Ballrooms', 'icon' => 'cil-institution', 'route' => 'setup/venues', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'meeting_room', 'item_key' => 'venue_packages', 'name_id' => 'Paket Meeting & Banquet', 'name_en' => 'Banquet Packages', 'icon' => 'cil-gift', 'route' => 'setup/banquet-packages', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'employee_data', 'item_key' => 'department_master', 'name_id' => 'Master Departemen', 'name_en' => 'Department Master', 'icon' => 'cil-sitemap', 'route' => 'setup/departments', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'employee_data', 'item_key' => 'shift_master', 'name_id' => 'Master Shift Kerja', 'name_en' => 'Work Shift Master', 'icon' => 'cil-clock', 'route' => 'setup/shifts', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'guest_master', 'item_key' => 'guest_directory', 'name_id' => 'Direktori Tamu', 'name_en' => 'Guest Directory', 'icon' => 'cil-address-book', 'route' => 'front-office/guest', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'guest_master', 'item_key' => 'guest_type_vip', 'name_id' => 'Tipe Tamu & Level VIP', 'name_en' => 'Guest Types & VIP Levels', 'icon' => 'cil-star', 'route' => 'setup/guest-types', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'guest_master', 'item_key' => 'blacklist_guests', 'name_id' => 'Daftar Blacklist Tamu', 'name_en' => 'Blacklisted Guests', 'icon' => 'cil-ban', 'route' => 'setup/guest-blacklist', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'finance_setup', 'item_key' => 'payment_types_setup', 'name_id' => 'Tipe Pembayaran', 'name_en' => 'Payment Types', 'icon' => 'cil-credit-card', 'route' => 'setup/finance/payment-types', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'finance_setup', 'item_key' => 'bank_accounts_setup', 'name_id' => 'Rekening Bank', 'name_en' => 'Bank Accounts', 'icon' => 'cil-bank', 'route' => 'setup/finance/bank-accounts', 'sort_order' => 3, 'is_active' => 1],
+
+            // === INFO ===
+            ['sub_key' => 'app_info', 'item_key' => 'about_app', 'name_id' => 'Tentang OnePMS', 'name_en' => 'About OnePMS', 'icon' => 'cil-info', 'route' => 'info/about', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'app_info', 'item_key' => 'system_status', 'name_id' => 'Status Sistem', 'name_en' => 'System Status', 'icon' => 'cil-check-circle', 'route' => 'info/system-status', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'help', 'item_key' => 'user_guide', 'name_id' => 'Panduan Pengguna', 'name_en' => 'User Guide', 'icon' => 'cil-book', 'route' => 'info/user-guide', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'help', 'item_key' => 'faq_support', 'name_id' => 'FAQ & Bantuan', 'name_en' => 'FAQ & Support', 'icon' => 'cil-life-ring', 'route' => 'info/faq', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'changelog', 'item_key' => 'release_notes', 'name_id' => 'Catatan Rilis', 'name_en' => 'Release Notes', 'icon' => 'cil-history', 'route' => 'info/changelog', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'system_log', 'item_key' => 'error_logs_info', 'name_id' => 'Log Error Aplikasi', 'name_en' => 'Application Error Logs', 'icon' => 'cil-bug', 'route' => 'setup/system?tab=logs', 'sort_order' => 1, 'is_active' => 1],
+            ['sub_key' => 'license', 'item_key' => 'license_details', 'name_id' => 'Detail Lisensi', 'name_en' => 'License Details', 'icon' => 'cil-lock-locked', 'route' => 'info/license', 'sort_order' => 1, 'is_active' => 1],
+        ];
+
+        foreach ($items as $row) {
+            $subMenuId = $subMap[$row['sub_key']] ?? null;
+            if (!$subMenuId) {
+                continue;
+            }
+            unset($row['sub_key']);
+            $exists = $this->db->table('pms_menu_items')
+                ->where('sub_menu_id', $subMenuId)
+                ->where('item_key', $row['item_key'])
+                ->get()->getRowArray();
+            if (!$exists) {
+                $this->db->table('pms_menu_items')->insert(array_merge($row, [
+                    'sub_menu_id' => $subMenuId,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ]));
+            }
+        }
+    }
+
+    private function seedRoles(string $now): void
+    {
+        $roles = [
+            // 1. Executive & IT
+            ['role_key' => 'superadmin',        'name' => 'Super Administrator',               'description' => '[Executive] Akses penuh ke seluruh sistem tanpa batasan permission.', 'is_superadmin' => 1, 'is_active' => 1],
+            ['role_key' => 'manager',           'name' => 'General Manager (GM)',              'description' => '[Executive] Akses baca, laporan, dan persetujuan jurnal seluruh departemen.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'om',                'name' => 'Operations Manager (OM)',           'description' => '[Executive] Pengawasan operasional FO, Housekeeping, F&B, Sales, dan Engineering.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'it_manager',        'name' => 'IT Manager',                        'description' => '[IT] Pengelolaan penuh pengaturan sistem, user, role, menu, lokalisasi, log, dan backup.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'it_staff',          'name' => 'IT Staff / IT Support',             'description' => '[IT] Dukungan teknis sistem, bantuan akun user, log sistem, backup, dan work order IT.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 2. Front Office (FO)
+            ['role_key' => 'fom',               'name' => 'Front Office Manager (FOM)',        'description' => '[Front Office] Akses penuh Front Office, Rate/Room Setup, Guest Master, dan Laporan FO.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'fo_spv',            'name' => 'Front Office Supervisor (FO SPV)',  'description' => '[Front Office] Supervisi reservasi, check-in/out, kasir FO, status kamar, dan Night Audit.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'front_desk',        'name' => 'Front Desk Agent (FDA)',            'description' => '[Front Office] Operasional resepsionis: Reservasi, Check-In/Out, Room Assignment, Kasir dasar.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'reservation',       'name' => 'Reservation Staff',                 'description' => '[Front Office] Mengelola pemesanan kamar individu, grup, daftar kedatangan, dan Guest Master.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'fo_cashier',        'name' => 'Front Office Cashier',              'description' => '[Front Office] Mengelola folio tamu, billing, pembayaran check-out, dan laporan kasir harian.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'night_auditor',     'name' => 'Night Auditor (NA)',                'description' => '[Front Office] Menjalankan Night Audit harian, review folio/kasir, dan laporan audit malam.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 3. Housekeeping (HK)
+            ['role_key' => 'ehk',               'name' => 'Executive Housekeeper (EHK)',       'description' => '[Housekeeping] Akses penuh Housekeeping, Master Tipe/Info Kamar, Linen, dan Laporan HK.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'hk_spv',            'name' => 'Housekeeping Supervisor (HK SPV)',  'description' => '[Housekeeping] Inspeksi status kamar, penugasan room attendant, inventori, dan linen.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'housekeeping',      'name' => 'Room Attendant / HK Staff',         'description' => '[Housekeeping] Update status kebersihan kamar, daftar tugas harian, dan laundry linen.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 4. Food & Beverage (F&B & Kitchen)
+            ['role_key' => 'fbm',               'name' => 'F&B Manager (FBM)',                 'description' => '[F&B] Akses penuh modul F&B: POS, Menu, Kitchen, Stock, dan Laporan F&B.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'fb_spv',            'name' => 'F&B Supervisor / Captain',          'description' => '[F&B] Supervisi layanan restoran/bar, POS Order, meja, menu, dan laporan harian F&B.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'fnb_staff',         'name' => 'F&B Service / POS Cashier',         'description' => '[F&B] Operasional POS Order, manajemen meja, riwayat transaksi, dan daftar menu.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'chef',              'name' => 'Executive Chef',                    'description' => '[F&B] Kepala dapur: akses penuh Menu, Kitchen, F&B Stock, permintaan bahan, dan Laporan.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'sous_chef',         'name' => 'Sous Chef',                         'description' => '[F&B] Second layer chef: operasional & supervisi dapur, menu, stok bahan, dan requisition.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'cdp',               'name' => 'Chef de Partie (CDP)',              'description' => '[F&B] Penanggung jawab section dapur: Kitchen Display, antrian masak, stok, dan requisition.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'cook',              'name' => 'Cook / Kitchen Staff',              'description' => '[F&B] Staf dapur: memproses Kitchen Display, antrian masak, dan melihat daftar menu.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 5. Sales & Marketing
+            ['role_key' => 'dosm',              'name' => 'Director of Sales & Marketing (DOSM)', 'description' => '[Sales] Akses penuh Sales, kontrak, event, booking grup, ruang meeting, dan Rate Master.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'sales_staff',       'name' => 'Sales Executive (SE)',              'description' => '[Sales] Mengelola leads, customer, kontrak, event, dan pemesanan grup.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 6. Engineering
+            ['role_key' => 'chief_eng',         'name' => 'Chief Engineer (CE)',               'description' => '[Engineering] Akses penuh Engineering, Work Order, Maintenance, Asset, Energy, dan OOO kamar.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'eng_spv',           'name' => 'Engineering Supervisor (ENG SPV)',  'description' => '[Engineering] Supervisi teknisi, Work Order, jadwal maintenance, OOO kamar, dan requisition.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'engineering_staff', 'name' => 'Engineering Staff / Technician',    'description' => '[Engineering] Menangani Work Order, perawatan rutin, aset, dan update status OOO kamar.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 7. HRD
+            ['role_key' => 'hrm',               'name' => 'HR Manager (HRM)',                  'description' => '[HRD] Akses penuh HRD: Karyawan, Absensi, Payroll, Cuti, dan Master Data Karyawan.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'hrd_staff',         'name' => 'HRD Staff / Admin HR',              'description' => '[HRD] Mengelola data karyawan, absensi, cuti, dan laporan bulanan SDM.', 'is_superadmin' => 0, 'is_active' => 1],
+
+            // 8. Accounting & Finance
+            ['role_key' => 'ca',                'name' => 'Chief Accountant (CA)',             'description' => '[Accounting] Akses penuh seluruh modul Accounting, approval jurnal, Finance Setup, dan laporan keuangan.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'accountant',        'name' => 'Bookkeeper (BK)',                   'description' => '[Accounting] Mengelola COA, input/daftar jurnal, Buku Besar, Neraca Saldo, dan Laporan Keuangan.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'auditor',           'name' => 'Income Auditor (IA)',               'description' => '[Accounting] Verifikasi pendapatan harian, Income Audit, review Night Audit, kasir, dan Audit Log.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'ar_staff',          'name' => 'Account Receivable (AR)',           'description' => '[Accounting] Mengelola piutang/City Ledger, daftar invoice, outstanding, dan pembayaran AR.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'ap_staff',          'name' => 'Account Payable (AP)',              'description' => '[Accounting] Mengelola hutang supplier, invoice pembelian, daftar vendor, dan voucher bayar.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'gc_staff',          'name' => 'General Cashier (GC)',              'description' => '[Accounting] Mengelola kas umum hotel, rekonsiliasi setoran kasir FO/outlet, dan arus kas.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'purchasing',        'name' => 'Purchasing Officer',                'description' => '[Accounting] Mengelola pengadaan/pembelian, daftar vendor, dan permintaan barang (PR).', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'storekeeper',       'name' => 'Storekeeper (Store)',               'description' => '[Accounting] Mengelola gudang, daftar store, permintaan barang, stok opname, dan inventori.', 'is_superadmin' => 0, 'is_active' => 1],
+            ['role_key' => 'receiving',         'name' => 'Receiving Clerk',                   'description' => '[Accounting] Penerimaan barang dari supplier, verifikasi PO/invoice pembelian, dan update inventori.', 'is_superadmin' => 0, 'is_active' => 1],
+        ];
+
+        foreach ($roles as $row) {
+            $exists = $this->db->table('pms_roles')->where('role_key', $row['role_key'])->get()->getRowArray();
+            if (!$exists) {
+                $this->db->table('pms_roles')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            } else {
+                $this->db->table('pms_roles')->where('id', $exists['id'])->update([
+                    'name'        => $row['name'],
+                    'description' => $row['description'],
+                    'updated_at'  => $now,
+                ]);
+            }
+        }
+    }
+
+    private function seedStandardPermissions(): void
+    {
+        $permModel = new \App\Models\PmsPermissionModel();
+        $roles     = $this->db->table('pms_roles')->where('deleted_at', null)->get()->getResultArray();
+
+        foreach ($roles as $role) {
+            $existing = $this->db->table('pms_permissions')
+                                 ->where('role_id', $role['id'])
+                                 ->countAllResults();
+            if ($existing === 0) {
+                $permModel->applyStandardPreset((int) $role['id'], null);
+            }
+        }
+    }
+
+    private function seedUsers(string $now): void
+    {
+        $password = password_hash('password123', PASSWORD_BCRYPT);
+        $roleMap  = array_column(
+            $this->db->table('pms_roles')->select('id, role_key')->get()->getResultArray(),
+            'id',
+            'role_key'
+        );
+
+        $users = [
+            ['username' => 'admin',        'email' => 'admin@onepms.com',   'full_name' => 'Administrator',     'role_key' => 'superadmin'],
+            ['username' => 'receptionist', 'email' => 'fo@onepms.com',      'full_name' => 'Siti Receptionist', 'role_key' => 'front_desk'],
+            ['username' => 'accountant',   'email' => 'acc@onepms.com',     'full_name' => 'Budi Accountant',   'role_key' => 'accountant'],
+            ['username' => 'manager',      'email' => 'manager@onepms.com', 'full_name' => 'Agus Manager',      'role_key' => 'manager'],
+        ];
+
+        foreach ($users as $u) {
+            $roleKey = $u['role_key'];
+            $existing = $this->db->table('pms_users')->where('username', $u['username'])->get()->getRowArray();
+
+            if (!$existing) {
+                $this->db->table('pms_users')->insert([
+                    'username'   => $u['username'],
+                    'email'      => $u['email'],
+                    'password'   => $password,
+                    'full_name'  => $u['full_name'],
+                    'is_active'  => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $userId = $this->db->insertID();
+            } else {
+                $userId = $existing['id'];
+            }
+
+            $roleId = $roleMap[$roleKey] ?? null;
+            if ($roleId) {
+                $hasRole = $this->db->table('pms_user_roles')
+                    ->where('user_id', $userId)
+                    ->where('role_id', $roleId)
+                    ->countAllResults();
+
+                if ($hasRole === 0) {
+                    $this->db->table('pms_user_roles')->insert([
+                        'user_id'     => $userId,
+                        'role_id'     => $roleId,
+                        'assigned_at' => $now,
+                        'created_at'  => $now,
+                        'updated_at'  => $now,
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function seedRoomMaster(): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $roomStatuses = [
+            ['code' => 'VD',  'name' => 'Vacant Dirty',     'color' => 'blue',   'is_sellable' => 0, 'sort_order' => 1, 'is_active' => 1, 'description' => 'Kamar kosong dalam kondisi kotor, perlu dibersihkan HK.'],
+            ['code' => 'VC',  'name' => 'Vacant Clean',     'color' => 'sky',    'is_sellable' => 0, 'sort_order' => 2, 'is_active' => 1, 'description' => 'Kamar kosong bersih, menunggu inspeksi Supervisor HK sebelum menjadi VR.'],
+            ['code' => 'VR',  'name' => 'Vacant Ready',     'color' => 'emerald','is_sellable' => 1, 'sort_order' => 3, 'is_active' => 1, 'description' => 'Kamar kosong bersih & sudah diinspeksi, siap Check-In.'],
+            ['code' => 'OD',  'name' => 'Occupied Dirty',   'color' => 'indigo', 'is_sellable' => 0, 'sort_order' => 4, 'is_active' => 1, 'description' => 'Kamar terisi tamu dan belum dibersihkan hari ini.'],
+            ['code' => 'OC',  'name' => 'Occupied Clean',   'color' => 'cyan',   'is_sellable' => 0, 'sort_order' => 5, 'is_active' => 1, 'description' => 'Kamar terisi tamu dan sudah dibersihkan.'],
+            ['code' => 'OR',  'name' => 'Occupied Ready',   'color' => 'orange', 'is_sellable' => 0, 'sort_order' => 6, 'is_active' => 1, 'description' => 'Kamar terisi tamu, bersih & terinspeksi.'],
+            ['code' => 'OOO', 'name' => 'Out of Order',     'color' => 'red',    'is_sellable' => 0, 'sort_order' => 7, 'is_active' => 1, 'description' => 'Kamar rusak / perbaikan Engineering, tidak dapat dijual.'],
+            ['code' => 'OOI', 'name' => 'Out of Inventory', 'color' => 'slate',  'is_sellable' => 0, 'sort_order' => 8, 'is_active' => 1, 'description' => 'Kamar diblokir sementara (house use / renovasi).'],
+        ];
+
+        foreach ($roomStatuses as $row) {
+            $existing = $this->db->table('pms_room_statuses')->where('code', $row['code'])->get()->getRowArray();
+            if (! $existing) {
+                $this->db->table('pms_room_statuses')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            } else {
+                $patch = [];
+                if (empty($existing['description'])) {
+                    $patch['description'] = $row['description'];
+                    $patch['is_sellable'] = $row['is_sellable'];
+                    $patch['sort_order']  = $row['sort_order'];
+                    $patch['is_active']   = $row['is_active'];
+                    $patch['updated_at']  = $now;
+                    $this->db->table('pms_room_statuses')->where('id', $existing['id'])->update($patch);
+                }
+            }
+        }
+
+        // Floors & Wings
+        $floors = [
+            ['code' => 'FL-1', 'floor_number' => '1', 'wing_name' => 'Main Wing', 'name' => 'Lantai 1 — Main Wing', 'description' => 'Lantai dasar & kamar Standard',         'sort_order' => 1, 'is_active' => 1],
+            ['code' => 'FL-2', 'floor_number' => '2', 'wing_name' => 'Main Wing', 'name' => 'Lantai 2 — Main Wing', 'description' => 'Kamar Superior & Deluxe + Ruang Meeting', 'sort_order' => 2, 'is_active' => 1],
+            ['code' => 'FL-3', 'floor_number' => '3', 'wing_name' => 'Main Wing', 'name' => 'Lantai 3 — Main Wing', 'description' => 'Kamar Deluxe & Suite Eksekutif',        'sort_order' => 3, 'is_active' => 1],
+        ];
+
+        foreach ($floors as $row) {
+            if ($this->db->table('pms_floors_wings')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_floors_wings')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // Bed Types
+        $bedTypes = [
+            ['code' => 'KNG', 'name' => 'King Bed',   'size_label' => '200 x 200 cm',         'max_guests' => 2, 'description' => '1 ranjang ukuran King',        'sort_order' => 1, 'is_active' => 1],
+            ['code' => 'QUN', 'name' => 'Queen Bed',  'size_label' => '160 x 200 cm',         'max_guests' => 2, 'description' => '1 ranjang ukuran Queen',       'sort_order' => 2, 'is_active' => 1],
+            ['code' => 'TWN', 'name' => 'Twin Bed',   'size_label' => '2 x (100 x 200 cm)',   'max_guests' => 2, 'description' => '2 ranjang terpisah (Twin)',    'sort_order' => 3, 'is_active' => 1],
+            ['code' => 'DBL', 'name' => 'Double Bed', 'size_label' => '180 x 200 cm',         'max_guests' => 2, 'description' => '1 ranjang Double besar',       'sort_order' => 4, 'is_active' => 1],
+            ['code' => 'SGL', 'name' => 'Single Bed', 'size_label' => '100 x 200 cm',         'max_guests' => 1, 'description' => '1 ranjang Single',             'sort_order' => 5, 'is_active' => 1],
+            ['code' => 'EXB', 'name' => 'Extra Bed',  'size_label' => '90 x 190 cm',          'max_guests' => 1, 'description' => 'Ranjang tambahan (rollaway)',  'sort_order' => 6, 'is_active' => 1],
+            ['code' => 'SOF', 'name' => 'Sofa Bed',   'size_label' => '140 x 190 cm',         'max_guests' => 1, 'description' => 'Sofa lipat untuk tamu ekstra', 'sort_order' => 7, 'is_active' => 1],
+        ];
+
+        foreach ($bedTypes as $row) {
+            if ($this->db->table('pms_bed_types')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_bed_types')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        $bedMap = array_column(
+            $this->db->table('pms_bed_types')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        // Room Features / Facilities
+        $roomFeatures = [
+            ['code' => 'AC',         'name' => 'Air Conditioning',      'category' => 'amenity',  'icon' => 'cil-sun',            'description' => 'AC Split / Central dengan kontrol suhu',       'sort_order' => 1,  'is_active' => 1],
+            ['code' => 'WIFI',       'name' => 'High-Speed Wi-Fi',      'category' => 'amenity',  'icon' => 'cil-wifi-signal-4',  'description' => 'Akses internet Wi-Fi gratis di kamar',         'sort_order' => 2,  'is_active' => 1],
+            ['code' => 'TV',         'name' => 'Smart TV 43"',          'category' => 'amenity',  'icon' => 'cil-tv',             'description' => 'LED Smart TV dengan saluran kabel & streaming','sort_order' => 3,  'is_active' => 1],
+            ['code' => 'COFFEE',     'name' => 'Coffee & Tea Maker',    'category' => 'amenity',  'icon' => 'cil-coffee',         'description' => 'Ketel listrik, kopi, teh & air mineral',       'sort_order' => 4,  'is_active' => 1],
+            ['code' => 'MINIBAR',    'name' => 'Mini Bar & Fridge',     'category' => 'facility', 'icon' => 'cil-fridge',         'description' => 'Kulkas mini & pilihan minuman/snack',          'sort_order' => 5,  'is_active' => 1],
+            ['code' => 'SAFE',       'name' => 'Safe Deposit Box',      'category' => 'facility', 'icon' => 'cil-lock-locked',    'description' => 'Brankas digital untuk barang berharga',        'sort_order' => 6,  'is_active' => 1],
+            ['code' => 'BATHTUB',    'name' => 'Bathtub & Rain Shower', 'category' => 'facility', 'icon' => 'cil-bath',           'description' => 'Kamar mandi dengan bathtub & air panas',       'sort_order' => 7,  'is_active' => 1],
+            ['code' => 'BALCONY',    'name' => 'Private Balcony',       'category' => 'facility', 'icon' => 'cil-home',           'description' => 'Balkon pribadi dengan kursi santai',           'sort_order' => 8,  'is_active' => 1],
+            ['code' => 'CITYVIEW',   'name' => 'City View',             'category' => 'view',     'icon' => 'cil-building',       'description' => 'Pemandangan kota dari jendela kamar',          'sort_order' => 9,  'is_active' => 1],
+            ['code' => 'POOLVIEW',   'name' => 'Pool View',             'category' => 'view',     'icon' => 'cil-star',           'description' => 'Pemandangan kolam renang hotel',               'sort_order' => 10, 'is_active' => 1],
+            ['code' => 'NONSMOKING', 'name' => 'Non-Smoking Room',      'category' => 'policy',   'icon' => 'cil-ban',            'description' => 'Kamar bebas asap rokok',                       'sort_order' => 11, 'is_active' => 1],
+            ['code' => 'CONNECTING', 'name' => 'Connecting Door',       'category' => 'policy',   'icon' => 'cil-door',           'description' => 'Pintu penghubung antar kamar untuk keluarga',  'sort_order' => 12, 'is_active' => 1],
+        ];
+
+        foreach ($roomFeatures as $row) {
+            if ($this->db->table('pms_room_features')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_room_features')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        $featureMap = array_column(
+            $this->db->table('pms_room_features')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        // Room Types
+        $roomTypes = [
+            [
+                'code' => 'STD', 'name' => 'Standard Room',
+                'description' => 'Kamar standar nyaman untuk perjalanan bisnis maupun liburan singkat.',
+                'base_price' => 550000, 'capacity_adults' => 2, 'capacity_children' => 1,
+                'bed_type_id' => $bedMap['QUN'] ?? null, 'bed_type' => 'Queen Bed',
+                'room_size_sqm' => 24.00, 'extra_bed_allowed' => 0, 'max_extra_beds' => 0, 'sort_order' => 1, 'is_active' => 1,
+                'features' => ['AC', 'WIFI', 'TV', 'COFFEE', 'NONSMOKING'],
+            ],
+            [
+                'code' => 'SUP', 'name' => 'Superior Room',
+                'description' => 'Kamar lebih luas dengan pilihan Twin Bed dan pemandangan kota.',
+                'base_price' => 650000, 'capacity_adults' => 2, 'capacity_children' => 1,
+                'bed_type_id' => $bedMap['TWN'] ?? null, 'bed_type' => 'Twin Bed',
+                'room_size_sqm' => 28.00, 'extra_bed_allowed' => 1, 'max_extra_beds' => 1, 'sort_order' => 2, 'is_active' => 1,
+                'features' => ['AC', 'WIFI', 'TV', 'COFFEE', 'SAFE', 'CITYVIEW', 'NONSMOKING'],
+            ],
+            [
+                'code' => 'DLX', 'name' => 'Deluxe Room',
+                'description' => 'Kamar kelas Deluxe dengan King Bed, mini bar, dan fasilitas lengkap.',
+                'base_price' => 750000, 'capacity_adults' => 2, 'capacity_children' => 1,
+                'bed_type_id' => $bedMap['KNG'] ?? null, 'bed_type' => 'King Bed',
+                'room_size_sqm' => 32.00, 'extra_bed_allowed' => 1, 'max_extra_beds' => 1, 'sort_order' => 3, 'is_active' => 1,
+                'features' => ['AC', 'WIFI', 'TV', 'COFFEE', 'MINIBAR', 'SAFE', 'CITYVIEW', 'NONSMOKING'],
+            ],
+            [
+                'code' => 'SUI', 'name' => 'Suite Room',
+                'description' => 'Suite mewah dengan ruang tamu terpisah, bathtub, dan balkon pribadi.',
+                'base_price' => 1250000, 'capacity_adults' => 2, 'capacity_children' => 2,
+                'bed_type_id' => $bedMap['KNG'] ?? null, 'bed_type' => 'King Bed',
+                'room_size_sqm' => 52.00, 'extra_bed_allowed' => 1, 'max_extra_beds' => 2, 'sort_order' => 4, 'is_active' => 1,
+                'features' => ['AC', 'WIFI', 'TV', 'COFFEE', 'MINIBAR', 'SAFE', 'BATHTUB', 'BALCONY', 'POOLVIEW', 'NONSMOKING'],
+            ],
+        ];
+
+        foreach ($roomTypes as $row) {
+            $featCodes = $row['features'];
+            unset($row['features']);
+
+            $existing = $this->db->table('pms_room_types')->where('code', $row['code'])->get()->getRowArray();
+            if (! $existing) {
+                $this->db->table('pms_room_types')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+                $rtId = $this->db->insertID();
+            } else {
+                $rtId = $existing['id'];
+                // Backfill newly added fields if empty
+                $patch = [];
+                if (empty($existing['bed_type_id']) && ! empty($row['bed_type_id'])) {
+                    $patch['bed_type_id'] = $row['bed_type_id'];
+                    $patch['bed_type']    = $row['bed_type'];
+                }
+                if (empty($existing['room_size_sqm'])) {
+                    $patch['room_size_sqm']     = $row['room_size_sqm'];
+                    $patch['extra_bed_allowed'] = $row['extra_bed_allowed'];
+                    $patch['max_extra_beds']    = $row['max_extra_beds'];
+                    $patch['sort_order']        = $row['sort_order'];
+                }
+                if (empty($existing['description']) && ! empty($row['description'])) {
+                    $patch['description'] = $row['description'];
+                }
+                if (! empty($patch)) {
+                    $patch['updated_at'] = $now;
+                    $this->db->table('pms_room_types')->where('id', $rtId)->update($patch);
+                }
+            }
+
+            if ($rtId && $this->db->table('pms_room_type_features')->where('room_type_id', $rtId)->countAllResults() === 0) {
+                foreach ($featCodes as $fCode) {
+                    if (! empty($featureMap[$fCode])) {
+                        $this->db->table('pms_room_type_features')->insert([
+                            'room_type_id' => $rtId,
+                            'feature_id'   => $featureMap[$fCode],
+                            'created_at'   => $now,
+                        ]);
+                    }
+                }
+            }
+        }
+
+        $ratePlans = [
+            ['code' => 'RO', 'name' => 'Room Only', 'description' => 'Standard room rate without any meals', 'is_active' => 1],
+            ['code' => 'BB', 'name' => 'Bed & Breakfast', 'description' => 'Room rate including daily breakfast', 'is_active' => 1],
+        ];
+
+        foreach ($ratePlans as $row) {
+            if ($this->db->table('pms_rate_plans')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_rate_plans')->insert($row);
+            }
+        }
+
+        $typeMap = array_column(
+            $this->db->table('pms_room_types')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+        $statusMap = array_column(
+            $this->db->table('pms_room_statuses')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        $floorMap = array_column(
+            $this->db->table('pms_floors_wings')->select('id, floor_number')->get()->getResultArray(),
+            'id',
+            'floor_number'
+        );
+
+        $rooms = [
+            ['room_number' => '101', 'room_type_code' => 'STD', 'status_code' => 'VR', 'floor' => '1', 'view_type' => 'Garden View', 'connecting_room' => '102', 'is_smoking' => 0, 'is_active' => 1],
+            ['room_number' => '102', 'room_type_code' => 'STD', 'status_code' => 'VC', 'floor' => '1', 'view_type' => 'Garden View', 'connecting_room' => '101', 'is_smoking' => 0, 'is_active' => 1],
+            ['room_number' => '201', 'room_type_code' => 'DLX', 'status_code' => 'VR', 'floor' => '2', 'view_type' => 'City View',   'connecting_room' => null,  'is_smoking' => 0, 'is_active' => 1],
+            ['room_number' => '202', 'room_type_code' => 'DLX', 'status_code' => 'VC', 'floor' => '2', 'view_type' => 'City View',   'connecting_room' => null,  'is_smoking' => 0, 'is_active' => 1],
+            ['room_number' => '301', 'room_type_code' => 'SUI', 'status_code' => 'VR', 'floor' => '3', 'view_type' => 'Pool View',   'connecting_room' => null,  'is_smoking' => 0, 'is_active' => 1],
+        ];
+
+        foreach ($rooms as $row) {
+            $typeId   = $typeMap[$row['room_type_code']] ?? null;
+            $statusId = $statusMap[$row['status_code']] ?? null;
+            $fwId     = $floorMap[$row['floor']] ?? null;
+            if (!$typeId || !$statusId) {
+                continue;
+            }
+            $existingRoom = $this->db->table('pms_rooms')->where('room_number', $row['room_number'])->get()->getRowArray();
+            if (! $existingRoom) {
+                $this->db->table('pms_rooms')->insert([
+                    'room_number'     => $row['room_number'],
+                    'room_type_id'    => $typeId,
+                    'floor_wing_id'   => $fwId,
+                    'status_id'       => $statusId,
+                    'floor'           => $row['floor'],
+                    'view_type'       => $row['view_type'],
+                    'connecting_room' => $row['connecting_room'],
+                    'is_smoking'      => $row['is_smoking'],
+                    'is_active'       => $row['is_active'],
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
+                ]);
+            } elseif (empty($existingRoom['floor_wing_id']) && $fwId) {
+                $this->db->table('pms_rooms')->where('id', $existingRoom['id'])->update([
+                    'floor_wing_id'   => $fwId,
+                    'view_type'       => $row['view_type'],
+                    'connecting_room' => $row['connecting_room'],
+                    'updated_at'      => $now,
+                ]);
+            }
+        }
+    }
+
+    private function seedAccountingMaster(): void
+    {
+        $coaList = [
+            ['code' => '11010', 'name' => 'Cash on Hand', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '11020', 'name' => 'Accounts Receivable - Guest Ledger', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '11030', 'name' => 'Accounts Receivable - City Ledger', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '21010', 'name' => 'Tax Payable (VAT)', 'category' => 'LIABILITY', 'is_active' => 1],
+            ['code' => '41010', 'name' => 'Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '41020', 'name' => 'F&B Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '41030', 'name' => 'Other Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '11011', 'name' => 'Cash Outlet', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '11040', 'name' => 'Bank - BCA', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '11041', 'name' => 'Bank - Mandiri', 'category' => 'ASSET', 'is_active' => 1],
+            ['code' => '21011', 'name' => 'FB Tax', 'category' => 'LIABILITY', 'is_active' => 1],
+            ['code' => '21020', 'name' => 'Service Charge - Room', 'category' => 'LIABILITY', 'is_active' => 1],
+            ['code' => '21021', 'name' => 'Service Charge - FB', 'category' => 'LIABILITY', 'is_active' => 1],
+            ['code' => '41011', 'name' => 'Transient Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '41012', 'name' => 'Group Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '41013', 'name' => 'Other Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '42011', 'name' => 'Restaurant Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '42012', 'name' => 'Room Service Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '42013', 'name' => 'Banquet Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '42021', 'name' => 'Restaurant Bev Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '42022', 'name' => 'Room Service Bev Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '43011', 'name' => 'Laundry Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '43012', 'name' => 'Spa & Massage Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+            ['code' => '43013', 'name' => 'Miscellaneous Revenue', 'category' => 'REVENUE', 'is_active' => 1],
+        ];
+
+        foreach ($coaList as $row) {
+            if ($this->db->table('pms_coa')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_coa')->insert($row);
+            }
+        }
+
+        $coaMap = array_column(
+            $this->db->table('pms_coa')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        $transactionTypes = [
+            ['code' => 'ROOM_CHARGE', 'name' => 'Room Charge', 'type' => 'DEBIT', 'coa_code' => '41010'],
+            ['code' => 'FNB', 'name' => 'Food & Beverage', 'type' => 'DEBIT', 'coa_code' => '41020'],
+            ['code' => 'LAUNDRY', 'name' => 'Laundry Service', 'type' => 'DEBIT', 'coa_code' => '43011'],
+            ['code' => 'EXTRA_BED', 'name' => 'Extra Bed', 'type' => 'DEBIT', 'coa_code' => '41030'],
+            ['code' => 'LATE_CO', 'name' => 'Late Check-out Penalty', 'type' => 'DEBIT', 'coa_code' => '41013'],
+            ['code' => 'EARLY_CI', 'name' => 'Early Check-in Fee', 'type' => 'DEBIT', 'coa_code' => '41013'],
+            ['code' => 'MISC_OTHER', 'name' => 'Other / Miscellaneous Charge', 'type' => 'DEBIT', 'coa_code' => '43013'],
+            ['code' => 'DISCOUNT', 'name' => 'Discount', 'type' => 'CREDIT', 'coa_code' => null],
+            ['code' => 'PAYMENT', 'name' => 'Payment / Deposit', 'type' => 'CREDIT', 'coa_code' => null],
+            ['code' => 'ROOM_TRANSIENT', 'name' => 'Transient Room Revenue', 'type' => 'DEBIT', 'coa_code' => '41011'],
+            ['code' => 'ROOM_GROUP', 'name' => 'Group Room Revenue', 'type' => 'DEBIT', 'coa_code' => '41012'],
+            ['code' => 'FNB_RESTAURANT', 'name' => 'Restaurant Food', 'type' => 'DEBIT', 'coa_code' => '42011'],
+            ['code' => 'FNB_RS', 'name' => 'Room Service Food', 'type' => 'DEBIT', 'coa_code' => '42012'],
+            ['code' => 'SPA', 'name' => 'Spa & Massage', 'type' => 'DEBIT', 'coa_code' => '43012'],
+        ];
+
+        foreach ($transactionTypes as $row) {
+            $coaId = $row['coa_code'] ? ($coaMap[$row['coa_code']] ?? null) : null;
+            if ($this->db->table('pms_transaction_types')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_transaction_types')->insert([
+                    'code'   => $row['code'],
+                    'name'   => $row['name'],
+                    'type'   => $row['type'],
+                    'coa_id' => $coaId,
+                ]);
+            }
+        }
+
+        $paymentTypes = [
+            ['code' => 'CASH', 'name' => 'Cash', 'coa_code' => '11010', 'is_active' => 1],
+            ['code' => 'CC_VISA', 'name' => 'Credit Card - Visa', 'coa_code' => '11040', 'is_active' => 1],
+            ['code' => 'CC_MASTER', 'name' => 'Credit Card - Mastercard', 'coa_code' => '11010', 'is_active' => 1],
+            ['code' => 'TRANSFER_BCA', 'name' => 'Bank Transfer - BCA', 'coa_code' => '11040', 'is_active' => 1],
+            ['code' => 'TRANSFER_MANDIRI', 'name' => 'Bank Transfer - Mandiri', 'coa_code' => '11010', 'is_active' => 1],
+            ['code' => 'OTA_AGODA', 'name' => 'OTA - Agoda', 'coa_code' => '11010', 'is_active' => 1],
+            ['code' => 'OTA_TRAVELOKA', 'name' => 'OTA - Traveloka', 'coa_code' => '11010', 'is_active' => 1],
+            ['code' => 'CITY_LEDGER', 'name' => 'City Ledger (AR)', 'coa_code' => '11030', 'is_active' => 1],
+        ];
+
+        foreach ($paymentTypes as $row) {
+            $coaId = $row['coa_code'] ? ($coaMap[$row['coa_code']] ?? null) : null;
+            if ($this->db->table('pms_payment_types')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_payment_types')->insert([
+                    'code'      => $row['code'],
+                    'name'      => $row['name'],
+                    'coa_id'    => $coaId,
+                    'is_active' => $row['is_active'],
+                ]);
+            }
+        }
+    }
+
+    private function seedCompanyMaster(string $now): void
+    {
+        // 1. Default Hotel Profile
+        if ($this->db->table('pms_companies')->where('code', 'HTL-01')->countAllResults() === 0) {
+            $this->db->table('pms_companies')->insert([
+                'code'            => 'HTL-01',
+                'name'            => 'OnePMS Grand Hotel',
+                'legal_name'      => 'PT OnePMS Hospitality Indonesia',
+                'star_rating'     => 4,
+                'npwp'            => '01.234.567.8-012.000',
+                'phone'           => '(021) 555-0199',
+                'email'           => 'info@onepms-hotel.com',
+                'website'         => 'https://onepms-hotel.com',
+                'address'         => 'Jl. Jenderal Sudirman No. 88',
+                'city'            => 'Jakarta Pusat',
+                'province'        => 'DKI Jakarta',
+                'postal_code'     => '10220',
+                'country'         => 'Indonesia',
+                'currency_code'   => 'IDR',
+                'currency_symbol' => 'Rp',
+                'timezone'        => 'Asia/Jakarta',
+                'check_in_time'   => '14:00:00',
+                'check_out_time'  => '12:00:00',
+                'is_default'      => 1,
+                'is_active'       => 1,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ]);
+        }
+
+        // 2. Default Tax & Service Charges (Standar Hotel Indonesia: Service 10% + PB1 11% atau Service 11% + PB1 10%)
+        $coaMap = array_column(
+            $this->db->table('pms_coa')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        $taxes = [
+            [
+                'code'             => 'SVC',
+                'name'             => 'Service Charge (10%)',
+                'category'         => 'SERVICE',
+                'rate'             => 10.00,
+                'calculation_type' => 'PERCENTAGE',
+                'applies_to'       => 'ALL',
+                'is_inclusive'     => 0,
+                'is_compound'      => 0,
+                'coa_id'           => $coaMap['21020'] ?? null,
+                'sort_order'       => 1,
+                'is_active'        => 1,
+            ],
+            [
+                'code'             => 'PB1',
+                'name'             => 'Pajak Hotel / PB1 (11%)',
+                'category'         => 'TAX',
+                'rate'             => 11.00,
+                'calculation_type' => 'PERCENTAGE',
+                'applies_to'       => 'ALL',
+                'is_inclusive'     => 0,
+                'is_compound'      => 1,
+                'coa_id'           => $coaMap['21010'] ?? null,
+                'sort_order'       => 2,
+                'is_active'        => 1,
+            ],
+            [
+                'code'             => 'PPN',
+                'name'             => 'PPN Umum (11%)',
+                'category'         => 'TAX',
+                'rate'             => 11.00,
+                'calculation_type' => 'PERCENTAGE',
+                'applies_to'       => 'OTHER',
+                'is_inclusive'     => 0,
+                'is_compound'      => 0,
+                'coa_id'           => $coaMap['21010'] ?? null,
+                'sort_order'       => 3,
+                'is_active'        => 0,
+            ],
+        ];
+
+        foreach ($taxes as $row) {
+            if ($this->db->table('pms_tax_services')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_tax_services')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 3. Default Invoice & Receipt Templates
+        $templates = [
+            [
+                'code'             => 'INV-FOLIO',
+                'name'             => 'Standard Guest Folio Invoice',
+                'document_type'    => 'FOLIO',
+                'prefix'           => 'INV/',
+                'paper_size'       => 'A4',
+                'header_title'     => 'GUEST FOLIO / OFFICIAL RECEIPT',
+                'header_subtitle'  => 'Bukti Tagihan & Pembayaran Resmi Tamu Hotel',
+                'show_logo'          => 1,
+                'show_npwp'          => 1,
+                'show_bank_info'     => 1,
+                'show_payment_types' => 1,
+                'payment_types_note' => null,
+                'bank_info'          => "Bank BCA - 1234567890 a.n. PT OnePMS Hospitality Indonesia\nBank Mandiri - 0987654321 a.n. PT OnePMS Hospitality Indonesia",
+                'terms_conditions' => "1. Mohon periksa seluruh rincian transaksi sebelum menandatangani folio.\n2. Waktu check-out standar adalah pukul 12:00 WIB.\n3. Pembayaran yang sudah dilakukan tidak dapat dibatalkan.",
+                'footer_note'      => 'Terima kasih telah menginap di OnePMS Grand Hotel. Kami menantikan kunjungan Anda kembali.',
+                'signature_label'  => 'Front Office Cashier',
+                'is_default'       => 1,
+                'is_active'        => 1,
+            ],
+            [
+                'code'             => 'RES-CONF',
+                'name'             => 'Reservation Confirmation Letter',
+                'document_type'    => 'RESERVATION',
+                'prefix'           => 'RES/',
+                'paper_size'       => 'A4',
+                'header_title'     => 'RESERVATION CONFIRMATION',
+                'header_subtitle'  => 'Surat Konfirmasi Pemesanan Kamar',
+                'show_logo'        => 1,
+                'show_npwp'        => 0,
+                'show_bank_info'   => 1,
+                'bank_info'        => 'Bank BCA - 1234567890 a.n. PT OnePMS Hospitality Indonesia',
+                'terms_conditions' => "1. Check-in mulai pukul 14:00 WIB dan check-out maksimal pukul 12:00 WIB.\n2. Pembatalan gratis hingga H-1 sebelum tanggal kedatangan.",
+                'footer_note'      => 'Tunjukkan surat konfirmasi ini bersama identitas (KTP/Paspor) saat check-in.',
+                'signature_label'  => 'Reservation Department',
+                'is_default'       => 1,
+                'is_active'        => 1,
+            ],
+            [
+                'code'             => 'POS-RCP',
+                'name'             => 'Thermal POS Receipt (80mm)',
+                'document_type'    => 'POS_RECEIPT',
+                'prefix'           => 'POS/',
+                'paper_size'       => 'THERMAL_80MM',
+                'header_title'     => 'RESTAURANT & BAR RECEIPT',
+                'header_subtitle'  => null,
+                'show_logo'          => 1,
+                'show_npwp'          => 0,
+                'show_bank_info'     => 0,
+                'show_payment_types' => 1,
+                'payment_types_note' => null,
+                'bank_info'          => null,
+                'terms_conditions' => null,
+                'footer_note'      => 'Terima kasih atas kunjungan Anda!',
+                'signature_label'  => 'Outlet Cashier',
+                'is_default'       => 1,
+                'is_active'        => 1,
+            ],
+        ];
+
+        foreach ($templates as $row) {
+            if ($this->db->table('pms_invoice_templates')->where('code', $row['code'])->countAllResults() === 0) {
+                $this->db->table('pms_invoice_templates')->insert(array_merge($row, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 4. Default Branch & Property Settings
+        $defaultCompany = $this->db->table('pms_companies')->where('code', 'HTL-01')->get()->getRowArray();
+        $companyId      = $defaultCompany['id'] ?? null;
+
+        $mainBranch = $this->db->table('pms_branches')->where('code', 'JKT-01')->get()->getRowArray();
+        if (! $mainBranch) {
+            $this->db->table('pms_branches')->insert([
+                'company_id'   => $companyId,
+                'code'         => 'JKT-01',
+                'name'         => 'OnePMS Grand Hotel Jakarta',
+                'branch_type'  => 'HOTEL',
+                'phone'        => '(021) 555-0199',
+                'email'        => 'jakarta@onepms-hotel.com',
+                'manager_name' => 'Agus Manager',
+                'address'      => 'Jl. Jenderal Sudirman No. 88',
+                'city'         => 'Jakarta Pusat',
+                'province'     => 'DKI Jakarta',
+                'timezone'     => 'Asia/Jakarta',
+                'total_rooms'  => 120,
+                'is_main'      => 1,
+                'is_active'    => 1,
+                'created_at'   => $now,
+                'updated_at'   => $now,
+            ]);
+            $branchId = $this->db->insertID();
+        } else {
+            $branchId = $mainBranch['id'];
+        }
+
+        if ($branchId && $this->db->table('pms_property_settings')->where('branch_id', $branchId)->countAllResults() === 0) {
+            $this->db->table('pms_property_settings')->insert([
+                'branch_id'                => $branchId,
+                'business_date'            => date('Y-m-d'),
+                'check_in_time'            => '14:00:00',
+                'check_out_time'           => '12:00:00',
+                'late_checkout_grace_mins' => 60,
+                'night_audit_time'         => '23:59:00',
+                'auto_night_audit'         => 0,
+                'require_deposit'          => 1,
+                'min_deposit_percent'      => 30.00,
+                'allow_overbooking'        => 0,
+                'auto_dirty_on_checkout'   => 1,
+                'currency_code'            => 'IDR',
+                'invoice_prefix'           => 'INV-JKT/',
+                'created_at'               => $now,
+                'updated_at'               => $now,
+            ]);
+        }
+
+        // 5. Default Meeting Rooms & Ballrooms + Banquet Packages
+        $venues = [
+            [
+                'branch_id' => $branchId, 'code' => 'BALL-01', 'name' => 'Grand Nusantara Ballroom',
+                'venue_type' => 'ballroom', 'floor_location' => 'Lantai 2 — Main Wing', 'area_sqm' => 650.00,
+                'cap_theater' => 600, 'cap_classroom' => 350, 'cap_roundtable' => 400, 'cap_ushape' => 120, 'cap_cocktail' => 800,
+                'half_day_rate' => 18000000, 'full_day_rate' => 30000000, 'hourly_rate' => 4500000,
+                'facilities' => 'LED Videotron 6x3m, Sound System 10.000W, Stage, Lighting Rig, VIP Holding Room, High-Speed Wi-Fi',
+                'description' => 'Ballroom utama untuk pernikahan, konferensi nasional, dan gala dinner.',
+                'sort_order' => 1, 'is_active' => 1,
+            ],
+            [
+                'branch_id' => $branchId, 'code' => 'MTG-MLT', 'name' => 'Melati Meeting Room',
+                'venue_type' => 'meeting_room', 'floor_location' => 'Lantai 2 — Main Wing', 'area_sqm' => 120.00,
+                'cap_theater' => 100, 'cap_classroom' => 60, 'cap_roundtable' => 60, 'cap_ushape' => 40, 'cap_cocktail' => 120,
+                'half_day_rate' => 4500000, 'full_day_rate' => 7500000, 'hourly_rate' => 1200000,
+                'facilities' => 'LCD Projector & Screen, Sound System, 2 Wireless Mic, Flipchart, Wi-Fi',
+                'description' => 'Ruang meeting menengah ideal untuk seminar, pelatihan, dan rapat perusahaan.',
+                'sort_order' => 2, 'is_active' => 1,
+            ],
+            [
+                'branch_id' => $branchId, 'code' => 'MTG-ANG', 'name' => 'Anggrek Meeting Room',
+                'venue_type' => 'meeting_room', 'floor_location' => 'Lantai 2 — Main Wing', 'area_sqm' => 80.00,
+                'cap_theater' => 60, 'cap_classroom' => 36, 'cap_roundtable' => 40, 'cap_ushape' => 25, 'cap_cocktail' => 70,
+                'half_day_rate' => 3000000, 'full_day_rate' => 5000000, 'hourly_rate' => 850000,
+                'facilities' => 'LCD Projector, Whiteboard, Flipchart, Sound System, Wi-Fi',
+                'description' => 'Ruang meeting fleksibel untuk workshop dan rapat departemen.',
+                'sort_order' => 3, 'is_active' => 1,
+            ],
+            [
+                'branch_id' => $branchId, 'code' => 'BRD-01', 'name' => 'Executive Boardroom',
+                'venue_type' => 'boardroom', 'floor_location' => 'Lantai 3 — Main Wing', 'area_sqm' => 48.00,
+                'cap_theater' => 0, 'cap_classroom' => 16, 'cap_roundtable' => 14, 'cap_ushape' => 14, 'cap_cocktail' => 20,
+                'half_day_rate' => 2500000, 'full_day_rate' => 4200000, 'hourly_rate' => 750000,
+                'facilities' => 'Smart TV 75", Video Conference Bar, Coffee Machine, Executive Chairs, Wi-Fi',
+                'description' => 'Ruang rapat direksi eksklusif dengan meja boardroom permanen.',
+                'sort_order' => 4, 'is_active' => 1,
+            ],
+        ];
+
+        foreach ($venues as $v) {
+            if ($this->db->table('pms_venues')->where('code', $v['code'])->countAllResults() === 0) {
+                $this->db->table('pms_venues')->insert(array_merge($v, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        $venueMap = array_column(
+            $this->db->table('pms_venues')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        $packages = [
+            [
+                'code' => 'PKG-HDM', 'name' => 'Half Day Meeting Package', 'package_type' => 'half_day',
+                'venue_id' => null, 'price_per_pax' => 275000, 'flat_price' => 0, 'min_pax' => 20, 'duration_hours' => 4.0,
+                'inclusions' => 'Penggunaan ruang 4 jam, 1x Coffee Break, 1x Buffet Lunch / Dinner, LCD Projector & Screen, Sound System, Notepad & Pen, Mineral Water & Candy.',
+                'terms_notes' => 'Harga nett belum termasuk pajak & service. DP minimal 30%.',
+                'sort_order' => 1, 'is_active' => 1,
+            ],
+            [
+                'code' => 'PKG-FDM', 'name' => 'Full Day Meeting Package', 'package_type' => 'full_day',
+                'venue_id' => null, 'price_per_pax' => 425000, 'flat_price' => 0, 'min_pax' => 20, 'duration_hours' => 8.0,
+                'inclusions' => 'Penggunaan ruang 8 jam, 2x Coffee Break, 1x Buffet Lunch, LCD Projector & Screen, Sound System, Flipchart, Notepad & Pen, High-Speed Wi-Fi.',
+                'terms_notes' => 'Overtime ruangan dikenakan tarif per jam sesuai venue.',
+                'sort_order' => 2, 'is_active' => 1,
+            ],
+            [
+                'code' => 'PKG-FBM', 'name' => 'Fullboard Residential Meeting', 'package_type' => 'fullboard',
+                'venue_id' => null, 'price_per_pax' => 1150000, 'flat_price' => 0, 'min_pax' => 25, 'duration_hours' => 12.0,
+                'inclusions' => '1 malam menginap (Twin Share), Sarapan, 2x Coffee Break, 1x Buffet Lunch, 1x Buffet Dinner, Ruang Meeting 12 jam, Peralatan AV lengkap.',
+                'terms_notes' => 'Single supplement berlaku untuk kamar 1 orang.',
+                'sort_order' => 3, 'is_active' => 1,
+            ],
+            [
+                'code' => 'PKG-WED', 'name' => 'Grand Nusantara Wedding Package', 'package_type' => 'wedding',
+                'venue_id' => $venueMap['BALL-01'] ?? null, 'price_per_pax' => 0, 'flat_price' => 185000000, 'min_pax' => 300, 'duration_hours' => 6.0,
+                'inclusions' => 'Grand Ballroom 6 jam, Buffet 300 pax, 3 Food Stalls, 1 Bridal Suite + 2 Deluxe Room, Test Food 6 orang, Standard Sound & Lighting, Parkir VIP.',
+                'terms_notes' => 'Tambahan pax dikenakan biaya Rp 385.000/pax.',
+                'sort_order' => 4, 'is_active' => 1,
+            ],
+        ];
+
+        foreach ($packages as $p) {
+            if ($this->db->table('pms_banquet_packages')->where('code', $p['code'])->countAllResults() === 0) {
+                $this->db->table('pms_banquet_packages')->insert(array_merge($p, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 6. Default Hotel Departments (Master Departemen)
+        $departments = [
+            ['code' => 'EXEC', 'name' => 'Executive Office',       'head_title' => 'General Manager',               'cost_center_code' => 'CC-EXEC', 'description' => 'Manajemen eksekutif & arah strategis hotel.',          'sort_order' => 1,  'is_active' => 1],
+            ['code' => 'FO',   'name' => 'Front Office',           'head_title' => 'Front Office Manager (FOM)',    'cost_center_code' => 'CC-FO',   'description' => 'Reservasi, reception, concierge, bellboy & kasir FO.', 'sort_order' => 2,  'is_active' => 1],
+            ['code' => 'HK',   'name' => 'Housekeeping',           'head_title' => 'Executive Housekeeper',         'cost_center_code' => 'CC-HK',   'description' => 'Kebersihan kamar, public area, linen & laundry.',      'sort_order' => 3,  'is_active' => 1],
+            ['code' => 'FNB',  'name' => 'Food & Beverage Service','head_title' => 'F&B Manager (FBM)',             'cost_center_code' => 'CC-FNB',  'description' => 'Restoran, bar, room service, dan banquet service.',    'sort_order' => 4,  'is_active' => 1],
+            ['code' => 'KTC',  'name' => 'Kitchen / Culinary',     'head_title' => 'Executive Chef',                'cost_center_code' => 'CC-KTC',  'description' => 'Produksi makanan, pastry, butcher & stewarding.',      'sort_order' => 5,  'is_active' => 1],
+            ['code' => 'SLS',  'name' => 'Sales & Marketing',      'head_title' => 'Director of Sales & Marketing', 'cost_center_code' => 'CC-SLS',  'description' => 'Penjualan korporasi, event/MICE, OTA & promosi.',      'sort_order' => 6,  'is_active' => 1],
+            ['code' => 'ENG',  'name' => 'Engineering',            'head_title' => 'Chief Engineer',                'cost_center_code' => 'CC-ENG',  'description' => 'Pemeliharaan gedung, MEP, utilitas & aset hotel.',     'sort_order' => 7,  'is_active' => 1],
+            ['code' => 'ACC',  'name' => 'Accounting & Finance',   'head_title' => 'Chief Accountant (CA)',         'cost_center_code' => 'CC-ACC',  'description' => 'AR, AP, Income Audit, General Cashier, Store & GL.',   'sort_order' => 8,  'is_active' => 1],
+            ['code' => 'HRD',  'name' => 'Human Resources (HRD)',  'head_title' => 'HR Manager (HRM)',              'cost_center_code' => 'CC-HRD',  'description' => 'Rekrutmen, pelatihan, absensi, cuti & payroll.',       'sort_order' => 9,  'is_active' => 1],
+            ['code' => 'IT',   'name' => 'Information Technology', 'head_title' => 'IT Manager / System Admin',     'cost_center_code' => 'CC-IT',   'description' => 'Infrastruktur jaringan, PMS, POS & keamanan sistem.',  'sort_order' => 10, 'is_active' => 1],
+            ['code' => 'SEC',  'name' => 'Security',               'head_title' => 'Chief Security',                'cost_center_code' => 'CC-SEC',  'description' => 'Keamanan area hotel, CCTV, parkir & keselamatan tamu.','sort_order' => 11, 'is_active' => 1],
+        ];
+
+        foreach ($departments as $d) {
+            if ($this->db->table('pms_departments')->where('code', $d['code'])->countAllResults() === 0) {
+                $this->db->table('pms_departments')->insert(array_merge($d, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 7. Default Work Shifts (Master Shift Kerja)
+        $shifts = [
+            ['code' => 'MOR', 'name' => 'Morning Shift (Pagi)',    'start_time' => '07:00:00', 'end_time' => '15:00:00', 'break_minutes' => 60, 'is_overnight' => 0, 'color' => 'amber',  'description' => 'Shift operasional pagi (FO, HK, F&B, Eng).',       'sort_order' => 1, 'is_active' => 1],
+            ['code' => 'AFT', 'name' => 'Afternoon Shift (Siang)', 'start_time' => '15:00:00', 'end_time' => '23:00:00', 'break_minutes' => 60, 'is_overnight' => 0, 'color' => 'blue',   'description' => 'Shift operasional sore hingga malam.',              'sort_order' => 2, 'is_active' => 1],
+            ['code' => 'NGT', 'name' => 'Night Shift (Malam)',     'start_time' => '23:00:00', 'end_time' => '07:00:00', 'break_minutes' => 60, 'is_overnight' => 1, 'color' => 'indigo', 'description' => 'Shift malam & Night Audit lintas hari.',            'sort_order' => 3, 'is_active' => 1],
+            ['code' => 'MID', 'name' => 'Middle Shift',            'start_time' => '11:00:00', 'end_time' => '19:00:00', 'break_minutes' => 60, 'is_overnight' => 0, 'color' => 'emerald','description' => 'Shift pendukung jam sibuk Check-In / Check-Out.',   'sort_order' => 4, 'is_active' => 1],
+            ['code' => 'OFF', 'name' => 'Office Hours (Back Office)','start_time' => '08:30:00','end_time' => '17:30:00', 'break_minutes' => 60, 'is_overnight' => 0, 'color' => 'slate',  'description' => 'Jam kerja reguler back-office (Acc, HRD, Sales).',  'sort_order' => 5, 'is_active' => 1],
+        ];
+
+        foreach ($shifts as $s) {
+            if ($this->db->table('pms_work_shifts')->where('code', $s['code'])->countAllResults() === 0) {
+                $this->db->table('pms_work_shifts')->insert(array_merge($s, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 8. Default Guest Types & VIP Levels (Tipe Tamu & Level VIP)
+        $guestTypes = [
+            ['code' => 'REG',  'name' => 'Regular Guest',       'vip_level' => 0, 'discount_percent' => 0.00,  'badge_color' => 'slate',   'amenities_note' => 'Welcome Drink standar',                                            'description' => 'Tamu individu / walk-in reguler.',                'sort_order' => 1, 'is_active' => 1],
+            ['code' => 'CORP', 'name' => 'Corporate Guest',     'vip_level' => 0, 'discount_percent' => 10.00, 'badge_color' => 'blue',    'amenities_note' => 'Express Check-In, Free Pressing 1 pc',                             'description' => 'Tamu perusahaan rekanan / corporate contract.',   'sort_order' => 2, 'is_active' => 1],
+            ['code' => 'GOV',  'name' => 'Government / Dinas',  'vip_level' => 0, 'discount_percent' => 10.00, 'badge_color' => 'cyan',    'amenities_note' => 'Invoice lengkap faktur & kwitansi resmi',                          'description' => 'Tamu instansi pemerintah / BUMN.',                'sort_order' => 3, 'is_active' => 1],
+            ['code' => 'TA',   'name' => 'Travel Agent / OTA',  'vip_level' => 0, 'discount_percent' => 0.00,  'badge_color' => 'emerald', 'amenities_note' => 'Sesuai voucher booking OTA / Traveloka / Agoda',                   'description' => 'Tamu reservasi via Biro Perjalanan / OTA.',       'sort_order' => 4, 'is_active' => 1],
+            ['code' => 'LNG',  'name' => 'Long Stay Guest',     'vip_level' => 1, 'discount_percent' => 15.00, 'badge_color' => 'indigo',  'amenities_note' => 'Diskon Laundry 20%, Fruit Basket mingguan',                        'description' => 'Tamu menginap jangka panjang (> 7 malam).',       'sort_order' => 5, 'is_active' => 1],
+            ['code' => 'VIP1', 'name' => 'VIP 1 (Gold)',        'vip_level' => 1, 'discount_percent' => 10.00, 'badge_color' => 'amber',   'amenities_note' => 'Welcome Fruit Basket, Express CI/CO, Late CO 14:00',               'description' => 'Tamu penting, Repeat Guest, atau Member Gold.',   'sort_order' => 6, 'is_active' => 1],
+            ['code' => 'VIP2', 'name' => 'VIP 2 (Platinum)',    'vip_level' => 2, 'discount_percent' => 15.00, 'badge_color' => 'orange',  'amenities_note' => 'Fruit Basket + Pralines, Free Upgrade (if avail), Late CO 15:00',  'description' => 'Eksekutif puncak, Pejabat, atau Member Platinum.','sort_order' => 7, 'is_active' => 1],
+            ['code' => 'VVIP', 'name' => 'VVIP / Owner Guest',  'vip_level' => 3, 'discount_percent' => 25.00, 'badge_color' => 'rose',    'amenities_note' => 'GM Greeting, VIP Setup lengkap, Airport Transfer, Late CO 16:00',  'description' => 'Tamu VVIP, Pemilik Hotel, atau Tamu Negara.',     'sort_order' => 8, 'is_active' => 1],
+            ['code' => 'HSE',  'name' => 'House Use / Comp',    'vip_level' => 0, 'discount_percent' => 100.00,'badge_color' => 'purple',  'amenities_note' => 'Complimentary sesuai approval GM',                                 'description' => 'Kamar complimentary / penggunaan internal hotel.','sort_order' => 9, 'is_active' => 1],
+        ];
+
+        foreach ($guestTypes as $gt) {
+            if ($this->db->table('pms_guest_types')->where('code', $gt['code'])->countAllResults() === 0) {
+                $this->db->table('pms_guest_types')->insert(array_merge($gt, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 9. Default Room Rates (Tarif Kamar per Tipe & Rate Plan)
+        $rtMap = array_column($this->db->table('pms_room_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $rpMap = array_column($this->db->table('pms_rate_plans')->select('id, code')->get()->getResultArray(), 'id', 'code');
+
+        $roomRates = [
+            ['code' => 'STD-RO', 'name' => 'Standard Room — Room Only',      'rt' => 'STD', 'rp' => 'RO', 'season_type' => 'regular', 'weekday_rate' => 550000,  'weekend_rate' => 650000,  'extra_bed_rate' => 200000, 'is_tax_inclusive' => 0],
+            ['code' => 'STD-BB', 'name' => 'Standard Room — Bed & Breakfast','rt' => 'STD', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 675000,  'weekend_rate' => 775000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'SUP-BB', 'name' => 'Superior Room — Bed & Breakfast','rt' => 'SUP', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 775000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'DLX-RO', 'name' => 'Deluxe Room — Room Only',        'rt' => 'DLX', 'rp' => 'RO', 'season_type' => 'regular', 'weekday_rate' => 750000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'DLX-BB', 'name' => 'Deluxe Room — Bed & Breakfast',  'rt' => 'DLX', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 875000,  'weekend_rate' => 995000,  'extra_bed_rate' => 300000, 'is_tax_inclusive' => 0],
+            ['code' => 'SUI-BB', 'name' => 'Suite Room — Bed & Breakfast',   'rt' => 'SUI', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 1450000, 'weekend_rate' => 1650000, 'extra_bed_rate' => 350000, 'is_tax_inclusive' => 1],
+        ];
+
+        foreach ($roomRates as $rr) {
+            $rtId = $rtMap[$rr['rt']] ?? null;
+            if (! $rtId) {
+                continue;
+            }
+            if ($this->db->table('pms_room_rates')->where('code', $rr['code'])->countAllResults() === 0) {
+                $this->db->table('pms_room_rates')->insert([
+                    'code'             => $rr['code'],
+                    'name'             => $rr['name'],
+                    'room_type_id'     => $rtId,
+                    'rate_plan_id'     => $rpMap[$rr['rp']] ?? null,
+                    'season_type'      => $rr['season_type'],
+                    'weekday_rate'     => $rr['weekday_rate'],
+                    'weekend_rate'     => $rr['weekend_rate'],
+                    'extra_bed_rate'   => $rr['extra_bed_rate'],
+                    'is_tax_inclusive' => $rr['is_tax_inclusive'],
+                    'is_active'        => 1,
+                    'created_at'       => $now,
+                    'updated_at'       => $now,
+                ]);
+            }
+        }
+
+        // 10. Default Extra Charges (Biaya Tambahan — linked directly to accounting Transaction Types)
+        $txMap = array_column($this->db->table('pms_transaction_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $extraCharges = [
+            ['code' => 'EXB',      'name' => 'Extra Bed (Rollaway)',         'category' => 'room',      'price' => 250000, 'charge_unit' => 'per_night', 'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'is_taxable' => 1, 'description' => 'Ranjang tambahan lengkap linen & bantal.',        'sort_order' => 1],
+            ['code' => 'BF-ADD',   'name' => 'Additional Breakfast Buffet',  'category' => 'fnb',       'price' => 125000, 'charge_unit' => 'per_pax',   'transaction_type_id' => $txMap['FNB'] ?? null,        'is_taxable' => 1, 'description' => 'Sarapan tambahan dewasa di restoran utama.',      'sort_order' => 2],
+            ['code' => 'LCO',      'name' => 'Late Check-Out (Per Hour)',    'category' => 'room',      'price' => 100000, 'charge_unit' => 'per_hour',  'transaction_type_id' => $txMap['LATE_CO'] ?? null,    'is_taxable' => 1, 'description' => 'Perpanjangan jam check-out setelah 13:00 WIB.',   'sort_order' => 3],
+            ['code' => 'ECI',      'name' => 'Early Check-In Fee',           'category' => 'room',      'price' => 150000, 'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EARLY_CI'] ?? null,   'is_taxable' => 1, 'description' => 'Check-in lebih awal sebelum pukul 10:00 WIB.',    'sort_order' => 4],
+            ['code' => 'APT-PU',   'name' => 'Airport Pick-Up / Drop-Off',   'category' => 'transport', 'price' => 350000, 'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'is_taxable' => 0, 'description' => 'Antar-jemput bandara menggunakan mobil MPV.',     'sort_order' => 5],
+            ['code' => 'LAU-EX',   'name' => 'Laundry Express Service',      'category' => 'laundry',   'price' => 75000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['LAUNDRY'] ?? null,    'is_taxable' => 1, 'description' => 'Layanan cuci & setrika kilat 4 jam selesai.',     'sort_order' => 6],
+            ['code' => 'BCOT',     'name' => 'Baby Cot / Crib',              'category' => 'facility',  'price' => 0,      'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'is_taxable' => 0, 'description' => 'Tempat tidur bayi (gratis sesuai ketersediaan).', 'sort_order' => 7],
+            ['code' => 'KEY-LOST', 'name' => 'Lost Key Card Replacement',    'category' => 'other',     'price' => 50000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'is_taxable' => 0, 'description' => 'Biaya penggantian kartu akses kamar hilang.',     'sort_order' => 8],
+        ];
+
+        foreach ($extraCharges as $ec) {
+            if ($this->db->table('pms_extra_charges')->where('code', $ec['code'])->countAllResults() === 0) {
+                $this->db->table('pms_extra_charges')->insert(array_merge($ec, [
+                    'is_active'  => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+
+        // 11. Default Bank Accounts (Rekening Bank Hotel)
+        $coaMap = array_column($this->db->table('pms_coa')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $bankAccounts = [
+            [
+                'branch_id' => $branchId, 'code' => 'BANK-BCA', 'bank_name' => 'Bank Central Asia (BCA)',
+                'account_number' => '123-456-7890', 'account_holder' => 'PT OnePMS Hospitality Indonesia',
+                'bank_branch' => 'KCU Sudirman Jakarta', 'currency_code' => 'IDR',
+                'coa_id' => $coaMap['11040'] ?? null, 'swift_code' => 'CENAIDJA',
+                'is_default' => 1, 'show_on_invoice' => 1, 'is_active' => 1,
+                'notes' => 'Rekening utama penerimaan transfer tamu & corporate.',
+            ],
+            [
+                'branch_id' => $branchId, 'code' => 'BANK-MDR', 'bank_name' => 'Bank Mandiri',
+                'account_number' => '140-00-9876543-2', 'account_holder' => 'PT OnePMS Hospitality Indonesia',
+                'bank_branch' => 'KC Thamrin Jakarta', 'currency_code' => 'IDR',
+                'coa_id' => $coaMap['11041'] ?? null, 'swift_code' => 'BMRIIDJA',
+                'is_default' => 0, 'show_on_invoice' => 1, 'is_active' => 1,
+                'notes' => 'Rekening kedua untuk settlement EDC & instansi pemerintah.',
+            ],
+        ];
+
+        foreach ($bankAccounts as $ba) {
+            if ($this->db->table('pms_bank_accounts')->where('code', $ba['code'])->countAllResults() === 0) {
+                $this->db->table('pms_bank_accounts')->insert(array_merge($ba, [
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]));
+            }
+        }
+    }
+}

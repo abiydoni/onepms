@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Controllers;
+
+use CodeIgniter\Controller;
+use CodeIgniter\HTTP\RequestInterface;
+use CodeIgniter\HTTP\ResponseInterface;
+use Psr\Log\LoggerInterface;
+
+abstract class BaseController extends Controller
+{
+    protected $session;
+
+    /**
+     * Data shared with views consistently.
+     */
+    protected array $viewData = [];
+
+    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
+    {
+        $this->helpers = ['url', 'form', 'setting_helper'];
+
+        parent::initController($request, $response, $logger);
+
+        $this->session = service('session');
+
+        // Load Authorized Menu for the UI (batched — 4 queries max instead of N+1)
+        $this->viewData['authorized_menu'] = $this->getAuthorizedMenu();
+    }
+
+    /**
+     * Build menu tree based on user permissions using batched queries.
+     * Parent sub-menus and modules automatically appear whenever any child menu item is viewable.
+     */
+    protected function getAuthorizedMenu(): array
+    {
+        $userId = session('pms_user_id');
+        if (! $userId) {
+            return [];
+        }
+
+        $db        = \Config\Database::connect();
+        $userModel = new \App\Models\PmsUserModel();
+        $userData  = $userModel->getUserWithRoles((int) $userId);
+
+        if (! $userData || empty($userData['is_active'])) {
+            return [];
+        }
+
+        $isSuper = ! empty($userData['is_superadmin']);
+        $roleIds = array_column($userData['roles'] ?? [], 'id');
+
+        if (! $isSuper && empty($roleIds)) {
+            return [];
+        }
+
+        // 1. Load active modules, sub-menus, and menu items in 3 queries
+        $modules = $db->table('pms_modules')
+                      ->where('is_active', 1)
+                      ->where('deleted_at', null)
+                      ->orderBy('sort_order', 'ASC')
+                      ->get()->getResultArray();
+
+        $subMenus = $db->table('pms_sub_menus')
+                       ->where('is_active', 1)
+                       ->where('deleted_at', null)
+                       ->orderBy('sort_order', 'ASC')
+                       ->get()->getResultArray();
+
+        $menuItems = $db->table('pms_menu_items')
+                        ->where('is_active', 1)
+                        ->where('deleted_at', null)
+                        ->orderBy('sort_order', 'ASC')
+                        ->get()->getResultArray();
+
+        // 2. Load permissions for all user roles in 1 query (skipped for superadmin)
+        $allowedModules = [];
+        $allowedSubs    = [];
+        $allowedItems   = [];
+
+        if (! $isSuper) {
+            $perms = $db->table('pms_permissions')
+                        ->whereIn('role_id', $roleIds)
+                        ->where('can_view', 1)
+                        ->get()->getResultArray();
+
+            foreach ($perms as $p) {
+                if (! empty($p['module_id'])) {
+                    $allowedModules[(int) $p['module_id']] = true;
+                }
+                if (! empty($p['sub_menu_id'])) {
+                    $allowedSubs[(int) $p['sub_menu_id']] = true;
+                }
+                if (! empty($p['menu_item_id'])) {
+                    $allowedItems[(int) $p['menu_item_id']] = true;
+                }
+            }
+        }
+
+        // Group items by sub_menu_id
+        $itemsBySub = [];
+        foreach ($menuItems as $item) {
+            $itemsBySub[(int) $item['sub_menu_id']][] = $item;
+        }
+
+        // Group sub-menus by module_id
+        $subsByModule = [];
+        foreach ($subMenus as $sub) {
+            $subsByModule[(int) $sub['module_id']][] = $sub;
+        }
+
+        // 3. Assemble authorized tree with auto-cascade up to parent sub-menu & module
+        $authorizedTree = [];
+
+        foreach ($modules as $mod) {
+            $modId       = (int) $mod['id'];
+            $modAllowed  = $isSuper || isset($allowedModules[$modId]);
+            $childSubs   = $subsByModule[$modId] ?? [];
+            $authSubs    = [];
+
+            foreach ($childSubs as $sub) {
+                $subId      = (int) $sub['id'];
+                $subAllowed = $isSuper || isset($allowedSubs[$subId]);
+                $childItems = $itemsBySub[$subId] ?? [];
+                $authItems  = [];
+
+                foreach ($childItems as $item) {
+                    $itemId = (int) $item['id'];
+                    if ($isSuper || isset($allowedItems[$itemId]) || $subAllowed || $modAllowed) {
+                        $authItems[] = $item;
+                    }
+                }
+
+                // Tampilkan sub-menu jika punya item yang boleh dilihat, atau memang diizinkan di level sub-menu
+                if (! empty($authItems) || ($subAllowed && empty($childItems))) {
+                    $sub['items'] = $authItems;
+                    $authSubs[]   = $sub;
+                }
+            }
+
+            // Tampilkan modul jika punya sub-menu yang boleh dilihat, atau diizinkan langsung
+            if (! empty($authSubs) || ($modAllowed && empty($childSubs))) {
+                $mod['sub_menus'] = $authSubs;
+                $authorizedTree[] = $mod;
+            }
+        }
+
+        return $authorizedTree;
+    }
+}

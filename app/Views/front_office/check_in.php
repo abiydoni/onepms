@@ -1,0 +1,960 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('title') ?><?= esc($title) ?><?= $this->endSection() ?>
+
+<?= $this->section('header') ?>
+<div class="flex items-center gap-2">
+    <i class="cil-door text-pms-primary"></i>
+    <span><?= esc(ld('App.ci_page_title')) ?></span>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('header_actions') ?>
+<div class="flex items-center gap-2">
+    <a href="<?= base_url('front-office/check-in?tab=walkin') ?>"
+       class="px-3.5 py-2 rounded-xl text-xs font-bold <?= $tab === 'walkin' ? 'bg-emerald-600 text-white shadow' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' ?> transition-all inline-flex items-center gap-1.5">
+        <i class="cil-plus"></i> <?= esc(ld('App.ci_tab_walkin')) ?>
+    </a>
+    <a href="<?= base_url('front-office/reservation/create') ?>"
+       class="px-3.5 py-2 rounded-xl text-xs font-bold pms-gradient text-white shadow hover:opacity-95 transition-all inline-flex items-center gap-1.5">
+        <i class="cil-calendar-check"></i> <?= esc(ld('App.new_reservation')) ?>
+    </a>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('content') ?>
+<?php
+$tabDefs = [
+    'arrival'    => ['label' => ld('App.ci_tab_arrival'),    'icon' => 'cil-list',           'badge' => $counts['arrival'] ?? 0,    'badgeClass' => 'bg-amber-100 text-amber-700'],
+    'inhouse'    => ['label' => ld('App.ci_tab_inhouse'),    'icon' => 'cil-home',           'badge' => $counts['inhouse'] ?? 0,    'badgeClass' => 'bg-emerald-100 text-emerald-700'],
+    'out'        => ['label' => ld('App.ci_tab_out'),        'icon' => 'cil-account-logout', 'badge' => $counts['out'] ?? 0,        'badgeClass' => 'bg-slate-200 text-slate-700'],
+    'assignment' => ['label' => ld('App.ci_tab_assignment'), 'icon' => 'cil-bed',            'badge' => $counts['unassigned'] ?? 0, 'badgeClass' => 'bg-rose-100 text-rose-700'],
+    'walkin'     => ['label' => ld('App.ci_tab_walkin'),     'icon' => 'cil-plus',           'badge' => null,                       'badgeClass' => ''],
+];
+?>
+
+<div class="space-y-4">
+    <!-- Tab Navigation Bar -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-1.5 flex flex-wrap items-center gap-1">
+        <?php foreach ($tabDefs as $tKey => $tCfg): ?>
+            <?php $isActive = ($tab === $tKey); ?>
+            <a href="<?= base_url('front-office/check-in?tab=' . $tKey) ?>"
+               class="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all <?= $isActive ? 'pms-gradient text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' ?>">
+                <i class="<?= $tCfg['icon'] ?>"></i>
+                <span><?= esc($tCfg['label']) ?></span>
+                <?php if ($tCfg['badge'] !== null): ?>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black <?= $isActive ? 'bg-white/20 text-white' : $tCfg['badgeClass'] ?>">
+                        <?= (int) $tCfg['badge'] ?>
+                    </span>
+                <?php endif; ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if (in_array($tab, ['arrival', 'inhouse', 'out'], true)): ?>
+        <!-- Filter Bar -->
+        <form method="get" action="<?= base_url('front-office/check-in') ?>"
+              class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center gap-3">
+            <input type="hidden" name="tab" value="<?= esc($tab) ?>">
+            <div class="relative flex-1 min-w-[220px]">
+                <i class="cil-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" name="q" value="<?= esc($filters['q'] ?? '') ?>"
+                       placeholder="<?= esc(ld('App.ci_search_placeholder')) ?>"
+                       class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-pms-primary/20">
+            </div>
+
+            <?php if ($tab === 'arrival'): ?>
+                <select name="scope" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                    <option value="all" <?= ($filters['scope'] ?? '') === 'all' ? 'selected' : '' ?>><?= esc(ld('App.ci_scope_all')) ?> (<?= (int) ($counts['arrival'] ?? 0) ?>)</option>
+                    <option value="today" <?= ($filters['scope'] ?? '') === 'today' ? 'selected' : '' ?>><?= esc(ld('App.ci_scope_today')) ?> (<?= (int) ($counts['arrival_today'] ?? 0) ?>)</option>
+                    <option value="upcoming" <?= ($filters['scope'] ?? '') === 'upcoming' ? 'selected' : '' ?>><?= esc(ld('App.ci_scope_upcoming')) ?></option>
+                    <option value="overdue" <?= ($filters['scope'] ?? '') === 'overdue' ? 'selected' : '' ?>><?= esc(ld('App.ci_scope_overdue')) ?></option>
+                </select>
+            <?php endif; ?>
+
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition-colors">
+                <i class="cil-filter mr-1"></i> <?= esc(ld('App.search')) ?>
+            </button>
+            <?php if (($filters['q'] ?? '') !== '' || ($tab === 'arrival' && ($filters['scope'] ?? 'all') !== 'all')): ?>
+                <a href="<?= base_url('front-office/check-in?tab=' . $tab) ?>"
+                   class="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition-colors">
+                    <?= esc(ld('App.reset')) ?>
+                </a>
+            <?php endif; ?>
+        </form>
+
+        <!-- Clean Row Table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                            <th class="px-4 py-3"><?= esc(ld('App.booking_code')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.guest_name')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.assigned_room')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.stay_dates')) ?></th>
+                            <th class="px-4 py-3 text-center"><?= esc(ld('App.pax_col')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.booking_source')) ?></th>
+                            <th class="px-4 py-3 text-right"><?= esc(ld('App.total_and_balance')) ?></th>
+                            <th class="px-4 py-3 text-right"><?= esc(ld('App.actions')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        <?php if (empty($rows)): ?>
+                            <tr>
+                                <td colspan="8" class="px-4 py-10 text-center text-slate-400 font-medium">
+                                    <?php
+                                    if ($tab === 'arrival') echo esc(ld('App.ci_empty_arrival'));
+                                    elseif ($tab === 'inhouse') echo esc(ld('App.ci_empty_inhouse'));
+                                    else echo esc(ld('App.ci_empty_out'));
+                                    ?>
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($rows as $r): ?>
+                                <?php
+                                $allAssigned = ((int) $r['room_count'] > 0 && (int) $r['assigned_count'] >= (int) $r['room_count']);
+                                $balance     = (float) ($r['balance_amount'] ?? 0);
+                                $isOverdue   = ($tab === 'arrival' && $r['check_in_date'] < $today);
+                                $isToday     = ($tab === 'arrival' && $r['check_in_date'] === $today);
+                                ?>
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <a href="<?= base_url('front-office/reservation/' . $r['id']) ?>"
+                                           class="font-mono font-black text-pms-primary hover:underline">
+                                            <?= esc($r['booking_code']) ?>
+                                        </a>
+                                        <div class="mt-0.5 flex items-center gap-1 flex-wrap">
+                                            <?php if ((int) ($r['is_group'] ?? 0) === 1): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">GROUP</span>
+                                            <?php endif; ?>
+                                            <?php if ($isOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">OVERDUE</span>
+                                            <?php elseif ($isToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">TODAY</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3">
+                                        <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                                            <span><?= esc(trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''))) ?></span>
+                                            <?php if ((int) ($r['is_vip'] ?? 0) === 1): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-black">VIP</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="text-[11px] text-slate-400">
+                                            <?= esc($r['guest_phone'] ?: '-') ?>
+                                            <?php if (! empty($r['group_name'])): ?>
+                                                &bull; <span class="text-indigo-600 font-semibold"><?= esc($r['group_name']) ?></span>
+                                            <?php elseif (! empty($r['company_name'])): ?>
+                                                &bull; <?= esc($r['company_name']) ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <?php if (! empty($r['room_numbers'])): ?>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-black text-slate-800"><?= esc($r['room_numbers']) ?></span>
+                                                <?php if (! empty($r['room_status_code'])): ?>
+                                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-slate-800 text-white">
+                                                        <?= esc($r['room_status_code']) ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
+                                                <?= esc(ld('App.ci_unassigned_badge')) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                        <div class="text-[10px] text-slate-400 mt-0.5">
+                                            <?= esc($r['room_type_codes'] ?: '-') ?>
+                                            <?php if (! empty($r['rate_codes'])): ?>
+                                                &bull; <span class="font-mono text-slate-600"><?= esc($r['rate_codes']) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ((int) $r['room_count'] > 1): ?>
+                                                &bull; <?= (int) $r['assigned_count'] ?>/<?= (int) $r['room_count'] ?> <?= esc(ld('App.room_short')) ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <div class="font-semibold text-slate-700">
+                                            <span class="text-emerald-700"><?= date('d M Y', strtotime($r['check_in_date'])) ?></span>
+                                            <span class="text-slate-300 mx-1">&rarr;</span>
+                                            <span><?= date('d M Y', strtotime($r['check_out_date'])) ?></span>
+                                        </div>
+                                        <div class="text-[10px] text-slate-400">
+                                            <?= (int) $r['nights'] ?> <?= esc(ld('App.nights_unit')) ?>
+                                            <?php if ($tab === 'inhouse' && ! empty($r['actual_check_in'])): ?>
+                                                &bull; In: <?= date('d/m H:i', strtotime($r['actual_check_in'])) ?>
+                                            <?php elseif ($tab === 'out' && ! empty($r['actual_check_out'])): ?>
+                                                &bull; Out: <?= date('d/m H:i', strtotime($r['actual_check_out'])) ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3 text-center whitespace-nowrap font-semibold text-slate-700">
+                                        <?= (int) $r['adults'] ?>A / <?= (int) $r['children'] ?>C
+                                    </td>
+
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-bold">
+                                            <?= esc($r['source'] ?: 'Direct') ?>
+                                        </span>
+                                    </td>
+
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <div class="font-bold text-slate-800">Rp <?= number_format((float) $r['total_amount'], 0, ',', '.') ?></div>
+                                        <div class="text-[10px] font-bold <?= $balance > 0 ? 'text-rose-600' : 'text-emerald-600' ?>">
+                                            <?php if ($balance <= 0): ?>
+                                                <?= esc(ld('App.ci_settled')) ?>
+                                            <?php else: ?>
+                                                <?= esc(ld('App.balance_amount')) ?>: Rp <?= number_format($balance, 0, ',', '.') ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                            <?php if ($tab === 'arrival'): ?>
+                                                <?php if (! $allAssigned && ! empty($r['first_unassigned_rr_id'])): ?>
+                                                    <button type="button"
+                                                            onclick="ciOpenAssignModal(<?= (int) $r['first_unassigned_rr_id'] ?>, <?= (int) $r['first_unassigned_type_id'] ?>, '<?= esc($r['booking_code'], 'js') ?>', '<?= esc(trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')), 'js') ?>', '')"
+                                                            class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold inline-flex items-center gap-1">
+                                                        <i class="cil-bed"></i> <?= esc(ld('App.assign_room_btn')) ?>
+                                                    </button>
+                                                <?php elseif ($allAssigned): ?>
+                                                    <form method="post" action="<?= base_url('front-office/reservation/check-in/' . $r['id']) ?>" class="inline">
+                                                        <?= csrf_field() ?>
+                                                        <button type="button"
+                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkin_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkin'), 'js') ?>')"
+                                                                class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-bold inline-flex items-center gap-1 shadow-sm">
+                                                            <i class="cil-door"></i> Check-In
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
+                                                <form method="post" action="<?= base_url('front-office/reservation/no-show/' . $r['id']) ?>" class="inline">
+                                                    <?= csrf_field() ?>
+                                                    <button type="button"
+                                                            onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_noshow_title'), 'js') ?>', '<?= esc($r['booking_code'], 'js') ?>', 'No-Show')"
+                                                            class="p-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs"
+                                                            title="<?= esc(ld('App.mark_noshow')) ?>">
+                                                        <i class="cil-user-unfollow"></i>
+                                                    </button>
+                                                </form>
+                                            <?php elseif ($tab === 'inhouse'): ?>
+                                                <a href="<?= base_url('front-office/folio/' . $r['id']) ?>"
+                                                   class="px-2.5 py-1.5 rounded-lg bg-pms-primary/10 text-pms-primary hover:bg-pms-primary hover:text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                                                    <i class="cil-wallet"></i> Folio
+                                                </a>
+                                                <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $r['id']) ?>" class="inline">
+                                                    <?= csrf_field() ?>
+                                                    <button type="button"
+                                                            onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                                                            class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold inline-flex items-center gap-1">
+                                                        <i class="cil-account-logout"></i> Check-Out
+                                                    </button>
+                                                </form>
+                                            <?php else: ?>
+                                                <a href="<?= base_url('front-office/folio/' . $r['id']) ?>"
+                                                   class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-bold inline-flex items-center gap-1">
+                                                    <i class="cil-wallet"></i> Folio
+                                                </a>
+                                                <a href="<?= base_url('front-office/folio/invoice/' . $r['id']) ?>" target="_blank"
+                                                   class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-xs"
+                                                   title="<?= esc(ld('App.cashier_print_invoice')) ?>">
+                                                    <i class="cil-print"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                            <a href="<?= base_url('front-office/reservation/' . $r['id']) ?>"
+                                               class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs"
+                                               title="<?= esc(ld('App.res_detail_title')) ?>">
+                                                <i class="cil-external-link"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Accurate Footer Stats -->
+            <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 text-[11px] font-bold text-slate-500">
+                <div><?= esc(ld('App.ci_total_records')) ?>: <span class="text-slate-800"><?= count($rows) ?></span></div>
+                <div class="flex flex-wrap items-center gap-4">
+                    <span><?= esc(ld('App.ci_total_pax')) ?>: <strong class="text-slate-800"><?= (int) ($footer_stats['total_pax'] ?? 0) ?></strong></span>
+                    <?php foreach (($footer_stats['status_counts'] ?? []) as $sCode => $sCnt): ?>
+                        <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-black"><?= esc($sCode) ?>: <?= (int) $sCnt ?></span>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+
+    <?php elseif ($tab === 'assignment'): ?>
+        <!-- Room Assignment Filter Bar -->
+        <form method="get" action="<?= base_url('front-office/check-in') ?>"
+              class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center gap-3">
+            <input type="hidden" name="tab" value="assignment">
+            <div class="relative flex-1 min-w-[220px]">
+                <i class="cil-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" name="q" value="<?= esc($filters['q'] ?? '') ?>"
+                       placeholder="<?= esc(ld('App.ci_search_placeholder')) ?>"
+                       class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-pms-primary/20">
+            </div>
+            <select name="assign_filter" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                <option value="all" <?= ($filters['assign_filter'] ?? '') === 'all' ? 'selected' : '' ?>><?= esc(ld('App.ci_assign_all')) ?></option>
+                <option value="unassigned" <?= ($filters['assign_filter'] ?? '') === 'unassigned' ? 'selected' : '' ?>><?= esc(ld('App.ci_assign_unassigned')) ?> (<?= (int) ($counts['unassigned'] ?? 0) ?>)</option>
+                <option value="assigned" <?= ($filters['assign_filter'] ?? '') === 'assigned' ? 'selected' : '' ?>><?= esc(ld('App.ci_assign_assigned')) ?></option>
+            </select>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900">
+                <i class="cil-filter mr-1"></i> <?= esc(ld('App.search')) ?>
+            </button>
+        </form>
+
+        <!-- Room Assignment Row Table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                            <th class="px-4 py-3"><?= esc(ld('App.booking_code')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.guest_name')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.stay_dates')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.room_type')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.assigned_room')) ?></th>
+                            <th class="px-4 py-3 text-right"><?= esc(ld('App.actions')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        <?php if (empty($assignment_rows)): ?>
+                            <tr>
+                                <td colspan="6" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.ci_empty_assignment')) ?></td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($assignment_rows as $ar): ?>
+                                <?php $isAssigned = ! empty($ar['room_id']); ?>
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <a href="<?= base_url('front-office/reservation/' . $ar['reservation_id']) ?>"
+                                           class="font-mono font-black text-pms-primary hover:underline">
+                                            <?= esc($ar['booking_code']) ?>
+                                        </a>
+                                        <?php if (! empty($ar['group_name'])): ?>
+                                            <div class="text-[10px] text-indigo-600 font-bold"><?= esc($ar['group_name']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-bold text-slate-800"><?= esc(trim(($ar['first_name'] ?? '') . ' ' . ($ar['last_name'] ?? ''))) ?></div>
+                                        <?php if (! empty($ar['guest_names'])): ?>
+                                            <div class="text-[10px] text-slate-400"><?= esc($ar['guest_names']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700">
+                                        <?= date('d M', strtotime($ar['check_in_date'])) ?> &rarr; <?= date('d M Y', strtotime($ar['check_out_date'])) ?>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <div class="font-bold text-slate-800"><?= esc($ar['room_type_name'] ?? '-') ?></div>
+                                        <div class="text-[10px] font-mono text-slate-400"><?= esc($ar['room_rate_code'] ?? '-') ?></div>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <?php if ($isAssigned): ?>
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-black">
+                                                <i class="cil-bed"></i> <?= esc($ar['room_number']) ?>
+                                                <?php if (! empty($ar['room_status_code'])): ?>
+                                                    <span class="text-[9px] px-1 rounded bg-emerald-600 text-white"><?= esc($ar['room_status_code']) ?></span>
+                                                <?php endif; ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">
+                                                <i class="cil-warning"></i> <?= esc(ld('App.not_assigned')) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <button type="button"
+                                                onclick="ciOpenAssignModal(<?= (int) $ar['id'] ?>, <?= (int) $ar['room_type_id'] ?>, '<?= esc($ar['booking_code'], 'js') ?>', '<?= esc(trim(($ar['first_name'] ?? '') . ' ' . ($ar['last_name'] ?? '')), 'js') ?>', '<?= esc((string) ($ar['room_id'] ?? ''), 'js') ?>')"
+                                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 <?= $isAssigned ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'pms-gradient text-white shadow-sm' ?>">
+                                            <i class="cil-bed"></i> <?= esc($isAssigned ? ld('App.ci_change_room') : ld('App.assign_room_btn')) ?>
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    <?php elseif ($tab === 'walkin'): ?>
+        <!-- Direct Walk-In Registration & Instant Check-In Form -->
+        <?php
+        $wRates    = $walk_in['room_rates'] ?? [];
+        $wPayTypes = $walk_in['payment_types'] ?? [];
+        $wTaxes    = $walk_in['room_taxes'] ?? [];
+        ?>
+        <form method="post" action="<?= base_url('front-office/check-in/walk-in-store') ?>" id="walkin-form" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <?= csrf_field() ?>
+
+            <!-- Left 2 Columns: Guest, Stay & Room -->
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                        <i class="cil-user-follow text-emerald-600"></i>
+                        <?= esc(ld('App.ci_walkin_title')) ?>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5"><?= esc(ld('App.ci_walkin_subtitle')) ?></p>
+                </div>
+
+                <!-- Guest Live Search + Quick Add -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold text-slate-700"><?= esc(ld('App.guest_name')) ?> *</label>
+                        <button type="button" onclick="pmsOpenModal('modal-ci-quick-guest')"
+                                class="text-xs font-bold text-pms-primary hover:underline inline-flex items-center gap-1">
+                            <i class="cil-plus"></i> <?= esc(ld('App.quick_register_guest')) ?>
+                        </button>
+                    </div>
+                    <input type="hidden" name="guest_id" id="walkin-guest-id" value="">
+
+                    <div id="walkin-guest-selected" class="hidden items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-xs shrink-0" id="walkin-guest-avatar">G</div>
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-800 text-xs truncate" id="walkin-guest-sel-name"></div>
+                                <div class="text-[11px] text-slate-500 truncate" id="walkin-guest-sel-meta"></div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="ciClearWalkInGuest()"
+                                class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-rose-600 text-[11px] font-bold shrink-0">
+                            <i class="cil-x mr-0.5"></i> <?= esc(ld('App.guest_selected_change')) ?>
+                        </button>
+                    </div>
+
+                    <div id="walkin-guest-search-wrap" class="relative">
+                        <i class="cil-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="walkin-guest-search-input" autocomplete="off"
+                               placeholder="<?= esc(ld('App.guest_search_placeholder')) ?>"
+                               onfocus="ciWalkInGuestSearchNow()"
+                               oninput="ciWalkInGuestSearchDebounced()"
+                               class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-pms-primary">
+                        <div id="walkin-guest-results"
+                             class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dates & Pax -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_in_date')) ?> *</label>
+                        <input type="date" name="check_in_date" id="walkin-ci" value="<?= date('Y-m-d') ?>" required onchange="ciRecalcWalkIn()"
+                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_out_date')) ?> *</label>
+                        <input type="date" name="check_out_date" id="walkin-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="ciRecalcWalkIn()"
+                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.adults')) ?></label>
+                        <input type="number" name="adults" value="1" min="1" max="20"
+                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.children')) ?></label>
+                        <input type="number" name="children" value="0" min="0" max="20"
+                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                </div>
+
+                <!-- Master Tarif Kamar + Clean Physical Room -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.select_room_rate')) ?> *</label>
+                        <select name="room_rate_id" id="walkin-rate-id" required onchange="ciOnWalkInRateChange()"
+                                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                            <option value="">-- <?= esc(ld('App.select_room_rate')) ?> --</option>
+                            <?php foreach ($wRates as $rt): ?>
+                                <option value="<?= (int) $rt['id'] ?>"
+                                        data-room-type-id="<?= (int) $rt['room_type_id'] ?>"
+                                        data-wd="<?= (float) $rt['weekday_rate'] ?>"
+                                        data-we="<?= (float) $rt['weekend_rate'] ?>"
+                                        data-nett="<?= (int) ($rt['is_tax_inclusive'] ?? 0) ?>">
+                                    [<?= esc($rt['code']) ?>] <?= esc($rt['room_type_name'] ?? $rt['name']) ?> — Rp <?= number_format((float) $rt['weekday_rate'], 0, ',', '.') ?>/<?= number_format((float) $rt['weekend_rate'], 0, ',', '.') ?> <?= (int) ($rt['is_tax_inclusive'] ?? 0) === 1 ? '(Nett)' : '(++)' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.ci_select_clean_room')) ?> *</label>
+                        <select name="room_id" id="walkin-room-id" required
+                                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                            <option value=""><?= esc(ld('App.select_available_room')) ?></option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Initial Deposit (Optional) -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="post_room_charge" value="1" checked class="rounded border-slate-300 text-pms-primary">
+                        <span><?= esc(ld('App.ci_post_room_charge_now')) ?></span>
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1"><?= esc(ld('App.ci_initial_deposit')) ?></label>
+                            <input type="number" step="0.01" min="0" name="deposit_amount" placeholder="0"
+                                   class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-right">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1"><?= esc(ld('App.ci_payment_method')) ?></label>
+                            <select name="payment_type_id" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs">
+                                <option value="">-- <?= esc(ld('App.ci_payment_method')) ?> --</option>
+                                <?php foreach ($wPayTypes as $pt): ?>
+                                    <option value="<?= (int) $pt['id'] ?>"><?= esc($pt['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1"><?= esc(ld('App.ci_payment_ref')) ?></label>
+                            <input type="text" name="payment_ref" placeholder="Ref / Approval Code"
+                                   class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.special_requests')) ?></label>
+                    <textarea name="special_requests" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></textarea>
+                </div>
+            </div>
+
+            <!-- Right Column: Live Stay & Tax Summary -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between space-y-4 h-fit">
+                <div class="space-y-3">
+                    <h3 class="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2">
+                        <?= esc(ld('App.res_summary')) ?>
+                    </h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between text-slate-600">
+                            <span><?= esc(ld('App.nights_unit')) ?></span>
+                            <strong id="walkin-nights-lbl">1</strong>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span><?= esc(ld('App.room_subtotal')) ?></span>
+                            <strong id="walkin-subtotal-lbl">Rp 0</strong>
+                        </div>
+                        <div id="walkin-tax-row" class="hidden justify-between text-slate-600">
+                            <span><?= esc(ld('App.tax_and_service')) ?></span>
+                            <strong id="walkin-tax-lbl">Rp 0</strong>
+                        </div>
+                        <div id="walkin-nett-note" class="hidden text-[11px] text-emerald-700 font-semibold text-right">
+                            <i class="cil-check-circle mr-0.5"></i><?= esc(ld('App.tax_included_badge')) ?>
+                        </div>
+                        <div class="border-t border-slate-200 pt-2 flex justify-between text-sm font-black text-slate-900">
+                            <span><?= esc(ld('App.grand_total')) ?></span>
+                            <span id="walkin-total-lbl" class="text-emerald-600">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg transition-all flex items-center justify-center gap-2">
+                    <i class="cil-door"></i>
+                    <span><?= esc(ld('App.ci_submit_walkin')) ?></span>
+                </button>
+            </div>
+        </form>
+    <?php endif; ?>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('extra_content') ?>
+<!-- Modal: Assign Room -->
+<div id="modal-ci-assign" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                <i class="cil-bed text-pms-primary"></i>
+                <?= esc(ld('App.ci_assign_modal_title')) ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-ci-assign')" class="text-slate-400 hover:text-slate-700 p-1">
+                <i class="cil-x"></i>
+            </button>
+        </div>
+        <form id="form-ci-assign" onsubmit="ciSubmitAssign(event)" class="p-5 space-y-4">
+            <?= csrf_field() ?>
+            <input type="hidden" name="reservation_room_id" id="ci-assign-rr-id">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div class="font-mono font-black text-pms-primary" id="ci-assign-booking-lbl"></div>
+                <div class="font-bold text-slate-700 mt-0.5" id="ci-assign-guest-lbl"></div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5"><?= esc(ld('App.ci_select_clean_room')) ?> *</label>
+                <select name="room_id" id="ci-assign-room-select" required
+                        class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    <option value=""><?= esc(ld('App.select_available_room')) ?></option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-ci-assign')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    <?= esc(ld('App.cancel')) ?>
+                </button>
+                <button type="submit" id="btn-ci-assign-save"
+                        class="px-5 py-2 rounded-xl text-xs font-bold pms-gradient text-white shadow">
+                    <?= esc(ld('App.save')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php if ($tab === 'walkin'): ?>
+<!-- Modal: Quick Add Guest (Walk-In) -->
+<div id="modal-ci-quick-guest" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                <i class="cil-user-plus text-pms-primary"></i>
+                <?= esc(ld('App.quick_register_guest')) ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-ci-quick-guest')" class="text-slate-400 hover:text-slate-700 p-1">
+                <i class="cil-x"></i>
+            </button>
+        </div>
+        <form id="form-ci-quick-guest" onsubmit="ciSubmitQuickGuest(event)" class="p-5 space-y-3">
+            <?= csrf_field() ?>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.first_name')) ?> *</label>
+                    <input type="text" name="first_name" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.last_name')) ?></label>
+                    <input type="text" name="last_name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.phone')) ?> *</label>
+                    <input type="text" name="phone" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.id_number')) ?></label>
+                    <input type="text" name="id_number" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.email')) ?></label>
+                <input type="email" name="email" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-ci-quick-guest')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    <?= esc(ld('App.cancel')) ?>
+                </button>
+                <button type="submit" id="btn-ci-qguest-save"
+                        class="px-5 py-2 rounded-xl text-xs font-bold pms-gradient text-white shadow">
+                    <?= esc(ld('App.save')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+(function() {
+    var availByType = <?= json_encode($avail_by_type ?? []) ?>;
+    var roomTaxes   = <?= json_encode($walk_in['room_taxes'] ?? []) ?>;
+    var noCleanMsg  = <?= json_encode(ld('App.ci_no_clean_room')) ?>;
+    var selectMsg   = <?= json_encode(ld('App.select_available_room')) ?>;
+
+    function fmtRp(n) {
+        return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+    }
+
+    window.ciOpenAssignModal = function(rrId, roomTypeId, bookingCode, guestName, currentRoomId) {
+        document.getElementById('ci-assign-rr-id').value = rrId;
+        document.getElementById('ci-assign-booking-lbl').textContent = bookingCode;
+        document.getElementById('ci-assign-guest-lbl').textContent = guestName;
+
+        var sel = document.getElementById('ci-assign-room-select');
+        sel.innerHTML = '';
+        var rooms = availByType[roomTypeId] || [];
+        if (rooms.length === 0) {
+            var opt0 = document.createElement('option');
+            opt0.value = '';
+            opt0.textContent = noCleanMsg;
+            sel.appendChild(opt0);
+        } else {
+            var optDef = document.createElement('option');
+            optDef.value = '';
+            optDef.textContent = selectMsg;
+            sel.appendChild(optDef);
+            rooms.forEach(function(rm) {
+                var o = document.createElement('option');
+                o.value = rm.id;
+                o.textContent = 'RM ' + rm.room_number + ' (' + rm.status_code + (rm.floor ? ' • Fl ' + rm.floor : '') + ')';
+                if (String(rm.id) === String(currentRoomId)) o.selected = true;
+                sel.appendChild(o);
+            });
+        }
+        pmsOpenModal('modal-ci-assign');
+    };
+
+    window.ciSubmitAssign = async function(e) {
+        e.preventDefault();
+        var form = e.target;
+        var btn  = document.getElementById('btn-ci-assign-save');
+        btn.disabled = true;
+        try {
+            var resp = await fetch('<?= base_url('front-office/reservation/assign-room') ?>', {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (data.status === 'success') {
+                pmsCloseModal('modal-ci-assign');
+                window.location.reload();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
+                btn.disabled = false;
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
+            btn.disabled = false;
+        }
+    };
+
+    window.ciOnWalkInRateChange = function() {
+        var rateSel = document.getElementById('walkin-rate-id');
+        var roomSel = document.getElementById('walkin-room-id');
+        if (!rateSel || !roomSel) return;
+
+        var opt = rateSel.options[rateSel.selectedIndex];
+        var typeId = opt ? opt.getAttribute('data-room-type-id') : '';
+        roomSel.innerHTML = '';
+
+        if (!typeId) {
+            var o0 = document.createElement('option');
+            o0.value = '';
+            o0.textContent = selectMsg;
+            roomSel.appendChild(o0);
+        } else {
+            var rooms = availByType[typeId] || [];
+            if (rooms.length === 0) {
+                var oEmpty = document.createElement('option');
+                oEmpty.value = '';
+                oEmpty.textContent = noCleanMsg;
+                roomSel.appendChild(oEmpty);
+            } else {
+                var oDef = document.createElement('option');
+                oDef.value = '';
+                oDef.textContent = selectMsg;
+                roomSel.appendChild(oDef);
+                rooms.forEach(function(rm) {
+                    var o = document.createElement('option');
+                    o.value = rm.id;
+                    o.textContent = 'RM ' + rm.room_number + ' (' + rm.status_code + (rm.floor ? ' • Fl ' + rm.floor : '') + ')';
+                    roomSel.appendChild(o);
+                });
+            }
+        }
+        window.ciRecalcWalkIn();
+    };
+
+    window.ciRecalcWalkIn = function() {
+        var ciEl = document.getElementById('walkin-ci');
+        var coEl = document.getElementById('walkin-co');
+        var rateSel = document.getElementById('walkin-rate-id');
+        if (!ciEl || !coEl || !rateSel) return;
+
+        var d1 = new Date(ciEl.value + 'T00:00:00');
+        var d2 = new Date(coEl.value + 'T00:00:00');
+        var nights = Math.max(1, Math.round((d2 - d1) / 86400000));
+        if (isNaN(nights) || d2 <= d1) nights = 1;
+
+        document.getElementById('walkin-nights-lbl').textContent = nights;
+
+        var opt = rateSel.options[rateSel.selectedIndex];
+        if (!opt || !opt.value) {
+            document.getElementById('walkin-subtotal-lbl').textContent = fmtRp(0);
+            document.getElementById('walkin-tax-lbl').textContent = fmtRp(0);
+            document.getElementById('walkin-total-lbl').textContent = fmtRp(0);
+            return;
+        }
+
+        var wd = parseFloat(opt.getAttribute('data-wd') || '0');
+        var we = parseFloat(opt.getAttribute('data-we') || '0');
+        var isNett = opt.getAttribute('data-nett') === '1';
+
+        var subtotal = 0;
+        var cur = new Date(d1.getTime());
+        for (var i = 0; i < nights; i++) {
+            var dow = cur.getDay(); // 5=Fri, 6=Sat
+            subtotal += (dow === 5 || dow === 6) ? (we > 0 ? we : wd) : wd;
+            cur.setDate(cur.getDate() + 1);
+        }
+
+        var taxAdded = 0;
+        if (!isNett && subtotal > 0 && Array.isArray(roomTaxes)) {
+            var runningBase = subtotal;
+            roomTaxes.forEach(function(t) {
+                var rate = parseFloat(t.rate || '0');
+                var isIncl = parseInt(t.is_inclusive || '0', 10) === 1;
+                var isComp = parseInt(t.is_compound || '0', 10) === 1;
+                if (!isIncl && rate > 0) {
+                    var base = isComp ? (subtotal + taxAdded) : subtotal;
+                    var amt = Math.round(base * (rate / 100));
+                    taxAdded += amt;
+                }
+            });
+        }
+
+        document.getElementById('walkin-subtotal-lbl').textContent = fmtRp(subtotal);
+        document.getElementById('walkin-tax-lbl').textContent = fmtRp(taxAdded);
+        var wiTaxRow = document.getElementById('walkin-tax-row');
+        var wiNettRow = document.getElementById('walkin-nett-note');
+        if (wiTaxRow) {
+            wiTaxRow.classList.toggle('hidden', taxAdded <= 0);
+            wiTaxRow.classList.toggle('flex', taxAdded > 0);
+        }
+        if (wiNettRow) {
+            wiNettRow.classList.toggle('hidden', !(subtotal > 0 && taxAdded <= 0));
+        }
+        document.getElementById('walkin-total-lbl').textContent = fmtRp(subtotal + taxAdded);
+    };
+
+    var ciGuestTimer = null;
+    var ciLastGuestList = [];
+
+    function escH(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    window.ciSelectWalkInGuest = function(g) {
+        var idInp = document.getElementById('walkin-guest-id');
+        if (!idInp) return;
+        idInp.value = g.id;
+        var bVip = parseInt(g.is_vip || 0, 10) === 1 ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-black">VIP</span>' : '';
+        document.getElementById('walkin-guest-sel-name').innerHTML = escH(g.full_name) + bVip;
+        document.getElementById('walkin-guest-sel-meta').textContent = [g.phone, g.id_number, g.email].filter(Boolean).join(' • ') || '-';
+        document.getElementById('walkin-guest-avatar').textContent = (g.full_name || 'G').charAt(0).toUpperCase();
+        document.getElementById('walkin-guest-selected').classList.remove('hidden');
+        document.getElementById('walkin-guest-selected').classList.add('flex');
+        document.getElementById('walkin-guest-search-wrap').classList.add('hidden');
+        document.getElementById('walkin-guest-results').classList.add('hidden');
+    };
+
+    window.ciClearWalkInGuest = function() {
+        document.getElementById('walkin-guest-id').value = '';
+        document.getElementById('walkin-guest-selected').classList.add('hidden');
+        document.getElementById('walkin-guest-selected').classList.remove('flex');
+        document.getElementById('walkin-guest-search-wrap').classList.remove('hidden');
+        var inp = document.getElementById('walkin-guest-search-input');
+        if (inp) { inp.value = ''; inp.focus(); window.ciWalkInGuestSearchNow(); }
+    };
+
+    window.ciWalkInGuestSearchDebounced = function() {
+        clearTimeout(ciGuestTimer);
+        ciGuestTimer = setTimeout(window.ciWalkInGuestSearchNow, 220);
+    };
+
+    window.ciWalkInGuestSearchNow = async function() {
+        var inp = document.getElementById('walkin-guest-search-input');
+        var box = document.getElementById('walkin-guest-results');
+        if (!inp || !box) return;
+        var q = inp.value.trim();
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="px-3.5 py-2.5 text-[11px] text-slate-400"><?= esc(ld('App.guest_search_loading'), 'js') ?></div>';
+        try {
+            var resp = await fetch('<?= base_url('front-office/guest/search-ajax') ?>?exclude_blacklisted=1&q=' + encodeURIComponent(q), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            ciLastGuestList = (data && data.guests) ? data.guests : [];
+            if (!ciLastGuestList.length) {
+                box.innerHTML = '<div class="px-3.5 py-3 text-center text-[11px] text-slate-400"><?= esc(ld('App.guest_search_empty'), 'js') ?></div>';
+                return;
+            }
+            box.innerHTML = ciLastGuestList.map(function(g, idx) {
+                var meta = [g.phone, g.id_number, g.email].filter(Boolean).join(' • ');
+                var bVip = parseInt(g.is_vip || 0, 10) === 1 ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-black ml-1">VIP</span>' : '';
+                return '<button type="button" onclick="ciPickWalkInIdx(' + idx + ')" class="w-full text-left px-3.5 py-2 hover:bg-emerald-50/70 transition-colors flex items-center justify-between gap-2">'
+                    + '<div class="min-w-0"><div class="font-bold text-slate-800 text-xs truncate">' + escH(g.full_name) + bVip + '</div>'
+                    + '<div class="text-[11px] text-slate-400 truncate">' + escH(meta || '-') + '</div></div>'
+                    + (g.guest_type ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold shrink-0">' + escH(g.guest_type) + '</span>' : '')
+                    + '</button>';
+            }).join('');
+        } catch (err) {
+            box.innerHTML = '<div class="px-3.5 py-2.5 text-[11px] text-rose-500">Network error.</div>';
+        }
+    };
+
+    window.ciPickWalkInIdx = function(idx) {
+        if (ciLastGuestList[idx]) window.ciSelectWalkInGuest(ciLastGuestList[idx]);
+    };
+
+    document.addEventListener('click', function(ev) {
+        var wrap = document.getElementById('walkin-guest-search-wrap');
+        var box  = document.getElementById('walkin-guest-results');
+        if (wrap && box && !wrap.contains(ev.target)) box.classList.add('hidden');
+    });
+
+    var wiForm = document.getElementById('walkin-form');
+    if (wiForm && !wiForm.dataset.guestGuardBound) {
+        wiForm.dataset.guestGuardBound = '1';
+        wiForm.addEventListener('submit', function(ev) {
+            if (!document.getElementById('walkin-guest-id').value) {
+                ev.preventDefault();
+                Swal.fire({ icon: 'warning', title: '<?= esc(ld('App.guest_name'), 'js') ?>', text: '<?= esc(ld('App.guest_search_required_alert'), 'js') ?>' });
+                var inp = document.getElementById('walkin-guest-search-input');
+                if (inp) inp.focus();
+            }
+        });
+    }
+
+    window.ciSubmitQuickGuest = async function(e) {
+        e.preventDefault();
+        var form = e.target;
+        var btn = document.getElementById('btn-ci-qguest-save');
+        btn.disabled = true;
+        try {
+            var resp = await fetch('<?= base_url('front-office/guest/store-ajax') ?>', {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (data.status === 'success' && data.guest) {
+                window.ciSelectWalkInGuest({
+                    id: data.guest.id,
+                    full_name: ((data.guest.first_name || '') + ' ' + (data.guest.last_name || '')).trim(),
+                    phone: data.guest.phone || '',
+                    email: data.guest.email || '',
+                    id_number: data.guest.id_number || '',
+                    is_vip: 0
+                });
+                form.reset();
+                pmsCloseModal('modal-ci-quick-guest');
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
+        } finally {
+            btn.disabled = false;
+        }
+    };
+})();
+</script>
+<?= $this->endSection() ?>

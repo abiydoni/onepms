@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="<?= service('request')->getLocale() ?>">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $this->renderSection('title') ?> | <?= get_master_setting('app_name') ?></title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- CoreUI Icons (Cicoicon) -->
+    <link rel="stylesheet" href="https://unpkg.com/@coreui/icons/css/all.min.css">
+    
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Tom Select -->
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+    
+    <style>
+        :root {
+            --pms-primary: #3b82f6;
+            --pms-primary-text: #1e40af;
+            --pms-primary-20: rgba(59, 130, 246, 0.2);
+            --pms-primary-10: rgba(59, 130, 246, 0.1);
+            --pms-primary-05: rgba(59, 130, 246, 0.05);
+            --pms-primary-02: rgba(59, 130, 246, 0.02);
+            
+            --pms-secondary: <?= get_master_setting('secondary_color') ?>;
+            --pms-success: <?= get_master_setting('success_color') ?>;
+            --pms-danger: <?= get_master_setting('danger_color') ?>;
+            --pms-warning: <?= get_master_setting('warning_color') ?>;
+            --pms-info: <?= get_master_setting('info_color') ?>;
+            --pms-dark: <?= get_master_setting('dark_color') ?>;
+            --pms-light: <?= get_master_setting('light_color') ?>;
+            --pms-font-family: <?= get_master_setting('font_family') ?>;
+            --pms-font-size: <?= get_master_setting('font_size') ?>;
+            --pms-table-bg: <?= get_master_setting('table_header_bg') ?>;
+            --pms-table-border: <?= get_master_setting('table_border_color') ?>;
+            --pms-table-font-size: <?= get_master_setting('table_font_size') ?>;
+        }
+
+        body {
+            font-family: var(--pms-font-family);
+            font-size: var(--pms-font-size);
+            color: var(--pms-dark);
+            background-color: var(--pms-primary-02, #f8fafc);
+            transition: background-color 0.3s ease;
+            min-height: 100vh;
+            overflow-y: scroll; /* Force scrollbar to prevent horizontal jumping */
+        }
+
+        #main-content {
+            opacity: 0;
+            animation: fadeInContent 0.4s ease forwards;
+        }
+
+        @keyframes fadeInContent {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Stable & Clean Layout */
+        header { 
+            background-color: white !important; 
+            border-top: 4px solid var(--pms-primary, #3b82f6);
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        #icon-bar { 
+            background-color: #f8fafc; 
+            border-bottom: 1px solid #e2e8f0;
+            min-height: 85px;
+        }
+        
+        .sidebar { background-color: white; border-right: 1px solid #e2e8f0; z-index: 20; }
+        .sidebar .bg-slate-50 { background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+        
+        /* Brand Primary (Fixed Blue for Active) */
+        .text-pms-primary, .pms-primary-text { color: var(--pms-primary-text, #3b82f6) !important; font-weight: 800 !important; }
+        .bg-pms-primary { background-color: var(--pms-primary, #3b82f6) !important; color: white !important; }
+        
+        /* Dynamic Theme Helpers (Background & Border Only) - FIXED SIZE NO MOVEMENT */
+        .pms-theme-bg { background-color: var(--pms-primary-20) !important; }
+        .pms-theme-border { border: 2px solid var(--pms-primary, #3b82f6) !important; box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important; }
+        .submenu-icon { border: 2px solid transparent; transition: all 0.2s ease; } /* Pre-set border to prevent jumping */
+        
+        .pms-gradient { background: linear-gradient(135deg, var(--pms-primary, #3b82f6) 0%, var(--pms-primary-text, #1d4ed8) 100%) !important; color: white !important; }
+        .pms-gradient:hover { filter: brightness(1.1); box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3); }
+
+        /* Module Link Stabilizer (No Shift on Bold) */
+        .module-link {
+            position: relative;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .module-link::after {
+            display: block;
+            content: attr(data-text);
+            font-weight: 800;
+            height: 0;
+            overflow: hidden;
+            visibility: hidden;
+        }
+
+        .table-pms { background-color: white; border: 1px solid #e2e8f0; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Standard Table Design */
+        .table-pms {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: var(--pms-table-font-size);
+            background: white;
+            border-radius: <?= get_master_setting('border_radius') ?>;
+            overflow: hidden;
+        }
+
+        .table-pms thead tr {
+            background-color: var(--pms-table-bg);
+            border-bottom: 2px solid var(--pms-table-border);
+            text-align: left;
+        }
+
+        .table-pms th, .table-pms td {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--pms-table-border);
+        }
+
+        .table-pms tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        /* Sidebar Styling (Flush Left) */
+        .sidebar {
+            width: <?= get_master_setting('sidebar_width') ?>;
+            height: calc(100vh - 145px); /* Adjust for header/footer */
+            position: fixed;
+            left: 0;
+            top: 105px;
+            background-color: white;
+            border-right: 1px solid var(--pms-table-border);
+            z-index: 30;
+            overflow-y: auto;
+        }
+
+        .main-content {
+            margin-left: <?= get_master_setting('sidebar_width') ?>;
+            padding: 24px;
+            padding-bottom: 80px; /* status bar height */
+        }
+        
+        body { 
+            background-color: #f1f5f9; /* Slate 100 - Lembut, bukan putih */
+            color: #1e293b;
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* Custom Scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--pms-primary); }
+
+        /* Premium Form Controls */
+        .input-sm {
+            display: block;
+            width: 100%;
+            padding: 0.625rem 1rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            line-height: 1.5;
+            color: #1e293b;
+            background-color: #fff;
+            background-clip: padding-box;
+            border: 1.5px solid #e2e8f0;
+            appearance: none;
+            border-radius: 0.75rem;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        .input-sm:focus {
+            color: #1e293b;
+            background-color: #fff;
+            border-color: var(--pms-primary);
+            outline: 0;
+            box-shadow: 0 0 0 4px var(--pms-primary-10);
+            transform: translateY(-1px);
+        }
+
+        .input-sm::placeholder {
+            color: #94a3b8;
+            opacity: 1;
+        }
+
+        .input-sm:disabled {
+            background-color: #f8fafc;
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        label {
+            display: inline-block;
+            margin-bottom: 0.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+
+        .label-required::after {
+            content: " *";
+            color: var(--pms-danger);
+        }
+
+        select.input-sm {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.75rem center;
+            background-repeat: no-repeat;
+            background-size: 1.25rem 1.25rem;
+            padding-right: 2.5rem;
+        }
+
+        /* Card Section Styling */
+        .form-section-title {
+            font-size: 0.65rem;
+            font-weight: 900;
+            color: var(--pms-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            display: flex;
+            items-center: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-section-title::before {
+            content: "";
+            width: 2rem;
+            height: 2px;
+            background-color: var(--pms-primary-20);
+        }
+
+        /* Tom Select Premium Styling */
+        .ts-wrapper.input-sm {
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        .ts-control {
+            border: 1.5px solid #e2e8f0 !important;
+            border-radius: 0.75rem !important;
+            padding: 0.625rem 1rem !important;
+            font-size: 0.75rem !important;
+            font-weight: 500 !important;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+            transition: all 0.2s ease-in-out !important;
+        }
+        .ts-wrapper.focus .ts-control {
+            border-color: var(--pms-primary) !important;
+            box-shadow: 0 0 0 4px var(--pms-primary-10) !important;
+        }
+        .ts-dropdown {
+            border-radius: 0.75rem !important;
+            border: 1.5px solid #e2e8f0 !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+            margin-top: 5px !important;
+            padding: 5px !important;
+            z-index: 1002 !important;
+        }
+        .ts-dropdown .option {
+            border-radius: 0.5rem !important;
+            padding: 8px 12px !important;
+            font-size: 0.75rem !important;
+        }
+        .ts-dropdown .active {
+            background-color: var(--pms-primary-10) !important;
+            color: var(--pms-primary) !important;
+        }
+    </style>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pms: {
+                            primary: '<?= get_master_setting("primary_color") ?>',
+                            secondary: '<?= get_master_setting("secondary_color") ?>',
+                            success: '<?= get_master_setting("success_color") ?>',
+                            danger: '<?= get_master_setting("danger_color") ?>',
+                            warning: '<?= get_master_setting("warning_color") ?>',
+                            info: '<?= get_master_setting("info_color") ?>',
+                            dark: '<?= get_master_setting("dark_color") ?>',
+                            light: '<?= get_master_setting("light_color") ?>',
+                        }
+                    },
+                    borderRadius: {
+                        'pms': '<?= get_master_setting("border_radius") ?>'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="antialiased">
+
+    <?= $this->include('layouts/partials/header') ?>
+
+    <aside class="sidebar hidden md:block border-r border-slate-200">
+        <div class="p-4 border-b border-slate-100 bg-slate-50">
+            <h3 id="sidebar-title" class="text-[10px] font-black text-slate-400 tracking-widest italic"><?= ld('App.dashboard') ?> Menu</h3>
+        </div>
+        <nav id="sidebar-nav" class="p-2">
+            <!-- Content will be injected by JS -->
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <!-- Progress Bar for SPA loading -->
+        <div id="page-progress" class="fixed top-0 left-0 h-1 bg-pms-primary z-[100] transition-all duration-300 w-0"></div>
+        
+        <div id="main-content" class="transition-all duration-300">
+            <!-- Page Header -->
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-2xl font-black text-slate-800 tracking-tight italic"><?= $this->renderSection('header') ?></h2>
+                </div>
+                <div class="flex gap-2">
+                    <?= $this->renderSection('header_actions') ?>
+                </div>
+            </div>
+
+            <?= $this->renderSection('content') ?>
+        </div>
+
+        <!-- Modal Container (Global) -->
+        <div id="pms-modal-container"></div>
+    </main>
+
+    <?= $this->include('layouts/partials/footer') ?>
+    <div id="pms-page-extra"><?= $this->renderSection('extra_content') ?></div>
+    <div id="pms-page-scripts"><?= $this->renderSection('scripts') ?></div>
+
+</body>
+</html>

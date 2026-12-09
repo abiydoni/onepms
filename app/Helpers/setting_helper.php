@@ -1,0 +1,91 @@
+<?php
+
+if (!function_exists('get_master_setting')) {
+    /**
+     * Get global UI settings for OnePMS.
+     * This ensures all pages have consistent design.
+     */
+    function get_master_setting($key = null)
+    {
+        $settings = [
+            'app_name'      => 'One Property Management System',
+            'app_short_name' => 'OnePMS',
+            'font_family'   => "'Inter', sans-serif",
+            'font_size'     => '14px', // base font size
+            'primary_color' => '#3b82f6', // blue-500
+            'secondary_color' => '#64748b', // slate-500
+            'success_color' => '#10b981', // emerald-500
+            'danger_color'  => '#ef4444', // red-500
+            'warning_color' => '#f59e0b', // amber-500
+            'info_color'    => '#06b6d4', // cyan-500
+            'dark_color'    => '#1e293b', // slate-800
+            'light_color'   => '#f8fafc', // slate-50
+            
+            // Table Design
+            'table_header_bg' => '#f1f5f9', // slate-100
+            'table_border_color' => '#e2e8f0', // slate-200
+            'table_font_size' => '13px',
+            
+            // Layout
+            'sidebar_width' => '240px',
+            'border_radius' => '0.75rem',
+            'dashboard_bg'  => '#f0f9ff', // Default: sky-50
+            'bg_options'    => [
+                'Default' => '#f0f9ff',
+                'White'   => '#ffffff',
+                'Soft Gray' => '#f8fafc',
+                'Soft Mint' => '#f0fdf4',
+                'Soft Rose' => '#fff1f2',
+                'Soft Amber' => '#fffbeb',
+            ],
+        ];
+
+        if ($key) {
+            return $settings[$key] ?? null;
+        }
+
+        return $settings;
+    }
+}
+
+if (!function_exists('ld')) {
+    /**
+     * Language shortcut (Language Data)
+     */
+    function ld($key, array $args = [])
+    {
+        return lang($key, $args);
+    }
+}
+
+if (!function_exists('pms_is_image_icon')) {
+    /**
+     * Cek apakah nilai icon adalah path/URL gambar (PNG, SVG, WebP, JPG, GIF, ICO).
+     */
+    function pms_is_image_icon(?string $icon): bool
+    {
+        if (!$icon) {
+            return false;
+        }
+        $trimmed = trim($icon);
+        return str_contains($trimmed, '/')
+            || (bool) preg_match('/\.(png|svg|webp|jpe?g|gif|ico)(\?.*)?$/i', $trimmed);
+    }
+}
+
+if (!function_exists('pms_render_icon')) {
+    /**
+     * Render ikon menu secara otomatis — mendukung gambar (PNG/SVG/WebP/JPG) maupun kelas ikon CSS (cil-* / fa-*).
+     */
+    function pms_render_icon(?string $icon, string $imgClass = 'w-4 h-4', string $iconClass = ''): string
+    {
+        $icon = trim((string) ($icon ?: 'cil-menu'));
+        if (pms_is_image_icon($icon)) {
+            $src = preg_match('#^https?://#i', $icon) ? $icon : base_url(ltrim($icon, '/'));
+            return '<img src="' . esc($src) . '" alt="icon" class="' . esc($imgClass) . ' object-contain inline-block flex-shrink-0">';
+        }
+
+        $cls = trim($icon . ' ' . $iconClass);
+        return '<i class="' . esc($cls) . '"></i>';
+    }
+}

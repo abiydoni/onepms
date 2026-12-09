@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class ExtraChargeModel extends Model
+{
+    protected $table            = 'pms_extra_charges';
+    protected $primaryKey       = 'id';
+    protected $useAutoIncrement = true;
+    protected $returnType       = 'array';
+    protected $useSoftDeletes   = true;
+    protected $useTimestamps    = true;
+    protected $skipValidation   = true;
+
+    protected $allowedFields = [
+        'code',
+        'name',
+        'category',
+        'price',
+        'charge_unit',
+        'transaction_type_id',
+        'is_taxable',
+        'description',
+        'sort_order',
+        'is_active',
+    ];
+
+    public function getAllWithTxType(?string $category = null): array
+    {
+        $builder = $this->db->table('pms_extra_charges ec')
+            ->select('ec.*, tt.code AS tx_code, tt.name AS tx_name')
+            ->join('pms_transaction_types tt', 'tt.id = ec.transaction_type_id AND tt.deleted_at IS NULL', 'left')
+            ->where('ec.deleted_at', null);
+
+        if ($category && in_array($category, ['room', 'fnb', 'transport', 'laundry', 'facility', 'other'], true)) {
+            $builder->where('ec.category', $category);
+        }
+
+        return $builder->orderBy('ec.sort_order', 'ASC')
+            ->orderBy('ec.name', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+}
