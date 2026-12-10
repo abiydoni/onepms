@@ -105,6 +105,7 @@
                     <th class="py-2.5 px-3"><?= ld('App.booking_code') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.guest_name') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.stay_dates') ?></th>
+                    <th class="py-2.5 px-3 text-center"><?= ld('App.stay_duration_col') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.rooms_booked') ?></th>
                     <th class="py-2.5 px-3 w-24"><?= ld('App.status') ?></th>
                     <?php if ($tab === 'cancelled'): ?>
@@ -118,7 +119,7 @@
             <tbody class="divide-y divide-slate-100 text-xs">
                 <?php if (empty($reservations)): ?>
                 <tr>
-                    <td colspan="7" class="text-center py-10 text-slate-400">
+                    <td colspan="8" class="text-center py-10 text-slate-400">
                         <i class="cil-calendar text-3xl block mb-1"></i>
                         <?= $tab === 'cancelled' ? ld('App.no_cancelled_res') : ($tab === 'group' ? ld('App.no_group_res') : ld('App.no_reservations')) ?>
                     </td>
@@ -169,9 +170,6 @@
                             &rarr;
                             <span><?= date('d M Y', strtotime($res['check_out_date'])) ?></span>
                         </div>
-                        <div class="text-[10px] text-slate-400">
-                            <?= (int) $res['nights'] ?> <?= ld('App.nights_unit') ?> · <?= (int) $res['adults'] ?>A<?= (int) $res['children'] > 0 ? ' / ' . (int) $res['children'] . 'C' : '' ?>
-                        </div>
                         <?php if ($isCiToday || $isCiOverdue || $isCoToday || $isCoOverdue): ?>
                         <div class="mt-1">
                             <?php if ($isCiToday): ?>
@@ -185,6 +183,10 @@
                             <?php endif; ?>
                         </div>
                         <?php endif; ?>
+                    </td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                        <div class="font-bold text-slate-700"><?= (int) $res['nights'] ?> <?= esc(ld('App.days_unit')) ?></div>
+                        <div class="text-[10px] text-slate-400"><?= (int) $res['adults'] ?>A<?= (int) $res['children'] > 0 ? '/' . (int) $res['children'] . 'C' : '' ?></div>
                     </td>
                     <td class="py-2.5 px-3">
                         <div class="font-bold text-slate-700">

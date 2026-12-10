@@ -93,6 +93,7 @@ $tabDefs = [
                             <th class="px-4 py-3"><?= esc(ld('App.guest_name')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.assigned_room')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.stay_dates')) ?></th>
+                            <th class="px-4 py-3 text-center"><?= esc(ld('App.stay_duration_col')) ?></th>
                             <th class="px-4 py-3 text-center"><?= esc(ld('App.pax_col')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.booking_source')) ?></th>
                             <th class="px-4 py-3 text-right"><?= esc(ld('App.total_and_balance')) ?></th>
@@ -102,7 +103,7 @@ $tabDefs = [
                     <tbody class="divide-y divide-slate-100 text-xs">
                         <?php if (empty($rows)): ?>
                             <tr>
-                                <td colspan="8" class="px-4 py-10 text-center text-slate-400 font-medium">
+                                <td colspan="9" class="px-4 py-10 text-center text-slate-400 font-medium">
                                     <?php
                                     if ($tab === 'arrival') echo esc(ld('App.ci_empty_arrival'));
                                     elseif ($tab === 'inhouse') echo esc(ld('App.ci_empty_inhouse'));
@@ -182,14 +183,6 @@ $tabDefs = [
                                             <span class="text-slate-300 mx-1">&rarr;</span>
                                             <span><?= date('d M Y', strtotime($r['check_out_date'])) ?></span>
                                         </div>
-                                        <div class="text-[10px] text-slate-400">
-                                            <?= (int) $r['nights'] ?> <?= esc(ld('App.nights_unit')) ?>
-                                            <?php if ($tab === 'inhouse' && ! empty($r['actual_check_in'])): ?>
-                                                &bull; In: <?= date('d/m H:i', strtotime($r['actual_check_in'])) ?>
-                                            <?php elseif ($tab === 'out' && ! empty($r['actual_check_out'])): ?>
-                                                &bull; Out: <?= date('d/m H:i', strtotime($r['actual_check_out'])) ?>
-                                            <?php endif; ?>
-                                        </div>
                                         <?php if ($isCiOverdue || $isCiToday || $isCoOverdue || $isCoToday): ?>
                                         <div class="mt-1">
                                             <?php if ($isCiOverdue): ?>
@@ -203,6 +196,10 @@ $tabDefs = [
                                             <?php endif; ?>
                                         </div>
                                         <?php endif; ?>
+                                    </td>
+
+                                    <td class="px-4 py-3 text-center whitespace-nowrap font-bold text-slate-700">
+                                        <?= (int) $r['nights'] ?> <?= esc(ld('App.days_unit')) ?>
                                     </td>
 
                                     <td class="px-4 py-3 text-center whitespace-nowrap font-semibold text-slate-700">

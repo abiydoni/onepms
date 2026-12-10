@@ -214,6 +214,7 @@ $tabs = [
                             <th class="px-4 py-3"><?= esc(ld('App.booking_code')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.group_name')) ?> / PIC</th>
                             <th class="px-4 py-3"><?= esc(ld('App.stay_dates')) ?></th>
+                            <th class="px-4 py-3 text-center"><?= esc(ld('App.stay_duration_col')) ?></th>
                             <th class="px-4 py-3 text-center"><?= esc(ld('App.gci_rooms_assigned_col')) ?></th>
                             <th class="px-4 py-3 text-center"><?= esc(ld('App.pax_col')) ?></th>
                             <th class="px-4 py-3 text-right"><?= esc(ld('App.total_and_balance')) ?></th>
@@ -223,7 +224,7 @@ $tabs = [
                     <tbody class="divide-y divide-slate-100">
                         <?php if (empty($groups)): ?>
                             <tr>
-                                <td colspan="7" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.gci_empty_groups')) ?></td>
+                                <td colspan="8" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.gci_empty_groups')) ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($groups as $g): ?>
@@ -251,8 +252,7 @@ $tabs = [
                                         </div>
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700">
-                                        <?= date('d M', strtotime($g['check_in_date'])) ?> &rarr; <?= date('d M Y', strtotime($g['check_out_date'])) ?>
-                                        <div class="text-[10px] text-slate-400"><?= (int) $g['nights'] ?> <?= esc(ld('App.nights_unit')) ?></div>
+                                        <div><?= date('d M', strtotime($g['check_in_date'])) ?> &rarr; <?= date('d M Y', strtotime($g['check_out_date'])) ?></div>
                                         <?php if ($isCiToday || $isCiOverdue || $isCoToday || $isCoOverdue): ?>
                                         <div class="mt-1">
                                             <?php if ($isCiToday): ?>
@@ -266,6 +266,9 @@ $tabs = [
                                             <?php endif; ?>
                                         </div>
                                         <?php endif; ?>
+                                    </td>
+                                    <td class="px-4 py-3 text-center whitespace-nowrap font-bold text-slate-700">
+                                        <?= (int) $g['nights'] ?> <?= esc(ld('App.days_unit')) ?>
                                     </td>
                                     <td class="px-4 py-3 text-center whitespace-nowrap">
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black <?= $allReady ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' ?>">

@@ -1177,4 +1177,6 @@ return [
     'today_checkout_badge'         => 'TODAY • CO',
     'overdue_checkin_badge'        => 'OVERDUE • CI',
     'overdue_checkout_badge'       => 'OVERDUE • CO',
+    'stay_duration_col'            => 'Durasi',
+    'days_unit'                    => 'Hari',
 ];
