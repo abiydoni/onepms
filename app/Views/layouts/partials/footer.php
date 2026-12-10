@@ -1,13 +1,15 @@
-<!-- Status Bar (Inspired by Image Footer) -->
-<footer class="bg-pms-dark text-slate-300 px-4 py-2 fixed bottom-0 left-0 right-0 z-50 flex justify-between items-center text-[10px] font-bold tracking-widest shadow-2xl">
-    <div class="flex gap-6">
-        <span class="flex items-center gap-2"><i class="cil-user"></i> User: <?= esc(session()->get('pms_user_name') ?? 'Guest') ?></span>
-        <span class="flex items-center gap-2 border-l border-slate-700 pl-4"><i class="cil-calendar"></i> <?= date('d-M-Y (D)') ?></span>
-        <span class="flex items-center gap-2 border-l border-slate-700 pl-4"><i class="cil-clock"></i> Shift: 1</span>
+<!-- Docked Status Bar (Flush at bottom of App Shell, never floating) -->
+<footer class="flex-shrink-0 bg-pms-dark text-slate-300 px-4 py-1.5 border-t border-slate-800 z-30 flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-[10px] font-semibold tracking-wider">
+    <div class="flex items-center gap-4 min-w-0">
+        <span class="flex items-center gap-1.5 whitespace-nowrap"><i class="cil-user text-slate-400"></i> User: <strong class="text-white"><?= esc(session()->get('pms_user_name') ?? 'Guest') ?></strong></span>
+        <span class="hidden sm:flex items-center gap-1.5 border-l border-slate-700 pl-3 whitespace-nowrap"><i class="cil-calendar text-slate-400"></i> <?= date('d-M-Y (D)') ?></span>
+        <span class="hidden md:flex items-center gap-1.5 border-l border-slate-700 pl-3 whitespace-nowrap"><i class="cil-clock text-slate-400"></i> Shift: 1</span>
     </div>
-    <div class="flex gap-6">
-        <span class="text-pms-primary"><?= ld('App.app_name') ?> v1.0.0</span>
-        <span class="border-l border-slate-700 pl-4">Database: Online</span>
+    <div class="flex items-center gap-4">
+        <span class="text-sky-400 font-bold whitespace-nowrap"><?= ld('App.app_name') ?> v1.0.0</span>
+        <span class="border-l border-slate-700 pl-3 flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Database: Online
+        </span>
     </div>
 </footer>
 
@@ -29,6 +31,7 @@
             title: title,
             text: text,
             icon: icon,
+            heightAuto: false,
             confirmButtonColor: colors[icon] || colors.info,
             confirmButtonText: confirmBtnText,
             customClass: {
@@ -46,7 +49,8 @@
         if (!m) return;
         m.classList.remove('hidden');
         m.classList.add('flex');
-        document.body.classList.add('overflow-hidden');
+        const mainEl = document.getElementById('pms-main');
+        if (mainEl) mainEl.classList.add('overflow-hidden');
     }
 
     function pmsCloseModal(id) {
@@ -56,7 +60,8 @@
             m.classList.remove('flex');
         }
         if (!pmsHasOpenModal()) {
-            document.body.classList.remove('overflow-hidden');
+            const mainEl = document.getElementById('pms-main');
+            if (mainEl) mainEl.classList.remove('overflow-hidden');
         }
     }
 
@@ -73,20 +78,33 @@
     });
 
     /**
-     * Global SweetAlert2 Confirmation Helper for Delete / Toggle Status / Default forms.
-     * Usage: onsubmit="return pmsConfirmSubmit(this, { title: 'Hapus Data?', text: '...', icon: 'warning', confirmText: 'Ya, Hapus', danger: true })"
+     * Global SweetAlert2 Confirmation Helper for Delete / Toggle Status / Check-Out / Default forms.
+     * Supports both:
+     *   pmsConfirmSubmit(form, { title, text, html, icon, confirmText, confirmColor, danger })
+     *   pmsConfirmSubmit(form, title, text, confirmText, danger)
      */
-    function pmsConfirmSubmit(form, opts = {}) {
+    function pmsConfirmSubmit(form, optsOrTitle = {}, textArg = null, confirmTextArg = null, dangerArg = false) {
+        if (!form) return false;
         if (form.dataset.confirmed === '1') {
             form.dataset.confirmed = '';
             return true;
         }
+
+        const opts = (typeof optsOrTitle === 'string')
+            ? {
+                title: optsOrTitle,
+                text: textArg || undefined,
+                confirmText: confirmTextArg || undefined,
+                danger: dangerArg === true
+            }
+            : (optsOrTitle && typeof optsOrTitle === 'object' ? optsOrTitle : {});
 
         const isDanger = opts.danger === true;
         Swal.fire({
             title: opts.title || '<?= esc(ld('App.confirm_action'), 'js') ?>',
             html: opts.html || opts.text || '<?= esc(ld('App.confirm_action_text'), 'js') ?>',
             icon: opts.icon || (isDanger ? 'warning' : 'question'),
+            heightAuto: false,
             showCancelButton: true,
             confirmButtonColor: opts.confirmColor || (isDanger ? '#ef4444' : '#3b82f6'),
             cancelButtonColor: '#64748b',
@@ -240,7 +258,7 @@
         // Pass 2: Apply classes
         links.forEach(link => {
             if (!link.href || link.href.includes('#')) {
-                link.className = 'flex items-center gap-2.5 py-1.5 px-3 rounded-lg mb-0.5 transition-colors text-slate-600 hover:bg-slate-50 hover:text-pms-primary text-sm';
+                link.className = 'flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors text-slate-600 hover:bg-slate-50 hover:text-pms-primary text-[13px]';
                 return;
             }
             
@@ -261,9 +279,9 @@
                 }
                 
                 if (isMatch) {
-                    link.className = 'flex items-center gap-2.5 py-1.5 px-3 rounded-lg mb-0.5 transition-colors pms-sidebar-active text-sm';
+                    link.className = 'flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors pms-sidebar-active text-[13px]';
                 } else {
-                    link.className = 'flex items-center gap-2.5 py-1.5 px-3 rounded-lg mb-0.5 transition-colors text-slate-600 hover:bg-slate-50 hover:text-pms-primary text-sm';
+                    link.className = 'flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors text-slate-600 hover:bg-slate-50 hover:text-pms-primary text-[13px]';
                 }
             } catch(e) {}
         });
@@ -281,12 +299,15 @@
         if (link && link.href && link.href.startsWith(window.location.origin) && !link.target && !link.hasAttribute('download')) {
             const href = link.getAttribute('href');
             if (href !== '#' && !href.includes('logout') && !href.includes('setLang') && !href.startsWith('javascript:')) {
-                // Save clicked sidebar item label
+                // Save clicked sidebar item label & close mobile drawer
                 const sidebarNav = document.getElementById('sidebar-nav');
                 if (sidebarNav && sidebarNav.contains(link)) {
                     const labelSpan = link.querySelector('span.font-medium');
                     if (labelSpan) {
                         localStorage.setItem('pms_last_clicked_sidebar', labelSpan.innerText.trim());
+                    }
+                    if (window.innerWidth < 768 && typeof togglePmsSidebar === 'function') {
+                        togglePmsSidebar(false);
                     }
                 }
                 

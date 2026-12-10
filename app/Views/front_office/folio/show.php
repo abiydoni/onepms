@@ -47,7 +47,7 @@
             <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $reservation['id']) ?>" class="inline">
                 <?= csrf_field() ?>
                 <button type="button"
-                        onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($reservation['booking_code'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                        onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($reservation['booking_code'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>', true)"
                         class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 font-bold text-xs inline-flex items-center gap-1.5">
                     <i class="cil-account-logout"></i> Check-Out
                 </button>

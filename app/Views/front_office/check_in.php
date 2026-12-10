@@ -34,6 +34,18 @@ $tabDefs = [
 ?>
 
 <div class="space-y-4">
+    <?php if (session('success')): ?>
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+            <i class="cil-check-circle text-base"></i><span><?= esc(session('success')) ?></span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session('error')): ?>
+        <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+            <i class="cil-warning text-base"></i><span><?= esc(session('error')) ?></span>
+        </div>
+    <?php endif; ?>
+
     <!-- Tab Navigation Bar -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-1.5 flex flex-wrap items-center gap-1">
         <?php foreach ($tabDefs as $tKey => $tCfg): ?>
@@ -92,48 +104,48 @@ $tabDefs = [
         <!-- Dense VHP-Style 2-Line PMS Grid Table -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[1180px]">
+                <table class="w-full text-left border-collapse text-[11px]">
                     <thead class="bg-slate-100/90 border-b border-slate-300 text-[10px] font-bold text-slate-600">
                         <tr>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-center w-14"><?= esc(ld('App.pms_col_legend')) ?></th>
-                            <th class="px-3 py-2 border-r border-slate-200 min-w-[210px]">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-center w-10"><?= esc(ld('App.pms_col_legend')) ?></th>
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 min-w-[130px]">
                                 <div><?= esc(ld('App.guest_name')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_checkin_remark')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-center w-20">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-center w-16">
                                 <div><?= esc(ld('App.room_short')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_type')) ?></div>
                             </th>
-                            <th class="px-2 py-2 border-r border-slate-200 text-center align-middle w-11"><?= esc(ld('App.pms_col_s')) ?></th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-center w-28">
+                            <th class="px-1 py-1.5 border-r border-slate-200 text-center align-middle w-8"><?= esc(ld('App.pms_col_s')) ?></th>
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-center w-[74px]">
                                 <div><?= esc(ld('App.pms_col_in')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_nights_stays')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-center w-28">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-center w-[74px]">
                                 <div><?= esc(ld('App.pms_col_out')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_pax_child')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 w-32">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 min-w-[90px]">
                                 <div><?= esc(ld('App.pms_col_source_via')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.booking_code')) ?></div>
                             </th>
-                            <th class="px-3 py-2 border-r border-slate-200 min-w-[200px]">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 min-w-[125px]">
                                 <div><?= esc(ld('App.pms_col_company_group')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_cashier_remark')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 w-24">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 w-[72px]">
                                 <div><?= esc(ld('App.pms_col_folio')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.status')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-right w-28">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-right w-[76px]">
                                 <div><?= esc(ld('App.pms_col_rate_code')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_rate_night')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 border-r border-slate-200 text-right w-28">
+                            <th class="px-1.5 py-1.5 border-r border-slate-200 text-right w-[82px]">
                                 <div><?= esc(ld('App.pms_col_balance_disc')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                             </th>
-                            <th class="px-2.5 py-2 text-right w-32"><?= esc(ld('App.actions')) ?></th>
+                            <th class="px-1.5 py-1.5 text-right w-[90px]"><?= esc(ld('App.actions')) ?></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200/80 text-[11px]">
@@ -182,7 +194,7 @@ $tabDefs = [
                                 ?>
                                 <tr class="odd:bg-white even:bg-slate-50/50 hover:bg-blue-50/40 transition-colors">
                                     <!-- 1. Legend Icons -->
-                                    <td class="px-2 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
                                         <div class="inline-flex items-center gap-0.5 text-[11px]">
                                             <?php if ((int) ($r['is_vip'] ?? 0) === 1): ?>
                                                 <span class="px-1 py-0.2 rounded bg-amber-100 text-amber-700 text-[9px] font-black" title="VIP">VIP</span>
@@ -203,17 +215,17 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 2. Guest Name / Check In Remark -->
-                                    <td class="px-3 py-1.5 border-r border-slate-100">
-                                        <div class="font-bold text-slate-900 leading-tight truncate max-w-[230px]">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100">
+                                        <div class="font-bold text-slate-900 leading-tight truncate max-w-[155px]" title="<?= esc($fullName) ?>">
                                             <?= esc($fullName) ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[230px]" title="<?= esc($checkinRemark) ?>">
+                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[155px]" title="<?= esc($checkinRemark) ?>">
                                             <?= esc($checkinRemark !== '' ? $checkinRemark : '—') ?>
                                         </div>
                                     </td>
 
                                     <!-- 3. Room / Type -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
                                         <?php if (! empty($r['room_numbers'])): ?>
                                             <div class="font-black text-slate-900 leading-tight"><?= esc($r['room_numbers']) ?></div>
                                         <?php else: ?>
@@ -223,7 +235,7 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 4. Room Status S -->
-                                    <td class="px-2 py-1.5 border-r border-slate-100 text-center align-middle whitespace-nowrap">
+                                    <td class="px-1 py-1.5 border-r border-slate-100 text-center align-middle whitespace-nowrap">
                                         <?php if ($rsCode !== ''): ?>
                                             <span class="inline-block w-8 py-0.5 rounded text-[9px] font-black uppercase <?= $rsBadgeCls ?>"><?= esc($rsCode) ?></span>
                                         <?php else: ?>
@@ -232,7 +244,7 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 5. In / Nights -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
                                         <?php if ($isCiToday): ?>
                                             <div class="inline-block px-2 py-0.5 rounded bg-amber-300 text-slate-900 font-black text-[10px] leading-tight">
                                                 <?= esc(ld('App.today')) ?>
@@ -248,7 +260,7 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 6. Out / Pax Child -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
                                         <?php if ($isCoToday): ?>
                                             <div class="inline-block px-2 py-0.5 rounded bg-cyan-300 text-slate-900 font-black text-[10px] leading-tight">
                                                 <?= esc(ld('App.today')) ?>
@@ -266,7 +278,7 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 7. Reservasi Via (Source) -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
                                         <div class="font-bold text-slate-800 leading-tight"><?= esc(trim((string) ($r['source'] ?? '')) ?: '—') ?></div>
                                         <div class="text-[10px] font-mono text-pms-primary leading-tight">
                                             <a href="<?= base_url('front-office/reservation/' . $r['id']) ?>" class="hover:underline"><?= esc($r['booking_code']) ?></a>
@@ -274,8 +286,8 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 8. Company / Group Name & Cashier Remark -->
-                                    <td class="px-3 py-1.5 border-r border-slate-100">
-                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[230px]" title="<?= esc($companyDisplay . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100">
+                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[155px]" title="<?= esc($companyDisplay . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
                                             <?php if ($isGrp): ?>
                                                 <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
                                             <?php else: ?>
@@ -286,13 +298,13 @@ $tabDefs = [
                                                 <span class="text-slate-500 font-semibold normal-case">· <?= esc($companySub) ?></span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[230px]" title="<?= esc($cashierRemark) ?>">
+                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[155px]" title="<?= esc($cashierRemark) ?>">
                                             <?= esc($cashierRemark !== '' ? $cashierRemark : '—') ?>
                                         </div>
                                     </td>
 
                                     <!-- 9. Folio / Status -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
                                         <div class="font-mono font-bold text-slate-800 leading-tight">
                                             <a href="<?= base_url('front-office/folio/' . $r['id']) ?>" class="text-pms-primary hover:underline">#<?= (int) $r['id'] ?></a>
                                         </div>
@@ -302,13 +314,13 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 10. Rate Code / Rate Night (After Disc.) -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
                                         <div class="font-bold text-slate-800 leading-tight"><?= esc(trim((string) ($r['rate_codes'] ?? '')) ?: '—') ?></div>
                                         <div class="text-[10px] text-slate-500 leading-tight"><?= $rateNight > 0 ? number_format($rateNight, 0, ',', '.') : '—' ?></div>
                                     </td>
 
                                     <!-- 11. Folio Balance (+/-) / Discount -->
-                                    <td class="px-2.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
+                                    <td class="px-1.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
                                         <div class="font-black leading-tight <?= $balance > 0 ? 'text-rose-600' : ($balance < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
                                             <?php if ($balance > 0): ?>
                                                 +<?= number_format($balance, 0, ',', '.') ?>
@@ -361,7 +373,7 @@ $tabDefs = [
                                                     <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $r['id']) ?>" class="inline">
                                                         <?= csrf_field() ?>
                                                         <button type="button"
-                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>', true)"
                                                                 class="px-2 py-1 rounded bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold">
                                                             CO
                                                         </button>
@@ -597,10 +609,10 @@ $tabDefs = [
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="text-xs font-bold text-slate-700"><?= esc(ld('App.company_name')) ?></label>
-                            <div class="inline-flex items-center gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="text-xs font-bold text-slate-700 mb-0 truncate"><?= esc(ld('App.company_name')) ?></label>
+                            <div class="inline-flex items-center gap-2 shrink-0">
                                 <button type="button" onclick="ciOpenQuickCompanyModal()"
                                         class="text-[11px] font-bold text-pms-primary hover:underline">
                                     + <?= esc(ld('App.fo_add_company')) ?>

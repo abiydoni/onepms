@@ -225,7 +225,7 @@
     </div>
 
     <!-- Bottom Save Bar -->
-    <div class="sticky bottom-0 mt-4 bg-white border border-slate-200 rounded-2xl px-5 py-3 flex items-center justify-between shadow-md">
+    <div class="sticky bottom-0 mt-4 bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
         <p class="text-[11px] text-slate-500">
             <i class="cil-info mr-1 text-blue-500"></i>
             <?= ld('App.perm_hint') ?>

@@ -10,11 +10,11 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
-<div class="bg-slate-100 min-h-screen p-4 -m-6">
+<div class="space-y-4">
     
     <!-- Filter Bar -->
-    <div class="bg-[#e7eff9] border-b border-[#cbd5e1] p-3 mb-4 flex items-center justify-between shadow-sm">
-        <div class="flex items-center gap-4">
+    <div class="bg-[#e7eff9] border border-[#cbd5e1] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex flex-wrap items-center gap-3">
             <div class="bg-white px-3 py-1 rounded border border-[#cbd5e1] flex items-center gap-2">
                 <span class="text-[10px] font-bold text-slate-500 uppercase">Date</span>
                 <input type="date" value="<?= $date ?>" class="text-sm font-black text-slate-800 bg-transparent border-none p-0 focus:ring-0">
@@ -29,7 +29,8 @@
         </div>
     </div>
 
-    <div class="bg-white border border-[#cbd5e1] shadow-xl overflow-hidden">
+    <div class="bg-white border border-[#cbd5e1] rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-[11px]">
             <thead>
                 <tr class="bg-[#3b82f6] text-white">
@@ -146,6 +147,7 @@
 
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 <?= $this->endSection() ?>

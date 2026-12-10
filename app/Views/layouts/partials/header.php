@@ -1,66 +1,93 @@
 <!-- Top Navbar -->
-<header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="flex items-center justify-between px-4 py-2">
-        <!-- Logo & Main Menu -->
-        <div class="flex items-center gap-8">
-            <a href="<?= base_url() ?>" onclick="switchModule('dashboard')" class="text-xl font-bold text-pms-primary flex items-center gap-2 hover:opacity-80 transition-opacity">
+<header class="flex-shrink-0 bg-white border-b border-slate-200 z-40 w-full">
+    <div class="flex items-center justify-between gap-2 xl:gap-3 px-3 py-1.5 w-full">
+        <!-- Sidebar Toggle & Logo -->
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <button type="button"
+                    id="sidebar-toggle-btn"
+                    onclick="togglePmsSidebar()"
+                    class="w-7 h-7 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-pms-primary flex items-center justify-center transition-colors"
+                    title="Toggle Sidebar">
+                <i class="cil-menu text-sm font-bold"></i>
+            </button>
+            <a href="<?= base_url() ?>" onclick="switchModule('dashboard')" class="text-base xl:text-lg font-extrabold text-pms-primary flex items-center gap-1.5 hover:opacity-80 transition-opacity whitespace-nowrap">
                 <i class="cil-building"></i> <?= ld('App.app_short') ?>
             </a>
-            <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
-                <?php 
+        </div>
+
+        <!-- Main Module Navigation (Responsive Priority+ with Auto "More" Overflow Dropdown) -->
+        <div class="flex-1 min-w-0 flex items-center">
+            <nav id="top-module-nav" class="flex items-center gap-0.5 xl:gap-1 min-w-0 w-full text-[12px] xl:text-[13px] font-medium text-slate-600">
+                <?php
                 $currentLocale = service('request')->getLocale();
                 $nameField = $currentLocale == 'id' ? 'name_id' : 'name_en';
-                
+
                 foreach ($authorized_menu ?? [] as $mod): ?>
-                    <a href="javascript:void(0)" 
-                       onclick="switchModule('<?= esc($mod['module_key']) ?>')" 
-                       data-text="<?= esc($mod[$nameField]) ?>" 
-                       class="module-link hover:text-pms-primary transition-colors"><?= esc($mod[$nameField]) ?></a>
+                    <a href="javascript:void(0)"
+                       data-module="<?= esc($mod['module_key']) ?>"
+                       onclick="switchModule('<?= esc($mod['module_key']) ?>')"
+                       data-text="<?= esc($mod[$nameField]) ?>"
+                       class="module-link flex-shrink-0 px-2 xl:px-2.5 py-1 rounded-lg hover:bg-slate-100 hover:text-pms-primary transition-colors"><?= esc($mod[$nameField]) ?></a>
                 <?php endforeach; ?>
+
+                <!-- Overflow "More" Dropdown (shown automatically only if viewport is too narrow) -->
+                <div id="nav-more-wrap" class="relative hidden flex-shrink-0 ml-0.5">
+                    <button type="button"
+                            id="nav-more-btn"
+                            onclick="toggleNavMore(event)"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[12px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-pms-primary transition-colors whitespace-nowrap">
+                        <span><?= $currentLocale == 'id' ? 'Lainnya' : 'More' ?></span>
+                        <i class="cil-chevron-bottom text-[10px]"></i>
+                    </button>
+                    <div id="nav-more-menu"
+                         class="hidden absolute right-0 top-full mt-1.5 min-w-[170px] bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 flex flex-col">
+                    </div>
+                </div>
             </nav>
         </div>
 
-        <!-- Right Side: Lang, User, Theme -->
-        <div class="flex items-center gap-4">
-            <?php $activeLang = config('App')->defaultLocale; ?>
-            <div class="flex items-center bg-slate-100/80 rounded-full p-1 border border-slate-200/60 shadow-inner">
-                <a href="<?= base_url('home/setLang/id') ?>" 
-                   class="flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black tracking-wider transition-all duration-300 <?= $activeLang == 'id' ? 'bg-white text-pms-primary shadow-sm scale-105' : 'text-slate-400 hover:text-slate-600' ?>">
-                    <span class="w-4 h-3 bg-slate-200 rounded-sm overflow-hidden flex items-center justify-center text-[8px]">🇮🇩</span> ID
+        <!-- Right Side: Lang, User, Logout -->
+        <div class="flex items-center gap-2 xl:gap-3 flex-shrink-0">
+            <?php $activeLang = service('request')->getLocale() ?: config('App')->defaultLocale; ?>
+            <div class="flex items-center bg-slate-100 rounded-full p-0.5 border border-slate-200/80">
+                <a href="<?= base_url('home/setLang/id') ?>"
+                   class="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide transition-all <?= $activeLang == 'id' ? 'bg-white text-pms-primary shadow-sm' : 'text-slate-400 hover:text-slate-600' ?>">
+                    ID
                 </a>
-                <a href="<?= base_url('home/setLang/en') ?>" 
-                   class="flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black tracking-wider transition-all duration-300 <?= $activeLang == 'en' ? 'bg-white text-pms-primary shadow-sm scale-105' : 'text-slate-400 hover:text-slate-600' ?>">
-                    <span class="w-4 h-3 bg-slate-200 rounded-sm overflow-hidden flex items-center justify-center text-[8px]">🇺🇸</span> EN
+                <a href="<?= base_url('home/setLang/en') ?>"
+                   class="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide transition-all <?= $activeLang == 'en' ? 'bg-white text-pms-primary shadow-sm' : 'text-slate-400 hover:text-slate-600' ?>">
+                    EN
                 </a>
             </div>
 
             <!-- User & Logout -->
-            <div class="flex items-center gap-4 pl-4 border-l border-slate-200">
-                <div class="text-right hidden sm:block">
-                    <p class="text-xs font-bold leading-none text-slate-800"><?= session()->get('pms_user_name') ?? 'Guest' ?></p>
-                    <p class="text-[10px] text-slate-500"><?= session()->get('pms_user_role') ?? 'Visitor' ?></p>
+            <div class="flex items-center gap-2 pl-2.5 border-l border-slate-200">
+                <div class="text-right hidden xl:block max-w-[110px]">
+                    <p class="text-[11px] font-bold leading-tight text-slate-800 truncate" title="<?= esc(session()->get('pms_user_name') ?? 'Guest') ?>"><?= esc(session()->get('pms_user_name') ?? 'Guest') ?></p>
+                    <p class="text-[9.5px] leading-tight text-slate-400 truncate" title="<?= esc(session()->get('pms_user_role') ?? 'Visitor') ?>"><?= esc(session()->get('pms_user_role') ?? 'Visitor') ?></p>
                 </div>
-                <?php 
+                <?php
                     $fullName = session()->get('pms_user_name') ?? 'User';
                     $names = explode(' ', $fullName);
                     $initials = strtoupper(substr($names[0], 0, 1) . (isset($names[1]) ? substr($names[1], 0, 1) : ''));
                 ?>
-                <div class="w-8 h-8 rounded-full bg-pms-primary text-white flex items-center justify-center font-black text-[10px] shadow-sm">
+                <div class="w-7 h-7 rounded-full bg-pms-primary text-white flex items-center justify-center font-black text-[10px] shadow-sm flex-shrink-0"
+                     title="<?= esc($fullName) ?> (<?= esc(session()->get('pms_user_role') ?? 'Visitor') ?>)">
                     <?= $initials ?>
                 </div>
-                
-                <a href="javascript:void(0)" 
-                   onclick="confirmLogout()" 
-                   class="w-8 h-8 rounded-xl bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shadow-sm" 
+
+                <a href="javascript:void(0)"
+                   onclick="confirmLogout()"
+                   class="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shadow-sm flex-shrink-0"
                    title="Logout">
-                    <i class="cil-account-logout font-bold"></i>
+                    <i class="cil-account-logout text-xs font-bold"></i>
                 </a>
             </div>
         </div>
     </div>
 
-    <!-- Icon Shortcuts (Dynamic Sub-Menu) -->
-    <div id="icon-bar" class="bg-slate-50 px-4 py-2 border-t border-slate-100 flex gap-2 overflow-x-auto no-scrollbar min-h-[75px]">
+    <!-- Icon Shortcuts (Compact Sub-Menu Ribbon) -->
+    <div id="icon-bar" class="bg-slate-50 px-3 py-1.5 border-t border-slate-200/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <!-- Content will be injected by JS -->
     </div>
 </header>
@@ -101,16 +128,28 @@
 ?>
 <style>
     .pms-sidebar-active {
-        background-color: #ffffff !important;
-        color: #3b82f6 !important;
-        border-left: 4px solid #3b82f6 !important;
-        font-weight: 800 !important;
-        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1) !important;
-        transform: translateX(4px);
+        background-color: #eff6ff !important;
+        color: #1d4ed8 !important;
+        border-left: 3px solid #3b82f6 !important;
+        font-weight: 700 !important;
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
     }
     .pms-sidebar-active i {
         color: #3b82f6 !important;
         opacity: 1 !important;
+    }
+    #nav-more-menu .module-link {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        width: 100%;
+        padding: 0.45rem 0.85rem;
+        border-radius: 0;
+        text-align: left;
+    }
+    #nav-more-menu .module-link::after {
+        display: none;
     }
 </style>
 <script>
@@ -138,6 +177,7 @@
             title: '<?= ld("App.confirm") ?>?',
             text: "<?= ld("App.logout") ?>?",
             icon: 'warning',
+            heightAuto: false,
             showCancelButton: true,
             confirmButtonColor: '#3b82f6',
             cancelButtonColor: '#ef4444',
@@ -155,33 +195,104 @@
         });
     }
 
+    function togglePmsSidebar(forceMobileState) {
+        const isMobile = window.innerWidth < 768;
+        const backdrop = document.getElementById('sidebar-backdrop');
+        if (isMobile) {
+            const shouldOpen = typeof forceMobileState === 'boolean'
+                ? forceMobileState
+                : !document.body.classList.contains('sidebar-mobile-open');
+            document.body.classList.toggle('sidebar-mobile-open', shouldOpen);
+            if (backdrop) backdrop.classList.toggle('hidden', !shouldOpen);
+        } else {
+            const collapsed = document.body.classList.toggle('sidebar-collapsed');
+            localStorage.setItem('pms_sidebar_collapsed', collapsed ? '1' : '0');
+        }
+    }
+
+    function toggleNavMore(e) {
+        if (e) e.stopPropagation();
+        const menu = document.getElementById('nav-more-menu');
+        if (menu) menu.classList.toggle('hidden');
+    }
+
+    function updateNavMoreActiveState() {
+        const moreMenu = document.getElementById('nav-more-menu');
+        const moreBtn = document.getElementById('nav-more-btn');
+        if (!moreMenu || !moreBtn) return;
+        const hasActive = !!moreMenu.querySelector('.module-link.pms-primary-text');
+        moreBtn.classList.toggle('pms-primary-text', hasActive);
+        moreBtn.classList.toggle('bg-blue-50', hasActive);
+    }
+
+    function reflowTopNav() {
+        const nav = document.getElementById('top-module-nav');
+        const moreWrap = document.getElementById('nav-more-wrap');
+        const moreMenu = document.getElementById('nav-more-menu');
+        if (!nav || !moreWrap || !moreMenu) return;
+
+        // 1. Move all links back into the main nav bar first
+        const overflowed = Array.from(moreMenu.querySelectorAll('.module-link'));
+        overflowed.forEach(link => nav.insertBefore(link, moreWrap));
+        moreWrap.classList.add('hidden');
+        moreMenu.classList.add('hidden');
+
+        // 2. Check if all items fit naturally
+        const availableWidth = nav.clientWidth;
+        if (availableWidth <= 0) return;
+
+        if (nav.scrollWidth > availableWidth + 1) {
+            moreWrap.classList.remove('hidden');
+            const navLinks = Array.from(nav.querySelectorAll(':scope > .module-link'));
+            // Move trailing items into the More dropdown until nav fits cleanly
+            for (let i = navLinks.length - 1; i >= 0; i--) {
+                if (nav.scrollWidth <= availableWidth + 1) break;
+                moreMenu.insertBefore(navLinks[i], moreMenu.firstChild);
+            }
+        }
+        updateNavMoreActiveState();
+    }
+
+    document.addEventListener('click', (e) => {
+        const moreWrap = document.getElementById('nav-more-wrap');
+        const moreMenu = document.getElementById('nav-more-menu');
+        if (moreWrap && moreMenu && !moreWrap.contains(e.target)) {
+            moreMenu.classList.add('hidden');
+        }
+    });
+
     function switchModule(moduleKey) {
         const bar = document.getElementById('icon-bar');
         const links = document.querySelectorAll('.module-link');
-        
+
         links.forEach(link => {
+            const modAttr = link.getAttribute('data-module') || '';
             const onclick = link.getAttribute('onclick') || '';
-            if (onclick.includes(`'${moduleKey}'`)) {
-                link.classList.add('pms-primary-text');
+            if (modAttr === moduleKey || onclick.includes(`'${moduleKey}'`)) {
+                link.classList.add('pms-primary-text', 'bg-blue-50/80');
             } else {
-                link.classList.remove('pms-primary-text');
+                link.classList.remove('pms-primary-text', 'bg-blue-50/80');
             }
         });
 
+        const moreMenu = document.getElementById('nav-more-menu');
+        if (moreMenu) moreMenu.classList.add('hidden');
+        updateNavMoreActiveState();
+
         let html = '';
         const items = subMenus[moduleKey] || [];
-        
+
         if (items.length > 0) {
             items.forEach(item => {
                 html += `
-                    <button onclick="switchSidebar('${item.label}', this)" 
+                    <button onclick="switchSidebar('${item.label}', this)"
                             data-label="${item.label}"
                             data-color="${item.color}"
-                            class="submenu-icon flex-shrink-0 group flex flex-col items-center justify-center p-2 rounded-2xl w-24 h-20">
-                        <div class="icon-box w-10 h-10 rounded-xl flex items-center justify-center mb-1 transition-colors">
-                            ${pmsRenderIcon(item.icon, 'w-6 h-6', 'text-lg')}
+                            class="submenu-icon flex-shrink-0 group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/70 hover:bg-white transition-all">
+                        <div class="icon-box w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors">
+                            ${pmsRenderIcon(item.icon, 'w-4 h-4', 'text-sm')}
                         </div>
-                        <span class="label-text text-[10px] text-center font-medium leading-tight text-slate-500 line-clamp-2">${item.label}</span>
+                        <span class="label-text text-xs font-semibold whitespace-nowrap text-slate-600">${item.label}</span>
                     </button>
                 `;
             });
@@ -189,7 +300,6 @@
         bar.innerHTML = html;
         localStorage.setItem('pms_active_module', moduleKey);
 
-        const currentUrl = window.location.href;
         let activeLabel = null;
 
         if (subMenus[moduleKey]) {
@@ -203,7 +313,7 @@
                         return linkUrl === currUrl;
                     } catch(e) { return false; }
                 });
-                
+
                 if (match) {
                     activeLabel = item.label;
                     break;
@@ -222,7 +332,7 @@
         const nav = document.getElementById('sidebar-nav');
         const title = document.getElementById('sidebar-title');
         if (!nav) return;
-        
+
         const currentLocale = '<?= service('request')->getLocale() ?>';
         if (title) {
             const menuText = currentLocale === 'id' ? 'Menu ' : ' Menu';
@@ -236,25 +346,25 @@
                 const labelText = b.querySelector('.label-text');
                 const color = b.getAttribute('data-color');
                 b.classList.remove('pms-theme-border', 'pms-theme-bg');
-                if (iconBox) iconBox.className = `icon-box w-10 h-10 rounded-lg flex items-center justify-center mb-1 transition-colors bg-${color}-50 text-${color}-600 group-hover:bg-${color}-600 group-hover:text-white`;
-                if (labelText) { labelText.classList.remove('pms-primary-text'); labelText.classList.add('text-slate-500'); }
+                if (iconBox) iconBox.className = `icon-box w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors bg-${color}-50 text-${color}-600 group-hover:bg-${color}-600 group-hover:text-white`;
+                if (labelText) { labelText.classList.remove('pms-primary-text'); labelText.classList.add('text-slate-600'); }
             });
 
             btn.classList.add('pms-theme-border', 'pms-theme-bg');
             const iconBox = btn.querySelector('.icon-box');
             const labelText = btn.querySelector('.label-text');
             const color = btn.getAttribute('data-color');
-            if (iconBox) iconBox.className = `icon-box w-10 h-10 rounded-lg flex items-center justify-center mb-1 transition-colors bg-white text-${color}-600 shadow-sm`;
-            if (labelText) { labelText.classList.remove('text-slate-500'); labelText.classList.add('pms-primary-text'); }
+            if (iconBox) iconBox.className = `icon-box w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors bg-white text-${color}-600 shadow-sm`;
+            if (labelText) { labelText.classList.remove('text-slate-600'); labelText.classList.add('pms-primary-text'); }
         }
-        
+
         let html = '';
         const currentUrlStr = new URL(window.location.href).href.split('#')[0].replace(/\/$/, '');
         const options = sidebarOptions[itemLabel] || [];
         const lastClickedLabel = localStorage.getItem('pms_last_clicked_sidebar');
-        
+
         let exactMatchFound = false;
-        
+
         // Pass 1: Check if last clicked item matches the current URL
         options.forEach((opt) => {
             const href = opt.url || '#';
@@ -292,18 +402,22 @@
             const activeClass = itemIsActive ? 'pms-sidebar-active' : 'text-slate-600 hover:bg-slate-50 hover:text-pms-primary';
 
             html += `
-                <a href="${href}" class="flex items-center gap-2.5 py-1.5 px-3 rounded-lg mb-0.5 transition-all duration-300 ${activeClass} text-sm">
-                    ${pmsRenderIcon(opt.icon, 'w-4 h-4', 'text-xs opacity-70')}
-                    <span class="font-medium">${opt.label}</span>
-                    ${href !== '#' ? '<i class="cil-arrow-right ml-auto text-[10px] opacity-20"></i>' : ''}
+                <a href="${href}" class="flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors ${activeClass} text-[13px]">
+                    ${pmsRenderIcon(opt.icon, 'w-4 h-4', 'text-xs opacity-70 flex-shrink-0')}
+                    <span class="font-medium truncate">${opt.label}</span>
+                    ${href !== '#' ? '<i class="cil-arrow-right ml-auto text-[10px] opacity-25 flex-shrink-0"></i>' : ''}
                 </a>
             `;
         });
-        
+
         nav.innerHTML = html;
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+        if (window.innerWidth >= 768 && localStorage.getItem('pms_sidebar_collapsed') === '1') {
+            document.body.classList.add('sidebar-collapsed');
+        }
+
         const currentUrl = window.location.href;
         let activeModule = 'dashboard';
 
@@ -314,5 +428,22 @@
         <?php endforeach; ?>
 
         switchModule(activeModule);
+        reflowTopNav();
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => reflowTopNav());
+        }
+
+        const navEl = document.getElementById('top-module-nav');
+        if (navEl && typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => reflowTopNav()).observe(navEl);
+        }
+        window.addEventListener('resize', () => {
+            reflowTopNav();
+            if (window.innerWidth >= 768) {
+                document.body.classList.remove('sidebar-mobile-open');
+                const backdrop = document.getElementById('sidebar-backdrop');
+                if (backdrop) backdrop.classList.add('hidden');
+            }
+        });
     });
 </script>

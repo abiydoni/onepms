@@ -50,19 +50,32 @@
             --pms-table-font-size: <?= get_master_setting('table_font_size') ?>;
         }
 
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        /* Prevent SweetAlert2 (body.swal2-height-auto { height: auto !important }) from collapsing h-screen shell & lifting the footer */
+        html body.swal2-height-auto,
+        html body.swal2-shown {
+            height: 100vh !important;
+            height: 100dvh !important;
+            overflow: hidden !important;
+        }
+
         body {
-            font-family: var(--pms-font-family);
-            font-size: var(--pms-font-size);
-            color: var(--pms-dark);
-            background-color: var(--pms-primary-02, #f8fafc);
+            font-family: var(--pms-font-family, 'Inter', sans-serif);
+            font-size: var(--pms-font-size, 13px);
+            color: var(--pms-dark, #1e293b);
+            background-color: #f1f5f9;
             transition: background-color 0.3s ease;
-            min-height: 100vh;
-            overflow-y: scroll; /* Force scrollbar to prevent horizontal jumping */
         }
 
         #main-content {
             opacity: 0;
-            animation: fadeInContent 0.4s ease forwards;
+            animation: fadeInContent 0.35s ease forwards;
         }
 
         @keyframes fadeInContent {
@@ -71,29 +84,28 @@
         }
 
         /* Stable & Clean Layout */
-        header { 
-            background-color: white !important; 
-            border-top: 4px solid var(--pms-primary, #3b82f6);
+        header {
+            background-color: white !important;
+            border-top: 3px solid var(--pms-primary, #3b82f6);
             border-bottom: 1px solid #e2e8f0;
         }
-        
-        #icon-bar { 
-            background-color: #f8fafc; 
-            border-bottom: 1px solid #e2e8f0;
-            min-height: 85px;
+
+        #icon-bar {
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
         }
-        
-        .sidebar { background-color: white; border-right: 1px solid #e2e8f0; z-index: 20; }
+
+        .sidebar { background-color: white; border-right: 1px solid #e2e8f0; z-index: 30; }
         .sidebar .bg-slate-50 { background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; }
-        
+
         /* Brand Primary (Fixed Blue for Active) */
-        .text-pms-primary, .pms-primary-text { color: var(--pms-primary-text, #3b82f6) !important; font-weight: 800 !important; }
+        .text-pms-primary, .pms-primary-text { color: var(--pms-primary-text, #1d4ed8) !important; font-weight: 700 !important; }
         .bg-pms-primary { background-color: var(--pms-primary, #3b82f6) !important; color: white !important; }
-        
+
         /* Dynamic Theme Helpers (Background & Border Only) - FIXED SIZE NO MOVEMENT */
-        .pms-theme-bg { background-color: var(--pms-primary-20) !important; }
-        .pms-theme-border { border: 2px solid var(--pms-primary, #3b82f6) !important; box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important; }
-        .submenu-icon { border: 2px solid transparent; transition: all 0.2s ease; } /* Pre-set border to prevent jumping */
+        .pms-theme-bg { background-color: var(--pms-primary-10) !important; }
+        .pms-theme-border { border: 1.5px solid var(--pms-primary, #3b82f6) !important; box-shadow: 0 2px 4px -1px rgba(59, 130, 246, 0.12) !important; }
+        .submenu-icon { border: 1.5px solid transparent; transition: all 0.18s ease; } /* Pre-set border to prevent jumping */
         
         .pms-gradient { background: linear-gradient(135deg, var(--pms-primary, #3b82f6) 0%, var(--pms-primary-text, #1d4ed8) 100%) !important; color: white !important; }
         .pms-gradient:hover { filter: brightness(1.1); box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3); }
@@ -139,44 +151,122 @@
         }
 
         .table-pms th, .table-pms td {
-            padding: 10px 15px;
+            padding: 8px 12px;
             border-bottom: 1px solid var(--pms-table-border);
+        }
+
+        @media (max-width: 1440px) {
+            .table-pms th, .table-pms td {
+                padding: 7px 10px;
+                font-size: 12px;
+            }
+            /* Compact table density across all pages on 13"-14" laptops */
+            #main-content table:not(.table-hk) th.px-6,
+            #main-content table:not(.table-hk) td.px-6,
+            #main-content table:not(.table-hk) th.px-5,
+            #main-content table:not(.table-hk) td.px-5 {
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+            }
+            #main-content table:not(.table-hk) th.px-4,
+            #main-content table:not(.table-hk) td.px-4 {
+                padding-left: 0.625rem;
+                padding-right: 0.625rem;
+            }
+            #main-content table:not(.table-hk) th.px-3,
+            #main-content table:not(.table-hk) td.px-3 {
+                padding-left: 0.5rem;
+                padding-right: 0.5rem;
+            }
+            #main-content table:not(.table-hk) th.py-4,
+            #main-content table:not(.table-hk) td.py-4 {
+                padding-top: 0.625rem;
+                padding-bottom: 0.625rem;
+            }
+        }
+
+        /* Global horizontal overflow & responsive wrappers across all views */
+        #main-content > * {
+            min-width: 0;
+        }
+        #main-content .overflow-x-auto {
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
+        }
+        #pms-header-actions > .flex {
+            flex-wrap: wrap;
+        }
+
+        /* Ensure all modals fit within 14" laptop viewport height (720px-768px) */
+        .pms-modal-backdrop > div:not([class*="max-h-"]),
+        #main-content .fixed.inset-0 > div:not([class*="max-h-"]),
+        #pms-page-extra .fixed.inset-0 > div:not([class*="max-h-"]),
+        #pms-modal-container .fixed.inset-0 > div:not([class*="max-h-"]) {
+            max-height: calc(100vh - 2rem);
+            overflow-y: auto;
         }
 
         .table-pms tbody tr:hover {
             background-color: #f8fafc;
         }
 
-        /* Sidebar Styling (Flush Left) */
+        /* Responsive Flex Shell Sidebar (Flush between Header and Footer) */
         .sidebar {
-            width: <?= get_master_setting('sidebar_width') ?>;
-            height: calc(100vh - 145px); /* Adjust for header/footer */
-            position: fixed;
-            left: 0;
-            top: 105px;
+            width: 204px;
+            flex-shrink: 0;
             background-color: white;
-            border-right: 1px solid var(--pms-table-border);
-            z-index: 30;
-            overflow-y: auto;
+            border-right: 1px solid var(--pms-table-border, #e2e8f0);
+            transition: width 0.2s ease, transform 0.2s ease;
+        }
+
+        @media (min-width: 1536px) {
+            .sidebar {
+                width: <?= get_master_setting('sidebar_width') ?>;
+            }
+        }
+
+        body.sidebar-collapsed .sidebar {
+            width: 0 !important;
+            border-right-width: 0 !important;
+            overflow: hidden !important;
+        }
+
+        /* Mobile / Small Tablet Drawer Sidebar */
+        @media (max-width: 767px) {
+            .sidebar {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                width: 240px !important;
+                z-index: 60;
+                transform: translateX(-100%);
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+            }
+            body.sidebar-mobile-open .sidebar {
+                transform: translateX(0);
+            }
         }
 
         .main-content {
-            margin-left: <?= get_master_setting('sidebar_width') ?>;
-            padding: 24px;
-            padding-bottom: 80px; /* status bar height */
+            flex: 1 1 0%;
+            min-width: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px 20px 24px;
         }
-        
-        body { 
-            background-color: #f1f5f9; /* Slate 100 - Lembut, bukan putih */
-            color: #1e293b;
-            font-family: 'Inter', sans-serif;
+
+        @media (min-width: 1536px) {
+            .main-content {
+                padding: 20px 24px 28px;
+            }
         }
-        
+
         /* Custom Scrollbar */
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        
-        ::-webkit-scrollbar { width: 6px; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--pms-primary); }
@@ -324,40 +414,49 @@
         }
     </script>
 </head>
-<body class="antialiased">
+<body class="antialiased flex flex-col h-screen overflow-hidden">
 
     <?= $this->include('layouts/partials/header') ?>
 
-    <aside class="sidebar hidden md:block border-r border-slate-200">
-        <div class="p-4 border-b border-slate-100 bg-slate-50">
-            <h3 id="sidebar-title" class="text-[10px] font-black text-slate-400 tracking-widest italic"><?= ld('App.dashboard') ?> Menu</h3>
-        </div>
-        <nav id="sidebar-nav" class="p-2">
-            <!-- Content will be injected by JS -->
-        </nav>
-    </aside>
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="togglePmsSidebar(false)" class="fixed inset-0 bg-slate-900/40 z-50 hidden md:hidden"></div>
 
-    <main class="main-content">
-        <!-- Progress Bar for SPA loading -->
-        <div id="page-progress" class="fixed top-0 left-0 h-1 bg-pms-primary z-[100] transition-all duration-300 w-0"></div>
-        
-        <div id="main-content" class="transition-all duration-300">
-            <!-- Page Header -->
-            <div class="flex justify-between items-center mb-6">
-                <div class="flex items-center gap-3">
-                    <h2 class="text-2xl font-black text-slate-800 tracking-tight italic"><?= $this->renderSection('header') ?></h2>
+    <!-- App Body: Sidebar + Main Content (Scrolls cleanly between Header and Docked Footer) -->
+    <div id="app-shell" class="flex-1 flex min-h-0 overflow-hidden relative">
+        <aside id="pms-sidebar" class="sidebar flex flex-col border-r border-slate-200">
+            <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between flex-shrink-0">
+                <h3 id="sidebar-title" class="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate"><?= ld('App.dashboard') ?> Menu</h3>
+                <button type="button" onclick="togglePmsSidebar()" class="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors" title="Toggle Sidebar">
+                    <i class="cil-chevron-left text-xs"></i>
+                </button>
+            </div>
+            <nav id="sidebar-nav" class="p-2 flex-1 overflow-y-auto overflow-x-hidden">
+                <!-- Content will be injected by JS -->
+            </nav>
+        </aside>
+
+        <main id="pms-main" class="main-content">
+            <!-- Progress Bar for SPA loading -->
+            <div id="page-progress" class="fixed top-0 left-0 h-1 bg-pms-primary z-[100] transition-all duration-300 w-0"></div>
+
+            <div id="main-content" class="transition-all duration-300 min-w-0">
+                <!-- Page Header -->
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <h2 class="text-xl xl:text-2xl font-black text-slate-800 tracking-tight italic min-w-0"><?= $this->renderSection('header') ?></h2>
+                    </div>
+                    <div id="pms-header-actions" class="flex flex-wrap items-center gap-2">
+                        <?= $this->renderSection('header_actions') ?>
+                    </div>
                 </div>
-                <div class="flex gap-2">
-                    <?= $this->renderSection('header_actions') ?>
-                </div>
+
+                <?= $this->renderSection('content') ?>
             </div>
 
-            <?= $this->renderSection('content') ?>
-        </div>
-
-        <!-- Modal Container (Global) -->
-        <div id="pms-modal-container"></div>
-    </main>
+            <!-- Modal Container (Global) -->
+            <div id="pms-modal-container"></div>
+        </main>
+    </div>
 
     <?= $this->include('layouts/partials/footer') ?>
     <div id="pms-page-extra"><?= $this->renderSection('extra_content') ?></div>

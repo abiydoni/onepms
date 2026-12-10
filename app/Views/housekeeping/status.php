@@ -20,9 +20,15 @@
 <?= $this->section('content') ?>
 <style>
     .table-hk th, .table-hk td {
-        padding: 5px 8px;
+        padding: 4px 6px;
         font-size: 11px;
         border: 1px solid #e2e8f0;
+    }
+    @media (max-width: 1440px) {
+        .table-hk th, .table-hk td {
+            padding: 3px 5px;
+            font-size: 10.5px;
+        }
     }
     .table-hk th {
         background-color: #f8fafc;
@@ -80,7 +86,7 @@
     </div>
 
     <!-- Occupancy Quick Stat -->
-    <div class="flex items-center gap-2 text-xs font-bold bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
+    <div class="flex flex-wrap items-center gap-2 text-xs font-bold bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
         <span class="text-slate-500"><?= ld('App.hk_occ_rate') ?>:</span>
         <span class="text-pms-primary font-black"><?= number_format((float) $stats['occupancy_pct'], 1) ?>%</span>
         <span class="text-slate-300">|</span>
@@ -253,7 +259,7 @@
 
         <!-- Room Status Grid -->
         <div class="bg-white border border-slate-200 shadow-sm overflow-x-auto rounded-xl">
-            <table class="table-hk w-full text-left border-collapse min-w-max">
+            <table class="table-hk w-full text-left border-collapse">
                 <thead>
                     <tr>
                         <th colspan="6" class="text-center bg-blue-50"><?= ld('App.hk_group_room') ?></th>
@@ -261,17 +267,17 @@
                         <th colspan="3" class="text-center bg-slate-50"><?= ld('App.hk_group_info') ?></th>
                     </tr>
                     <tr>
-                        <th class="w-8 text-center">#</th>
+                        <th class="w-7 text-center">#</th>
                         <th><?= ld('App.room_short') ?></th>
-                        <th class="w-16 text-center"><?= ld('App.status') ?></th>
+                        <th class="w-14 text-center"><?= ld('App.status') ?></th>
                         <th class="w-8 text-center">H/K</th>
                         <th><?= ld('App.room_type_short') ?></th>
                         <th><?= ld('App.section_label') ?></th>
 
-                        <th class="w-16 text-center">E/A</th>
-                        <th class="w-14 text-center">E/D</th>
-                        <th class="w-12 text-center">X-Bed</th>
-                        <th class="min-w-[180px]"><?= ld('App.guest_name') ?></th>
+                        <th class="w-14 text-center">E/A</th>
+                        <th class="w-12 text-center">E/D</th>
+                        <th class="w-10 text-center">X-Bed</th>
+                        <th class="min-w-[130px]"><?= ld('App.guest_name') ?></th>
                         <th class="w-10 text-center">Pax</th>
                         <th class="w-10 text-center">Child</th>
                         <th><?= ld('App.checkin_remark') ?></th>

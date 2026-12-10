@@ -72,20 +72,29 @@ class ReservationModel extends PmsBaseModel
             ->join('pms_branches b', 'b.id = r.branch_id AND b.deleted_at IS NULL', 'left')
             ->where('r.deleted_at', null);
 
-        $tab = $filters['tab'] ?? 'list';
+        $tab    = $filters['tab'] ?? 'list';
+        $status = trim((string) ($filters['status'] ?? ''));
+
         if ($tab === 'cancelled') {
             $builder->whereIn('r.status', ['Cancelled', 'No-Show']);
         } elseif ($tab === 'group') {
             $builder->where('r.is_group', 1);
-            if (! empty($filters['status'])) {
-                $builder->where('r.status', $filters['status']);
+            if ($status === 'all') {
+                $builder->whereNotIn('r.status', ['Cancelled', 'No-Show']);
+            } elseif ($status !== '') {
+                $builder->where('r.status', $status);
+            } else {
+                // Default Group Bookings: hanya tampilkan yang belum Check-In (Reserved)
+                $builder->where('r.status', 'Reserved');
             }
         } else {
-            // Active / list tab
-            if (! empty($filters['status'])) {
-                $builder->where('r.status', $filters['status']);
-            } else {
+            // Active / list tab: default hanya tampilkan Reserved (yang sudah CI masuk ke In-House)
+            if ($status === 'all') {
                 $builder->whereNotIn('r.status', ['Cancelled', 'No-Show']);
+            } elseif ($status !== '') {
+                $builder->where('r.status', $status);
+            } else {
+                $builder->where('r.status', 'Reserved');
             }
         }
 

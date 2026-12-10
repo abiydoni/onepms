@@ -465,7 +465,32 @@ class ReservationController extends BaseController
             return redirect()->back()->with('error', ld('App.err_room_not_vr'));
         }
 
+        $oldRoomId   = ! empty($resRoom['room_id']) ? (int) $resRoom['room_id'] : 0;
+        $reservation = $this->reservationModel->find((int) $resRoom['reservation_id']);
+
+        $db->transStart();
         $this->resRoomModel->update($reservationRoomId, ['room_id' => $roomId]);
+
+        // Jika reservasi sudah In-House (Room Move), sinkronkan status kamar lama & kamar baru
+        if ($reservation && ($reservation['status'] ?? '') === 'Checked-In' && $oldRoomId !== $roomId) {
+            $bookingCode = $reservation['booking_code'] ?? ('#' . $reservation['id']);
+            $branchId    = ! empty($reservation['branch_id']) ? (int) $reservation['branch_id'] : null;
+            if ($oldRoomId > 0) {
+                \App\Models\RoomStatusLogModel::transitionRoomOnCheckOut(
+                    $oldRoomId,
+                    $branchId,
+                    'FO_ROOM_MOVE',
+                    'Room Move (release) ' . $bookingCode
+                );
+            }
+            \App\Models\RoomStatusLogModel::transitionRoomOnCheckIn(
+                $roomId,
+                'FO_ROOM_MOVE',
+                'Room Move (assign) ' . $bookingCode
+            );
+        }
+
+        $db->transComplete();
 
         if ($this->request->isAJAX()) {
             return $this->response->setJSON([
@@ -474,7 +499,7 @@ class ReservationController extends BaseController
             ]);
         }
 
-        return redirect()->to('front-office/reservation/' . $resRoom['reservation_id'])
+        return redirect()->to($this->resolveReturnUrl('front-office/reservation/' . $resRoom['reservation_id']))
             ->with('success', ld('App.room_assigned_ok'));
     }
 
@@ -666,24 +691,35 @@ class ReservationController extends BaseController
     public function checkIn($id)
     {
         $id          = (int) $id;
+        $returnUrl   = $this->resolveReturnUrl('front-office/reservation/' . $id);
         $reservation = $this->reservationModel->find($id);
         if (! $reservation) {
-            return $this->respondResult(false, ld('App.no_data'), 'front-office/reservation');
+            return $this->respondResult(false, ld('App.no_data'), $this->resolveReturnUrl('front-office/reservation'));
         }
 
         if ($reservation['status'] !== 'Reserved') {
-            return $this->respondResult(false, ld('App.err_res_cannot_checkin'), 'front-office/reservation/' . $id);
+            return $this->respondResult(false, ld('App.err_res_cannot_checkin'), $returnUrl);
         }
 
         $rooms = $this->resRoomModel->where('reservation_id', $id)->findAll();
         if (empty($rooms)) {
-            return $this->respondResult(false, ld('App.err_res_assign_first'), 'front-office/reservation/' . $id);
+            return $this->respondResult(false, ld('App.err_res_assign_first'), $returnUrl);
         }
 
         foreach ($rooms as $room) {
             if (empty($room['room_id'])) {
-                return $this->respondResult(false, ld('App.err_res_assign_first'), 'front-office/reservation/' . $id);
+                return $this->respondResult(false, ld('App.err_res_assign_first'), $returnUrl);
             }
+        }
+
+        // Blokir Check-In jika ada kamar berstatus OOO / OOI
+        $blocked = \App\Models\RoomStatusLogModel::findBlockedRooms(array_column($rooms, 'room_id'));
+        if (! empty($blocked)) {
+            $list = implode(', ', array_map(static fn ($b) => $b['room_number'] . ' (' . $b['status_code'] . ')', $blocked));
+            $errMsg = service('request')->getLocale() === 'id'
+                ? 'Check-In ditolak: kamar sedang diblokir — ' . $list
+                : 'Check-In blocked: room is currently out of service — ' . $list;
+            return $this->respondResult(false, $errMsg, $returnUrl);
         }
 
         $db = \Config\Database::connect();
@@ -694,43 +730,48 @@ class ReservationController extends BaseController
             'actual_check_in' => date('Y-m-d H:i:s'),
         ]);
 
-        $roomModel       = new RoomModel();
-        $roomStatusModel = new RoomStatusModel();
-        $ocStatus        = $roomStatusModel->where('code', 'OC')->first();
-        $ocStatusId      = $ocStatus ? (int) $ocStatus['id'] : null;
-
+        $transitions = [];
         foreach ($rooms as $room) {
             $this->resRoomModel->update($room['id'], ['status' => 'Checked-In']);
-            if ($ocStatusId && ! empty($room['room_id'])) {
-                \App\Models\RoomStatusLogModel::transitionRoom(
+            if (! empty($room['room_id'])) {
+                $tr = \App\Models\RoomStatusLogModel::transitionRoomOnCheckIn(
                     (int) $room['room_id'],
-                    $ocStatusId,
                     'FO_CHECKIN',
-                    'Check-In ' . ($reservation['booking_code'] ?? ''),
-                    false
+                    'Check-In ' . ($reservation['booking_code'] ?? '')
                 );
+                if ($tr) {
+                    $transitions[] = $tr['room_number'] . ' (' . $tr['old_code'] . ' → ' . $tr['new_code'] . ')';
+                }
             }
         }
 
         $db->transComplete();
 
         if ($db->transStatus() === false) {
-            return $this->respondResult(false, ld('App.save_error'), 'front-office/reservation/' . $id);
+            return $this->respondResult(false, ld('App.save_error'), $returnUrl);
         }
 
-        return $this->respondResult(true, ld('App.res_checked_in_ok'), 'front-office/reservation/' . $id);
+        $msg = ld('App.res_checked_in_ok');
+        if (! empty($transitions)) {
+            $msg = (service('request')->getLocale() === 'id'
+                ? 'Tamu berhasil Check-In. Status kamar diperbarui: '
+                : 'Guest checked in successfully. Room status updated: ') . implode(', ', $transitions) . '.';
+        }
+
+        return $this->respondResult(true, $msg, $returnUrl);
     }
 
     public function checkOut($id)
     {
         $id          = (int) $id;
+        $returnUrl   = $this->resolveReturnUrl('front-office/reservation/' . $id);
         $reservation = $this->reservationModel->find($id);
         if (! $reservation) {
-            return $this->respondResult(false, ld('App.no_data'), 'front-office/reservation');
+            return $this->respondResult(false, ld('App.no_data'), $this->resolveReturnUrl('front-office/reservation'));
         }
 
         if ($reservation['status'] !== 'Checked-In') {
-            return $this->respondResult(false, ld('App.err_res_cannot_checkout'), 'front-office/reservation/' . $id);
+            return $this->respondResult(false, ld('App.err_res_cannot_checkout'), $returnUrl);
         }
 
         // Zero & Settled Balance Check on Folio (0 balance required, and charges posted if non-complimentary)
@@ -739,7 +780,7 @@ class ReservationController extends BaseController
             return $this->respondResult(
                 false,
                 $coCheck['reason'],
-                'front-office/reservation/' . $id
+                $returnUrl
             );
         }
 
@@ -753,31 +794,38 @@ class ReservationController extends BaseController
             'actual_check_out' => date('Y-m-d H:i:s'),
         ]);
 
-        $roomModel       = new RoomModel();
-        $roomStatusModel = new RoomStatusModel();
-        $vdStatus        = $roomStatusModel->where('code', 'VD')->first();
-        $vdStatusId      = $vdStatus ? (int) $vdStatus['id'] : null;
+        $branchId    = ! empty($reservation['branch_id']) ? (int) $reservation['branch_id'] : null;
+        $transitions = [];
 
         foreach ($rooms as $room) {
             $this->resRoomModel->update($room['id'], ['status' => 'Checked-Out']);
-            if ($vdStatusId && ! empty($room['room_id'])) {
-                \App\Models\RoomStatusLogModel::transitionRoom(
+            if (! empty($room['room_id'])) {
+                $tr = \App\Models\RoomStatusLogModel::transitionRoomOnCheckOut(
                     (int) $room['room_id'],
-                    $vdStatusId,
+                    $branchId,
                     'FO_CHECKOUT',
-                    'Check-Out ' . ($reservation['booking_code'] ?? ''),
-                    true
+                    'Check-Out ' . ($reservation['booking_code'] ?? '')
                 );
+                if ($tr) {
+                    $transitions[] = $tr['room_number'] . ' (' . $tr['old_code'] . ' → ' . $tr['new_code'] . ')';
+                }
             }
         }
 
         $db->transComplete();
 
         if ($db->transStatus() === false) {
-            return $this->respondResult(false, ld('App.save_error'), 'front-office/reservation/' . $id);
+            return $this->respondResult(false, ld('App.save_error'), $returnUrl);
         }
 
-        return $this->respondResult(true, ld('App.res_checked_out_ok'), 'front-office/reservation/' . $id);
+        $msg = ld('App.res_checked_out_ok');
+        if (! empty($transitions)) {
+            $msg = (service('request')->getLocale() === 'id'
+                ? 'Tamu berhasil Check-Out. Status kamar diperbarui: '
+                : 'Guest checked out successfully. Room status updated: ') . implode(', ', $transitions) . '.';
+        }
+
+        return $this->respondResult(true, $msg, $returnUrl);
     }
 
     public function cancel($id)
@@ -861,6 +909,27 @@ class ReservationController extends BaseController
 
         return redirect()->to('front-office/reservation/' . $id)
             ->with('success', ld('App.res_restored_ok'));
+    }
+
+    private function resolveReturnUrl(string $fallback): string
+    {
+        $baseHost  = parse_url(base_url(), PHP_URL_HOST);
+        $candidate = trim((string) ($this->request->getPost('return_url') ?? ''));
+        if ($candidate === '') {
+            $candidate = trim($this->request->getHeaderLine('Referer'));
+        }
+
+        if ($candidate !== '') {
+            if (str_starts_with($candidate, '/') && ! str_starts_with($candidate, '//')) {
+                return $candidate;
+            }
+            $candHost = parse_url($candidate, PHP_URL_HOST);
+            if ($candHost !== null && $baseHost !== null && strcasecmp($candHost, $baseHost) === 0) {
+                return $candidate;
+            }
+        }
+
+        return $fallback;
     }
 
     private function respondResult(bool $ok, string $message, string $redirectUrl)

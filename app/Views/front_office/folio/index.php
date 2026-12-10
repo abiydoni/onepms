@@ -82,47 +82,47 @@ $tabDefs = [
                 <table class="w-full text-left border-collapse border border-slate-200 text-[11px]">
                     <thead>
                         <tr class="bg-slate-100 border-b border-slate-300 text-[10px] font-bold text-slate-600 uppercase tracking-tight">
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-14"><?= esc(ld('App.pms_col_legend')) ?></th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[180px]">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-10"><?= esc(ld('App.pms_col_legend')) ?></th>
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[125px]">
                                 <div class="text-slate-800"><?= esc(ld('App.guest_name')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_checkin_remark')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-20">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-16">
                                 <div class="text-slate-800"><?= esc(ld('App.room_short')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_type')) ?></div>
                             </th>
-                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center align-middle w-10">
+                            <th class="py-1.5 px-1 border-r border-slate-200 text-center align-middle w-8">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_s')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_in')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_nights_stays')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_out')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_pax_child')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[115px]">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[90px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_source_via')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.booking_code')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[175px]">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[125px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_company_group')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_cashier_remark')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_folio')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.status')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-right w-24">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-right w-[76px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_rate_code')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_rate_night')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 border-r border-slate-200 text-right w-28">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-right w-[82px]">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_balance_disc')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                             </th>
-                            <th class="py-1.5 px-2 text-right w-28"><?= esc(ld('App.actions')) ?></th>
+                            <th class="py-1.5 px-1.5 text-right w-[84px]"><?= esc(ld('App.actions')) ?></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200">
@@ -173,7 +173,7 @@ $tabDefs = [
                                 $statusLabel   = $f['status'] ?? '';
                                 ?>
                                 <tr class="<?= $rowStripe ?> hover:bg-blue-50/50 transition-colors align-top">
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                                         <div class="inline-flex items-center justify-center gap-0.5 text-[11px]">
                                             <?php if (! empty($f['is_group'])): ?>
                                                 <span class="px-1 rounded bg-indigo-600 text-white font-black text-[9px]" title="Group">G</span>
@@ -189,15 +189,15 @@ $tabDefs = [
                                             <?php endif; ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200">
-                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-bold text-slate-900 hover:text-pms-primary hover:underline block leading-tight">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200">
+                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-bold text-slate-900 hover:text-pms-primary hover:underline block leading-tight truncate max-w-[155px]" title="<?= esc($guestName) ?>">
                                             <?= esc($guestName) ?>
                                         </a>
-                                        <div class="text-[10px] text-slate-500 truncate max-w-[220px] leading-tight mt-0.5" title="<?= esc($ciRemark) ?>">
+                                        <div class="text-[10px] text-slate-500 truncate max-w-[155px] leading-tight mt-0.5" title="<?= esc($ciRemark) ?>">
                                             <?= esc($ciRemark ?: '—') ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                                         <div class="font-mono font-bold text-slate-900 leading-tight"><?= esc($f['room_numbers'] ?: '—') ?></div>
                                         <div class="text-[10px] text-slate-500 uppercase leading-tight mt-0.5"><?= esc($f['room_type_codes'] ?: ((int) ($f['room_count'] ?? 0) . ' ' . ld('App.rooms_unit'))) ?></div>
                                     </td>
@@ -210,7 +210,7 @@ $tabDefs = [
                                             <span class="text-[10px] text-slate-300">—</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                                         <?php if ($isCiToday): ?>
                                             <div class="px-1.5 py-0.5 rounded bg-amber-300 text-slate-900 font-black text-[10px] leading-tight">
                                                 <?= esc(ld('App.today')) ?>
@@ -226,7 +226,7 @@ $tabDefs = [
                                             <?= (int) ($f['nights'] ?? 0) ?> <?= esc(ld('App.days_unit')) ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                                         <?php if ($isCoToday): ?>
                                             <div class="px-1.5 py-0.5 rounded bg-cyan-300 text-slate-900 font-black text-[10px] leading-tight">
                                                 <?= esc(ld('App.today')) ?>
@@ -242,7 +242,7 @@ $tabDefs = [
                                             <?= (int) ($f['adults'] ?? 1) ?><?= (int) ($f['children'] ?? 0) > 0 ? ' / ' . (int) $f['children'] : '' ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 whitespace-nowrap">
                                         <div class="font-bold text-sky-700 leading-tight uppercase text-[10px]">
                                             <?= esc(trim((string) ($f['source'] ?? '')) ?: '—') ?>
                                         </div>
@@ -250,8 +250,8 @@ $tabDefs = [
                                             <?= esc($f['booking_code']) ?>
                                         </a>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200">
-                                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[215px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200">
+                                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[155px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
                                             <?php if ($isGrp): ?>
                                                 <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
                                             <?php else: ?>
@@ -262,11 +262,11 @@ $tabDefs = [
                                                 <span class="text-slate-500 font-semibold normal-case">· <?= esc($companySub) ?></span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-500 truncate max-w-[200px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">
+                                        <div class="text-[10px] text-slate-500 truncate max-w-[155px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">
                                             <?= esc($cashRemark ?: '—') ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                                         <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-mono font-bold text-slate-700 hover:text-pms-primary hover:underline block leading-tight">
                                             #<?= (int) $f['id'] ?>
                                         </a>
@@ -274,7 +274,7 @@ $tabDefs = [
                                             <?= esc($statusLabel) ?>
                                         </span>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-right whitespace-nowrap">
                                         <div class="font-bold text-slate-800 leading-tight uppercase">
                                             <?= esc(trim((string) ($f['rate_codes'] ?? '')) ?: '—') ?>
                                         </div>
@@ -282,7 +282,7 @@ $tabDefs = [
                                             <?= $rateAfterDisc > 0 ? number_format($rateAfterDisc, 0, ',', '.') : '—' ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap font-mono">
+                                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-right whitespace-nowrap font-mono">
                                         <div class="font-black leading-tight <?= $bal > 0 ? 'text-rose-600' : ($bal < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
                                             <?php if ($bal > 0): ?>
                                                 +<?= number_format($bal, 0, ',', '.') ?>
@@ -296,7 +296,7 @@ $tabDefs = [
                                             <?= $discAmt > 0 ? number_format($discAmt, 0, ',', '.') : '0' ?>
                                         </div>
                                     </td>
-                                    <td class="py-1.5 px-2 text-right whitespace-nowrap">
+                                    <td class="py-1.5 px-1.5 text-right whitespace-nowrap">
                                         <div class="inline-flex items-center gap-1">
                                             <a href="<?= base_url('front-office/folio/' . $f['id']) ?>"
                                                class="px-2.5 py-1 rounded pms-gradient text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-sm hover:opacity-95">

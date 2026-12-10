@@ -64,40 +64,40 @@
 <!-- Filter Bar -->
 <form method="get" action="<?= base_url('front-office/reservation') ?>" class="mb-4 flex flex-wrap gap-2 items-center">
     <input type="hidden" name="tab" value="<?= esc($tab) ?>">
-    <div class="relative flex-1 min-w-[220px]">
-        <i class="cil-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+    <div class="relative flex-1 min-w-[180px]">
+        <i class="cil-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
         <input type="text" name="q" value="<?= esc($filters['q'] ?? '') ?>"
                placeholder="<?= esc(ld('App.search_res_placeholder')) ?>"
-               class="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-pms-primary">
+               class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-pms-primary">
     </div>
     <?php if ($tab !== 'cancelled'): ?>
-    <select name="status" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
-        <option value=""><?= ld('App.all_statuses') ?></option>
-        <option value="Reserved" <?= ($filters['status'] ?? '') === 'Reserved' ? 'selected' : '' ?>>Reserved</option>
+    <select name="status" onchange="this.form.submit()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-xl">
+        <option value="" <?= ($filters['status'] ?? '') === '' || ($filters['status'] ?? '') === 'Reserved' ? 'selected' : '' ?>>Reserved</option>
         <option value="Checked-In" <?= ($filters['status'] ?? '') === 'Checked-In' ? 'selected' : '' ?>>Checked-In</option>
         <option value="Checked-Out" <?= ($filters['status'] ?? '') === 'Checked-Out' ? 'selected' : '' ?>>Checked-Out</option>
+        <option value="all" <?= ($filters['status'] ?? '') === 'all' ? 'selected' : '' ?>><?= ld('App.all_statuses') ?></option>
     </select>
     <?php endif; ?>
     <?php if ($tab !== 'group'): ?>
-    <select name="booking_type" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+    <select name="booking_type" onchange="this.form.submit()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-xl">
         <option value=""><?= ld('App.all_booking_types') ?></option>
         <option value="personal" <?= ($filters['booking_type'] ?? '') === 'personal' ? 'selected' : '' ?>><?= ld('App.personal_type') ?></option>
         <option value="group" <?= ($filters['booking_type'] ?? '') === 'group' ? 'selected' : '' ?>><?= ld('App.group_type') ?></option>
     </select>
     <?php endif; ?>
-    <select name="source" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+    <select name="source" onchange="this.form.submit()" class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-xl">
         <option value=""><?= ld('App.all_sources') ?></option>
         <?php foreach ($booking_sources ?? [] as $src): ?>
             <option value="<?= esc($src) ?>" <?= ($filters['source'] ?? '') === $src ? 'selected' : '' ?>><?= esc($src) ?></option>
         <?php endforeach; ?>
     </select>
     <input type="date" name="date_from" value="<?= esc($filters['date_from'] ?? '') ?>"
-           class="px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-xl" title="<?= esc(ld('App.check_in_date')) ?>">
-    <button type="submit" class="px-4 py-2 bg-pms-primary text-white text-xs font-bold rounded-xl hover:opacity-90">
+           class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-xl" title="<?= esc(ld('App.check_in_date')) ?>">
+    <button type="submit" class="px-3.5 py-1.5 bg-pms-primary text-white text-xs font-bold rounded-xl hover:opacity-90">
         <?= ld('App.search') ?>
     </button>
     <?php if (! empty($filters['q']) || ! empty($filters['status']) || ! empty($filters['booking_type']) || ! empty($filters['source']) || ! empty($filters['date_from'])): ?>
-        <a href="<?= base_url('front-office/reservation?tab=' . esc($tab)) ?>" class="px-3 py-2 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200">
+        <a href="<?= base_url('front-office/reservation?tab=' . esc($tab)) ?>" class="px-3 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200">
             <?= ld('App.reset') ?>
         </a>
     <?php endif; ?>
@@ -109,47 +109,47 @@
         <table class="w-full text-left border-collapse border border-slate-200 text-[11px]">
             <thead>
                 <tr class="bg-slate-100 border-b border-slate-300 text-[10px] font-bold text-slate-600 uppercase tracking-tight">
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-center w-14"><?= esc(ld('App.pms_col_legend')) ?></th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 min-w-[180px]">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-10"><?= esc(ld('App.pms_col_legend')) ?></th>
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[125px]">
                         <div class="text-slate-800"><?= esc(ld('App.guest_name')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_checkin_remark')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-center w-20">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-16">
                         <div class="text-slate-800"><?= esc(ld('App.room_short')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_type')) ?></div>
                     </th>
-                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center align-middle w-10">
+                    <th class="py-1.5 px-1 border-r border-slate-200 text-center align-middle w-8">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_s')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_in')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_nights_stays')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_out')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_pax_child')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 min-w-[115px]">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[90px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_source_via')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.booking_code')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 min-w-[175px]">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 min-w-[125px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_company_group')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= $tab === 'cancelled' ? esc(ld('App.cancel_reason')) : esc(ld('App.pms_col_cashier_remark')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-[72px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_folio')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.status')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-right w-24">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-right w-[76px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_rate_code')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_rate_night')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 border-r border-slate-200 text-right w-28">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-right w-[82px]">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_balance_disc')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                     </th>
-                    <th class="py-1.5 px-2 text-right w-24"><?= esc(ld('App.actions')) ?></th>
+                    <th class="py-1.5 px-1.5 text-right w-[72px]"><?= esc(ld('App.actions')) ?></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
@@ -199,7 +199,7 @@
                     $statusLabel   = $res['status'] ?? '';
                 ?>
                 <tr class="<?= $rowStripe ?> hover:bg-blue-50/50 transition-colors align-top">
-                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                         <div class="inline-flex items-center justify-center gap-0.5 text-[11px]">
                             <?php if (! empty($res['is_blacklisted'])): ?>
                                 <span class="px-1 rounded bg-rose-600 text-white font-black text-[9px]" title="Blacklist">!</span>
@@ -218,15 +218,15 @@
                             <?php endif; ?>
                         </div>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200">
                         <a href="<?= base_url('front-office/reservation/' . $res['id']) ?>" class="font-bold text-slate-900 hover:text-pms-primary hover:underline block leading-tight">
                             <?= esc($guestName) ?>
                         </a>
-                        <div class="text-[10px] text-slate-500 truncate max-w-[220px] leading-tight mt-0.5" title="<?= esc($ciRemark) ?>">
+                        <div class="text-[10px] text-slate-500 truncate max-w-[155px] leading-tight mt-0.5" title="<?= esc($ciRemark) ?>">
                             <?= esc($ciRemark ?: '—') ?>
                         </div>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                         <?php if ($roomListStr !== ''): ?>
                             <div class="font-mono font-bold text-slate-900 leading-tight"><?= esc($roomListStr) ?></div>
                         <?php else: ?>
@@ -245,7 +245,7 @@
                             <span class="text-[10px] text-slate-300">—</span>
                         <?php endif; ?>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                         <?php if ($isCiToday): ?>
                             <div class="px-1.5 py-0.5 rounded bg-amber-300 text-slate-900 font-black text-[10px] leading-tight">
                                 <?= esc(ld('App.today')) ?>
@@ -261,7 +261,7 @@
                             <?= (int) $res['nights'] ?> <?= esc(ld('App.days_unit')) ?>
                         </div>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200 text-center whitespace-nowrap">
                         <?php if ($isCoToday): ?>
                             <div class="px-1.5 py-0.5 rounded bg-cyan-300 text-slate-900 font-black text-[10px] leading-tight">
                                 <?= esc(ld('App.today')) ?>
@@ -277,7 +277,7 @@
                             <?= (int) ($res['adults'] ?? 1) ?><?= (int) ($res['children'] ?? 0) > 0 ? ' / ' . (int) $res['children'] : '' ?>
                         </div>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200 whitespace-nowrap">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200 whitespace-nowrap">
                         <div class="font-bold text-sky-700 leading-tight uppercase text-[10px]">
                             <?= esc(trim((string) ($res['source'] ?? '')) ?: '—') ?>
                         </div>
@@ -285,8 +285,8 @@
                             <?= esc($res['booking_code']) ?>
                         </a>
                     </td>
-                    <td class="py-1.5 px-2 border-r border-slate-200">
-                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[215px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                    <td class="py-1.5 px-1.5 border-r border-slate-200">
+                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[155px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
                             <?php if ($isGrp): ?>
                                 <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
                             <?php else: ?>
@@ -298,11 +298,11 @@
                             <?php endif; ?>
                         </div>
                         <?php if ($tab === 'cancelled'): ?>
-                            <div class="text-[10px] text-rose-600 truncate max-w-[200px] leading-tight mt-0.5" title="<?= esc($res['cancel_reason'] ?? '') ?>">
+                            <div class="text-[10px] text-rose-600 truncate max-w-[155px] leading-tight mt-0.5" title="<?= esc($res['cancel_reason'] ?? '') ?>">
                                 <?= esc($res['cancel_reason'] ?: '—') ?><?= ! empty($res['cancelled_at']) ? ' · ' . date('d/m H:i', strtotime($res['cancelled_at'])) : '' ?>
                             </div>
                         <?php else: ?>
-                            <div class="text-[10px] text-slate-500 truncate max-w-[200px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">
+                            <div class="text-[10px] text-slate-500 truncate max-w-[155px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">
                                 <?= esc($cashRemark ?: '—') ?>
                             </div>
                         <?php endif; ?>

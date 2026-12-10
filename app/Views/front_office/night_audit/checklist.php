@@ -57,6 +57,7 @@ $hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassi
 
     <!-- Checklist Summary Row Table -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
                 <tr>
@@ -166,6 +167,7 @@ $hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassi
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 <?= $this->endSection() ?>

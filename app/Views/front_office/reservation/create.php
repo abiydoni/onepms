@@ -97,18 +97,20 @@
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-100 pb-2.5">
                 <i class="cil-calendar mr-1.5 text-pms-primary"></i>2. <?= ld('App.stay_dates') ?> &amp; <?= ld('App.booking_source') ?>
             </h3>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <div>
+
+            <!-- Row 1: Check-In, Check-Out, Booking Source -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.check_in_date') ?> <span class="text-rose-500">*</span></label>
                     <input type="date" name="check_in_date" id="res-ci" value="<?= date('Y-m-d') ?>" required onchange="onResDatesChange()"
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.check_out_date') ?> <span class="text-rose-500">*</span></label>
                     <input type="date" name="check_out_date" id="res-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="onResDatesChange()"
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?> <span class="text-rose-500">*</span></label>
                     <select name="source" id="res-source" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <option value=""><?= esc(ld('App.select_booking_source')) ?></option>
@@ -118,12 +120,16 @@
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="font-bold text-slate-600"><?= ld('App.company_name') ?></label>
-                        <div class="inline-flex items-center gap-2">
+            </div>
+
+            <!-- Row 2: Company Name & Branch -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label class="font-bold text-slate-600 mb-0 truncate"><?= ld('App.company_name') ?></label>
+                        <div class="inline-flex items-center gap-2 shrink-0">
                             <button type="button" onclick="openQuickCompanyModal()"
-                                    class="text-[11px] font-bold text-pms-primary hover:underline">
+                                    class="text-[11px] font-bold text-pms-primary hover:underline whitespace-nowrap">
                                 + <?= ld('App.fo_add_company') ?>
                             </button>
                             <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
@@ -159,7 +165,7 @@
                         </div>
                     </div>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.branch') ?></label>
                     <select name="branch_id" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <?php foreach ($branches ?? [] as $b): ?>
@@ -192,7 +198,7 @@
 
             <div id="res-rooms-container" class="space-y-3"></div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.discount_amount') ?></label>
                     <input type="number" name="discount_amount" id="res-discount" min="0" step="5000" value="0" oninput="recalcReservation()"
@@ -219,7 +225,7 @@
 
     <!-- Right Column: Live Summary -->
     <div class="lg:col-span-1">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sticky top-20 space-y-4 text-xs">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sticky top-4 space-y-4 text-xs">
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-100 pb-2.5 flex items-center gap-1.5">
                 <i class="cil-calculator text-pms-primary"></i> <?= ld('App.res_summary') ?>
             </h3>
@@ -413,7 +419,7 @@
         </div>
 
         <!-- Table Body -->
-        <div class="overflow-y-auto flex-1">
+        <div class="overflow-auto flex-1">
             <table class="w-full text-left border-collapse text-xs">
                 <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
                     <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">

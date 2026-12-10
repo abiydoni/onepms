@@ -309,6 +309,15 @@ class GroupCiController extends BaseController
             }
         }
 
+        $blocked = \App\Models\RoomStatusLogModel::findBlockedRooms(array_column($rooms, 'room_id'));
+        if (! empty($blocked)) {
+            $list = implode(', ', array_map(static fn ($b) => $b['room_number'] . ' (' . $b['status_code'] . ')', $blocked));
+            $errMsg = service('request')->getLocale() === 'id'
+                ? 'Group Check-In ditolak: kamar sedang diblokir — ' . $list
+                : 'Group Check-In blocked: room is currently out of service — ' . $list;
+            return redirect()->to('front-office/group-check-in')->with('error', $errMsg);
+        }
+
         $db = \Config\Database::connect();
         $db->transStart();
 
@@ -317,21 +326,18 @@ class GroupCiController extends BaseController
             'actual_check_in' => date('Y-m-d H:i:s'),
         ]);
 
-        $roomModel       = new RoomModel();
-        $roomStatusModel = new RoomStatusModel();
-        $ocStatus        = $roomStatusModel->where('code', 'OC')->first();
-        $ocStatusId      = $ocStatus ? (int) $ocStatus['id'] : null;
-
+        $transitions = [];
         foreach ($rooms as $rm) {
             $this->resRoomModel->update((int) $rm['id'], ['status' => 'Checked-In']);
-            if ($ocStatusId && ! empty($rm['room_id'])) {
-                \App\Models\RoomStatusLogModel::transitionRoom(
+            if (! empty($rm['room_id'])) {
+                $tr = \App\Models\RoomStatusLogModel::transitionRoomOnCheckIn(
                     (int) $rm['room_id'],
-                    $ocStatusId,
                     'FO_GROUP_CI',
-                    'Group Check-In ' . ($reservation['booking_code'] ?? ''),
-                    false
+                    'Group Check-In ' . ($reservation['booking_code'] ?? '')
                 );
+                if ($tr) {
+                    $transitions[] = $tr['room_number'] . ' (' . $tr['old_code'] . ' → ' . $tr['new_code'] . ')';
+                }
             }
         }
 
@@ -341,8 +347,13 @@ class GroupCiController extends BaseController
             return redirect()->to('front-office/group-check-in')->with('error', ld('App.save_error'));
         }
 
-        return redirect()->to('front-office/group-check-out')
-            ->with('success', ld('App.gci_checked_in_ok') . ' (' . $reservation['booking_code'] . ')');
+        $msg = ld('App.gci_checked_in_ok') . ' (' . $reservation['booking_code'] . ')';
+        if (! empty($transitions)) {
+            $msg .= ' — ' . implode(', ', $transitions);
+        }
+
+        return redirect()->to('front-office/group-check-in')
+            ->with('success', $msg);
     }
 
     /**
@@ -373,21 +384,21 @@ class GroupCiController extends BaseController
             'actual_check_out' => date('Y-m-d H:i:s'),
         ]);
 
-        $roomModel       = new RoomModel();
-        $roomStatusModel = new RoomStatusModel();
-        $vdStatus        = $roomStatusModel->where('code', 'VD')->first();
-        $vdStatusId      = $vdStatus ? (int) $vdStatus['id'] : null;
+        $branchId    = ! empty($reservation['branch_id']) ? (int) $reservation['branch_id'] : null;
+        $transitions = [];
 
         foreach ($rooms as $rm) {
             $this->resRoomModel->update((int) $rm['id'], ['status' => 'Checked-Out']);
-            if ($vdStatusId && ! empty($rm['room_id'])) {
-                \App\Models\RoomStatusLogModel::transitionRoom(
+            if (! empty($rm['room_id'])) {
+                $tr = \App\Models\RoomStatusLogModel::transitionRoomOnCheckOut(
                     (int) $rm['room_id'],
-                    $vdStatusId,
+                    $branchId,
                     'FO_GROUP_CO',
-                    'Group Check-Out ' . ($reservation['booking_code'] ?? ''),
-                    true
+                    'Group Check-Out ' . ($reservation['booking_code'] ?? '')
                 );
+                if ($tr) {
+                    $transitions[] = $tr['room_number'] . ' (' . $tr['old_code'] . ' → ' . $tr['new_code'] . ')';
+                }
             }
         }
 
@@ -397,8 +408,13 @@ class GroupCiController extends BaseController
             return redirect()->to('front-office/group-check-out')->with('error', ld('App.save_error'));
         }
 
-        return redirect()->to('front-office/group-check-out?scope=out')
-            ->with('success', ld('App.gci_checked_out_ok') . ' (' . $reservation['booking_code'] . ')');
+        $msg = ld('App.gci_checked_out_ok') . ' (' . $reservation['booking_code'] . ')';
+        if (! empty($transitions)) {
+            $msg .= ' — ' . implode(', ', $transitions);
+        }
+
+        return redirect()->to('front-office/group-check-out')
+            ->with('success', $msg);
     }
 
     private function getVrRoomsGroupedByType(int $excludeReservationId = 0): array

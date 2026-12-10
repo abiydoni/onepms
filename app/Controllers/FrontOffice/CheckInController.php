@@ -401,19 +401,13 @@ class CheckInController extends BaseController
             'status'          => 'Checked-In',
         ]);
 
-        // Set physical room to Occupied Clean (OC) & log status transition
-        $roomStatusModel = new RoomStatusModel();
-        $ocStatus        = $roomStatusModel->where('code', 'OC')->first();
-        if ($ocStatus) {
-            \App\Models\RoomStatusLogModel::transitionRoom(
-                $roomId,
-                (int) $ocStatus['id'],
-                'FO_WALKIN',
-                'Walk-In Check-In ' . $bookingCode,
-                false,
-                $userId
-            );
-        }
+        // Set physical room to Occupied (OC / OD) & log status transition
+        $ciTransition = \App\Models\RoomStatusLogModel::transitionRoomOnCheckIn(
+            $roomId,
+            'FO_WALKIN',
+            'Walk-In Check-In ' . $bookingCode,
+            $userId
+        );
 
         $folioModel = new FolioModel();
         $ttModel    = new TransactionTypeModel();
@@ -484,8 +478,12 @@ class CheckInController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.save_error'));
         }
 
+        $statusSuffix = $ciTransition
+            ? ' [' . $ciTransition['old_code'] . ' → ' . $ciTransition['new_code'] . ']'
+            : '';
+
         return redirect()->to('front-office/check-in?tab=inhouse')
-            ->with('success', ld('App.walkin_created_ok') . ' (' . $bookingCode . ' — RM ' . $room['room_number'] . ')');
+            ->with('success', ld('App.walkin_created_ok') . ' (' . $bookingCode . ' — RM ' . $room['room_number'] . $statusSuffix . ')');
     }
 
     private function getBusyRoomIds(): array

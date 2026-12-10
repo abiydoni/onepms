@@ -41,6 +41,41 @@ class PropertySettingModel extends PmsBaseModel
     }
 
     /**
+     * Cek apakah pengaturan `auto_dirty_on_checkout` aktif untuk cabang tertentu.
+     * Fallback ke cabang utama (is_main=1) lalu baris pertama; default true jika belum ada setting.
+     */
+    public function isAutoDirtyOnCheckout(?int $branchId = null): bool
+    {
+        $row = null;
+
+        if ($branchId !== null && $branchId > 0) {
+            $row = $this->db->table('pms_property_settings')
+                ->select('auto_dirty_on_checkout')
+                ->where('branch_id', $branchId)
+                ->get()
+                ->getRowArray();
+        }
+
+        if (! $row) {
+            $row = $this->db->table('pms_property_settings ps')
+                ->select('ps.auto_dirty_on_checkout')
+                ->join('pms_branches b', 'b.id = ps.branch_id', 'left')
+                ->where('b.deleted_at', null)
+                ->orderBy('b.is_main', 'DESC')
+                ->orderBy('ps.id', 'ASC')
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+        }
+
+        if (! $row || ! array_key_exists('auto_dirty_on_checkout', $row)) {
+            return true;
+        }
+
+        return (int) $row['auto_dirty_on_checkout'] === 1;
+    }
+
+    /**
      * Pastikan 1 cabang memiliki row default di pms_property_settings.
      */
     public function ensureForBranch(int $branchId, string $branchCode = ''): void

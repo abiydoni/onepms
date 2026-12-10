@@ -331,7 +331,7 @@ $tabs = [
                                                     <form method="post" action="<?= base_url('front-office/group-check-out/process/' . $g['id']) ?>" class="inline">
                                                         <?= csrf_field() ?>
                                                         <button type="button"
-                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc(ld('App.gci_confirm_checkout'), 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc(ld('App.gci_confirm_checkout'), 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>', true)"
                                                                 class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold">
                                                             <i class="cil-account-logout mr-0.5"></i> Check-Out
                                                         </button>

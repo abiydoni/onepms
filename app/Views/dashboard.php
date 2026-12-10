@@ -15,53 +15,53 @@
 
 <?= $this->section('content') ?>
 
-<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
     <!-- Stats Cards - More Modern -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
-        <div class="flex justify-between items-start mb-4">
-            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+    <div class="bg-white p-4 xl:p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+        <div class="flex justify-between items-start mb-3">
+            <div class="w-10 h-10 xl:w-12 xl:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg xl:text-xl">
                 <i class="cil-bed"></i>
             </div>
             <span class="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-full capitalize"><?= ld('App.today') ?></span>
         </div>
         <div class="text-slate-400 text-xs font-bold capitalize tracking-wider mb-1"><?= ld('App.available_rooms') ?></div>
-        <div class="text-3xl font-black text-slate-800">45 <span class="text-sm font-normal text-slate-400">/ 120</span></div>
+        <div class="text-2xl xl:text-3xl font-black text-slate-800">45 <span class="text-xs xl:text-sm font-normal text-slate-400">/ 120</span></div>
     </div>
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
-        <div class="flex justify-between items-start mb-4">
-            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+    <div class="bg-white p-4 xl:p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+        <div class="flex justify-between items-start mb-3">
+            <div class="w-10 h-10 xl:w-12 xl:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg xl:text-xl">
                 <i class="cil-money"></i>
             </div>
             <span class="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full capitalize">+12%</span>
         </div>
         <div class="text-slate-400 text-xs font-bold capitalize tracking-wider mb-1"><?= ld('App.revenue') ?> <?= ld('App.today') ?></div>
-        <div class="text-3xl font-black text-slate-800">Rp 12.4M</div>
+        <div class="text-2xl xl:text-3xl font-black text-slate-800">Rp 12.4M</div>
     </div>
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
-        <div class="flex justify-between items-start mb-4">
-            <div class="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl">
+    <div class="bg-white p-4 xl:p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+        <div class="flex justify-between items-start mb-3">
+            <div class="w-10 h-10 xl:w-12 xl:h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-lg xl:text-xl">
                 <i class="cil-user-follow"></i>
             </div>
             <span class="text-[10px] font-black text-orange-600 bg-orange-50 px-2 py-1 rounded-full capitalize">Active</span>
         </div>
         <div class="text-slate-400 text-xs font-bold capitalize tracking-wider mb-1"><?= ld('App.check_in') ?></div>
-        <div class="text-3xl font-black text-slate-800">12 <span class="text-sm font-normal text-slate-400">Guests</span></div>
+        <div class="text-2xl xl:text-3xl font-black text-slate-800">12 <span class="text-xs xl:text-sm font-normal text-slate-400">Guests</span></div>
     </div>
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
-        <div class="flex justify-between items-start mb-4">
-            <div class="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-xl">
+    <div class="bg-white p-4 xl:p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
+        <div class="flex justify-between items-start mb-3">
+            <div class="w-10 h-10 xl:w-12 xl:h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-lg xl:text-xl">
                 <i class="cil-room"></i>
             </div>
             <span class="text-[10px] font-black text-red-600 bg-red-50 px-2 py-1 rounded-full capitalize">Urgent</span>
         </div>
         <div class="text-slate-400 text-xs font-bold capitalize tracking-wider mb-1"><?= ld('App.housekeeping') ?></div>
-        <div class="text-3xl font-black text-slate-800">8 <span class="text-sm font-normal text-slate-400">Rooms</span></div>
+        <div class="text-2xl xl:text-3xl font-black text-slate-800">8 <span class="text-xs xl:text-sm font-normal text-slate-400">Rooms</span></div>
     </div>
 </div>
 
 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-    <div class="p-6 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
-        <h2 class="text-lg font-black text-slate-800 tracking-tight"><?= ld('App.transactions') ?></h2>
+    <div class="p-4 xl:p-5 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+        <h2 class="text-base xl:text-lg font-black text-slate-800 tracking-tight"><?= ld('App.transactions') ?></h2>
         <div class="flex items-center gap-2">
             <span class="text-[10px] font-bold text-slate-400 capitalize"><?= ld('App.view_all') ?></span>
             <button class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-pms-primary">
@@ -69,7 +69,7 @@
             </button>
         </div>
     </div>
-    <div class="p-6">
+    <div class="p-4 xl:p-5 overflow-x-auto">
         <table class="table-pms">
             <thead>
                 <tr>
