@@ -608,9 +608,9 @@ $tabDefs = [
                     </div>
                 </div>
 
-                <!-- Live Room Availability Board (1-Click Quick Pick) -->
-                <div class="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- Live Room Availability Table (1-Click Quick Pick & Status Per Room Type) -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                    <div class="px-3.5 py-2.5 bg-emerald-50/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="text-xs font-black text-slate-800 flex items-center gap-1.5">
                                 <i class="cil-bed text-emerald-600"></i>
@@ -621,12 +621,25 @@ $tabDefs = [
                             </div>
                             <div class="text-[11px] text-slate-500 mt-0.5"><?= esc(ld('App.wi_avail_board_hint')) ?></div>
                         </div>
-                        <button type="button" onclick="ciOpenWalkInMatrixModal()"
-                                class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-pms-primary hover:text-pms-primary text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm shrink-0">
-                            <i class="cil-grid"></i> <?= esc(ld('App.wi_view_all_rooms')) ?>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2.5 text-[10px] font-bold text-slate-600">
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> <?= esc(ld('App.res_legend_vr')) ?></span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span> <?= esc(ld('App.res_legend_hk')) ?></span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400"></span> <?= esc(ld('App.res_legend_booked')) ?></span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-400"></span> <?= esc(ld('App.res_legend_ooo')) ?></span>
+                        </div>
                     </div>
-                    <div id="wi-avail-board" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-3 py-2 w-44"><?= esc(ld('App.room_type')) ?></th>
+                                    <th class="px-3 py-2 w-36"><?= esc(ld('App.res_col_availability')) ?></th>
+                                    <th class="px-3 py-2"><?= esc(ld('App.res_col_room_list_status')) ?></th>
+                                </tr>
+                            </thead>
+                            <tbody id="wi-avail-board" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- Master Tarif Kamar + Clean Physical Room -->
@@ -842,52 +855,6 @@ $tabDefs = [
         </form>
     </div>
 </div>
-
-<!-- Modal: Full Room Status Matrix (Walk-In) -->
-<div id="modal-wi-room-matrix" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-2 overflow-hidden flex flex-col max-h-[88vh]">
-        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
-            <div>
-                <h3 class="font-black text-slate-800 text-sm flex items-center gap-2">
-                    <i class="cil-grid text-emerald-600"></i>
-                    <span><?= esc(ld('App.wi_all_status_title')) ?></span>
-                    <span id="wi-matrix-dates-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-mono font-bold"></span>
-                </h3>
-                <p class="text-[11px] text-slate-500 mt-0.5"><?= esc(ld('App.wi_all_status_subtitle')) ?></p>
-            </div>
-            <button type="button" onclick="pmsCloseModal('modal-wi-room-matrix')" class="text-slate-400 hover:text-slate-700 p-1">
-                <i class="cil-x text-base"></i>
-            </button>
-        </div>
-
-        <div class="px-5 py-2 bg-slate-50/60 border-b border-slate-100 flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-600">
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> <?= esc(ld('App.res_legend_vr')) ?></span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> <?= esc(ld('App.res_legend_hk')) ?></span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> <?= esc(ld('App.res_legend_booked')) ?></span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> <?= esc(ld('App.res_legend_ooo')) ?></span>
-        </div>
-
-        <div class="overflow-y-auto flex-1">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
-                    <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                        <th class="px-4 py-2.5 w-48"><?= esc(ld('App.room_type')) ?></th>
-                        <th class="px-4 py-2.5 w-36"><?= esc(ld('App.res_col_availability')) ?></th>
-                        <th class="px-4 py-2.5"><?= esc(ld('App.res_col_room_list_status')) ?></th>
-                    </tr>
-                </thead>
-                <tbody id="wi-matrix-body" class="divide-y divide-slate-100"></tbody>
-            </table>
-        </div>
-
-        <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
-            <button type="button" onclick="pmsCloseModal('modal-wi-room-matrix')"
-                    class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-300">
-                <?= esc(ld('App.close')) ?>
-            </button>
-        </div>
-    </div>
-</div>
 <?php endif; ?>
 <?= $this->endSection() ?>
 
@@ -1016,7 +983,7 @@ $tabDefs = [
 
         var entries = Object.values(wiAvailMap || {});
         if (!entries.length) {
-            board.innerHTML = '<div class="col-span-2 text-xs text-slate-400 py-2">-</div>';
+            board.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-xs text-slate-400">-</td></tr>';
             return;
         }
 
@@ -1033,27 +1000,43 @@ $tabDefs = [
                 ? (vrCnt + ' ' + wiI18n.vrShort + ' / ' + totalCnt)
                 : (vcVdCnt > 0 ? ('0 VR · ' + vcVdCnt + ' VC/VD') : wiI18n.soldOut);
 
-            var vrRooms = (av.physical_rooms || []).filter(function(rm) { return !!rm.is_vr_ready; });
-            var chipsHtml = vrRooms.length
-                ? vrRooms.map(function(rm) {
-                    var isSel = (selectedRoomId === String(rm.id));
-                    var cls = isSel
-                        ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm'
-                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white';
-                    var tip = [rm.floor ? ('Fl ' + rm.floor) : '', rm.view_type || ''].filter(Boolean).join(' • ');
-                    return '<button type="button" onclick="ciQuickPickWalkInRoom(' + av.room_type_id + ', ' + rm.id + ')" title="' + escH(tip || rm.status_name) + '"'
-                        + ' class="px-2 py-0.5 rounded-lg border font-mono text-[11px] font-bold transition-all ' + cls + '">'
-                        + '#' + escH(rm.room_number) + '</button>';
+            var rooms = av.physical_rooms || [];
+            var pillsHtml = rooms.length
+                ? rooms.map(function(rm) {
+                    var tip = [rm.floor ? ('Fl ' + rm.floor) : '', rm.view_type || '', rm.booked_code || rm.status_name].filter(Boolean).join(' • ');
+                    if (rm.is_vr_ready) {
+                        var isSel = (selectedRoomId === String(rm.id));
+                        var cls   = isSel
+                            ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white';
+                        return '<button type="button" onclick="ciQuickPickWalkInRoom(' + av.room_type_id + ', ' + rm.id + ')" title="' + escH(tip) + '"'
+                            + ' class="px-2 py-0.5 rounded-lg border font-mono text-[11px] font-bold transition-all ' + cls + '">'
+                            + '#' + escH(rm.room_number) + ' <span class="text-[9px] opacity-80">VR</span></button>';
+                    }
+                    if (rm.is_ooo) {
+                        return '<span title="' + escH(tip) + '" class="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 font-mono text-[11px]">'
+                            + '#' + escH(rm.room_number) + ' <span class="text-[9px]">' + escH(rm.status_code) + '</span></span>';
+                    }
+                    if (rm.is_booked) {
+                        return '<span title="' + escH(tip) + '" class="px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 font-mono text-[11px]">'
+                            + '#' + escH(rm.room_number) + ' <span class="text-[9px]">' + escH(rm.status_code || 'BOOKED') + '</span></span>';
+                    }
+                    return '<span title="' + escH(tip) + '" class="px-2 py-0.5 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 font-mono text-[11px]">'
+                        + '#' + escH(rm.room_number) + ' <span class="text-[9px]">' + escH(rm.status_code) + '</span></span>';
                 }).join('')
                 : '<span class="text-[11px] italic text-slate-400">' + escH(wiI18n.noVr) + '</span>';
 
-            return '<div class="p-2.5 rounded-xl bg-white border ' + (isTypeActive ? 'border-pms-primary ring-1 ring-pms-primary/20' : 'border-slate-200') + ' space-y-1.5">'
-                + '<div class="flex items-center justify-between gap-2">'
-                + '<div class="text-[11px] font-black text-slate-800 truncate"><span class="font-mono text-pms-primary mr-1">' + escH(av.room_type_code) + '</span>' + escH(av.room_type_name) + '</div>'
-                + '<span class="px-1.5 py-0.5 rounded-md border text-[10px] font-black shrink-0 ' + badgeCls + '">' + escH(badgeTxt) + '</span>'
-                + '</div>'
-                + '<div class="flex flex-wrap items-center gap-1">' + chipsHtml + '</div>'
-                + '</div>';
+            return '<tr class="' + (isTypeActive ? 'bg-blue-50/40' : 'hover:bg-slate-50/70') + ' align-top transition-colors">'
+                + '<td class="px-3 py-2.5 border-r border-slate-100">'
+                + '<div class="font-black text-slate-800 leading-tight">' + escH(av.room_type_name) + '</div>'
+                + '<div class="text-[10px] font-mono text-pms-primary mt-0.5">' + escH(av.room_type_code) + '</div>'
+                + '</td>'
+                + '<td class="px-3 py-2.5 border-r border-slate-100 whitespace-nowrap">'
+                + '<span class="inline-block px-2 py-0.5 rounded-md border text-[10px] font-black ' + badgeCls + '">' + escH(badgeTxt) + '</span>'
+                + (vrCnt > 0 && vcVdCnt > 0 ? '<div class="text-[10px] text-slate-400 mt-1">' + vcVdCnt + ' VC/VD</div>' : '')
+                + '</td>'
+                + '<td class="px-3 py-2.5"><div class="flex flex-wrap items-center gap-1">' + pillsHtml + '</div></td>'
+                + '</tr>';
         }).join('');
     };
 
@@ -1076,51 +1059,6 @@ $tabDefs = [
         window.ciOnWalkInRateChange();
         roomSel.value = String(roomId);
         window.ciRenderWalkInAvailBoard();
-
-        var m = document.getElementById('modal-wi-room-matrix');
-        if (m && !m.classList.contains('hidden')) {
-            pmsCloseModal('modal-wi-room-matrix');
-        }
-    };
-
-    window.ciOpenWalkInMatrixModal = function() {
-        var body = document.getElementById('wi-matrix-body');
-        var badge = document.getElementById('wi-matrix-dates-badge');
-        var ci = document.getElementById('walkin-ci')?.value || '';
-        var co = document.getElementById('walkin-co')?.value || '';
-        if (badge) badge.textContent = ci + ' → ' + co;
-
-        var selectedRoomId = String(document.getElementById('walkin-room-id')?.value || '');
-        if (body) {
-            body.innerHTML = Object.values(wiAvailMap || {}).map(function(av) {
-                var vrCnt    = parseInt(av.vr_ready || 0, 10);
-                var totalCnt = parseInt(av.total_rooms || 0, 10);
-                var avTxt    = vrCnt > 0 ? (vrCnt + ' ' + wiI18n.vrShort + ' / ' + totalCnt) : ('0 VR / ' + totalCnt);
-                var avCls    = vrCnt > 0 ? 'text-emerald-700' : 'text-rose-600';
-
-                var pills = (av.physical_rooms || []).map(function(rm) {
-                    if (rm.is_vr_ready) {
-                        var isSel = (selectedRoomId === String(rm.id));
-                        var cls   = isSel ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white';
-                        return '<button type="button" onclick="ciQuickPickWalkInRoom(' + av.room_type_id + ', ' + rm.id + ')" class="px-2 py-1 rounded-lg border font-mono text-[11px] font-bold transition-all ' + cls + '">#' + escH(rm.room_number) + ' <span class="text-[9px] opacity-80">VR</span></button>';
-                    }
-                    if (rm.is_ooo) {
-                        return '<span class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code) + '</span>';
-                    }
-                    if (rm.is_booked) {
-                        return '<span title="' + escH(rm.booked_code || 'Booked') + '" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code || 'BOOKED') + '</span>';
-                    }
-                    return '<span class="px-2 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code) + '</span>';
-                }).join(' ');
-
-                return '<tr class="hover:bg-slate-50/70 align-top">'
-                    + '<td class="px-4 py-3"><div class="font-black text-slate-800">' + escH(av.room_type_name) + '</div><div class="text-[10px] font-mono text-slate-400">' + escH(av.room_type_code) + '</div></td>'
-                    + '<td class="px-4 py-3 whitespace-nowrap font-bold ' + avCls + '">' + escH(avTxt) + '</td>'
-                    + '<td class="px-4 py-3"><div class="flex flex-wrap gap-1.5">' + (pills || '<span class="text-slate-400">-</span>') + '</div></td>'
-                    + '</tr>';
-            }).join('');
-        }
-        pmsOpenModal('modal-wi-room-matrix');
     };
 
     window.ciOnWalkInDatesChange = async function() {
