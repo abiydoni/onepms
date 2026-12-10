@@ -417,6 +417,33 @@
         </div>
         <form method="post" action="<?= base_url('front-office/reservation/update-remarks/' . $reservation['id']) ?>" class="p-5 space-y-3 text-xs">
             <?= csrf_field() ?>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?></label>
+                    <select name="source" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <?php
+                        $curSrc = (string) ($reservation['source'] ?? 'Walk-in');
+                        $srcOpts = ['Walk-in', 'Direct', 'WhatsApp', 'Traveloka', 'Agoda', 'Booking.com', 'Tiket.com', 'Trip.com', 'Corporate', 'Travel Agent', 'Website'];
+                        if ($curSrc !== '' && ! in_array($curSrc, $srcOpts, true)) {
+                            $srcOpts[] = $curSrc;
+                        }
+                        foreach ($srcOpts as $so):
+                        ?>
+                            <option value="<?= esc($so) ?>" <?= $curSrc === $so ? 'selected' : '' ?>><?= esc($so) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
+                    <input type="text" name="company_name" value="<?= esc($reservation['company_name'] ?? '') ?>" placeholder="PT / Instansi / Travel..."
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                </div>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.group_name') ?></label>
+                <input type="text" name="group_name" value="<?= esc($reservation['group_name'] ?? '') ?>" placeholder="Nama Grup / Rombongan..."
+                       class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+            </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.checkin_remark_label') ?></label>
                 <textarea name="checkin_remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl"><?= esc($reservation['checkin_remark'] ?? '') ?></textarea>

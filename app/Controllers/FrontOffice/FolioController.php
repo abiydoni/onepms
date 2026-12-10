@@ -383,6 +383,8 @@ class FolioController extends BaseController
         $db = \Config\Database::connect();
         $db->transStart();
 
+        $preparedLines = [];
+        $totalGross    = 0.0;
         foreach ($rooms as $rm) {
             $subtotal       = round((float) $rm['price_per_night'] * $nights, 2);
             $isTaxInclusive = false;
@@ -398,12 +400,12 @@ class FolioController extends BaseController
 
             $taxAmount  = 0.0;
             $taxRatePct = 0.0;
-            $lineTotal  = $subtotal;
+            $grossTotal = $subtotal;
 
             if (! $isTaxInclusive && $subtotal > 0) {
                 $sim        = $taxModel->simulateAmount($subtotal, 'ROOM');
                 $taxAmount  = (float) $sim['total_added'];
-                $lineTotal  = (float) $sim['grand_total'];
+                $grossTotal = (float) $sim['grand_total'];
                 $taxRatePct = round(($taxAmount / $subtotal) * 100, 2);
             }
 
@@ -414,20 +416,50 @@ class FolioController extends BaseController
                 $nights . 'N',
                 ! empty($rm['room_number']) ? 'RM ' . $rm['room_number'] : '',
             ];
-            $desc = implode(' • ', array_filter($descParts));
+
+            $preparedLines[] = [
+                'room_id'      => ! empty($rm['room_id']) ? (int) $rm['room_id'] : null,
+                'description'  => implode(' • ', array_filter($descParts)),
+                'subtotal'     => round($subtotal, 2),
+                'tax_rate_pct' => $taxRatePct,
+                'tax_amount'   => round($taxAmount, 2),
+                'gross_total'  => round($grossTotal, 2),
+            ];
+            $totalGross += $grossTotal;
+        }
+
+        // Allocate reservation discount_amount across room lines so posted Folio charges equal net price after discount
+        $resDiscount    = max(0.0, (float) ($reservation['discount_amount'] ?? 0));
+        $remainingDisc  = min($resDiscount, $totalGross);
+        $lineCount      = count($preparedLines);
+
+        foreach ($preparedLines as $idx => $line) {
+            $discShare = 0.0;
+            if ($remainingDisc > 0 && $line['gross_total'] > 0) {
+                if ($idx === $lineCount - 1) {
+                    $discShare = min($line['gross_total'], round($remainingDisc, 2));
+                } else {
+                    $share     = $totalGross > 0 ? round($resDiscount * ($line['gross_total'] / $totalGross), 2) : 0.0;
+                    $discShare = min($line['gross_total'], $remainingDisc, $share);
+                }
+                $remainingDisc = max(0.0, round($remainingDisc - $discShare, 2));
+            }
+
+            $netTotal      = max(0.0, round($line['gross_total'] - $discShare, 2));
+            $netUnitAmount = round($netTotal / $nights, 2);
 
             $this->folioModel->insert([
                 'reservation_id'      => $reservationId,
-                'room_id'             => ! empty($rm['room_id']) ? (int) $rm['room_id'] : null,
+                'room_id'             => $line['room_id'],
                 'transaction_type_id' => (int) $rcType['id'],
-                'description'         => $desc,
+                'description'         => $line['description'],
                 'qty'                 => $nights,
-                'amount'              => round($subtotal / $nights, 2),
-                'subtotal'            => round($subtotal, 2),
-                'discount_amount'     => 0,
-                'tax_rate'            => $taxRatePct,
-                'tax_amount'          => round($taxAmount, 2),
-                'total_amount'        => round($lineTotal, 2),
+                'amount'              => $netUnitAmount,
+                'subtotal'            => $line['subtotal'],
+                'discount_amount'     => round($discShare, 2),
+                'tax_rate'            => $line['tax_rate_pct'],
+                'tax_amount'          => $line['tax_amount'],
+                'total_amount'        => $netTotal,
                 'is_paid'             => 0,
                 'created_by'          => $userId,
             ]);

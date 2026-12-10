@@ -751,11 +751,31 @@ class ReservationController extends BaseController
         $checkinRem = trim((string) $this->request->getPost('checkin_remark'));
         $cashierRem = trim((string) $this->request->getPost('cashier_remark'));
 
-        $this->reservationModel->update($id, [
+        $payload = [
             'special_requests' => $specialReq !== '' ? $specialReq : null,
             'checkin_remark'   => $checkinRem !== '' ? $checkinRem : null,
             'cashier_remark'   => $cashierRem !== '' ? $cashierRem : null,
-        ]);
+        ];
+
+        $sourcePost = $this->request->getPost('source');
+        if ($sourcePost !== null && trim((string) $sourcePost) !== '') {
+            $payload['source'] = trim((string) $sourcePost);
+        }
+
+        if ($this->request->getPost('company_name') !== null) {
+            $companyName             = trim((string) $this->request->getPost('company_name'));
+            $payload['company_name'] = $companyName !== '' ? $companyName : null;
+        }
+
+        if ($this->request->getPost('group_name') !== null) {
+            $groupName             = trim((string) $this->request->getPost('group_name'));
+            $payload['group_name'] = $groupName !== '' ? $groupName : null;
+            if ($groupName !== '') {
+                $payload['is_group'] = 1;
+            }
+        }
+
+        $this->reservationModel->update($id, $payload);
 
         return redirect()->to('front-office/reservation/' . $id)->with('success', ld('App.res_remarks_saved_ok'));
     }

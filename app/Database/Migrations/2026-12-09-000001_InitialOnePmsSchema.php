@@ -405,6 +405,7 @@ class InitialOnePmsSchema extends Migration
             'address'          => ['type' => 'TEXT', 'null' => true],
             'city'             => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
             'country'          => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'company_name'     => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
             'guest_type_id'    => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
             'guest_type'       => ['type' => 'VARCHAR', 'constraint' => 50, 'default' => 'Regular'],
             'is_member'        => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],

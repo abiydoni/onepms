@@ -83,7 +83,7 @@ $tabDefs = [
                                 <div class="text-slate-800"><?= esc(ld('App.room_short')) ?></div>
                                 <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_type')) ?></div>
                             </th>
-                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-10">
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center align-middle w-10">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_s')) ?></div>
                             </th>
                             <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
@@ -187,7 +187,7 @@ $tabDefs = [
                                         <div class="font-mono font-bold text-slate-900 leading-tight"><?= esc($f['room_numbers'] ?: '—') ?></div>
                                         <div class="text-[10px] text-slate-500 uppercase leading-tight mt-0.5"><?= esc($f['room_type_codes'] ?: ((int) ($f['room_count'] ?? 0) . ' ' . ld('App.rooms_unit'))) ?></div>
                                     </td>
-                                    <td class="py-1.5 px-1 border-r border-slate-200 text-center align-bottom whitespace-nowrap">
+                                    <td class="py-1.5 px-1 border-r border-slate-200 text-center align-middle whitespace-nowrap">
                                         <?php if ($rmStatusCode !== ''): ?>
                                             <span class="inline-block px-1 py-0.5 rounded text-[9px] font-black leading-none <?= $rmStatusBadge ?>">
                                                 <?= esc($rmStatusCode) ?>

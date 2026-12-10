@@ -27,6 +27,7 @@ class GuestModel extends PmsBaseModel
         'address',
         'city',
         'country',
+        'company_name',
         'guest_type_id',
         'guest_type',
         'is_member',

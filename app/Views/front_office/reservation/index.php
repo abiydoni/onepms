@@ -111,7 +111,7 @@
                         <div class="text-slate-800"><?= esc(ld('App.room_short')) ?></div>
                         <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_type')) ?></div>
                     </th>
-                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-10">
+                    <th class="py-1.5 px-1.5 border-r border-slate-200 text-center align-middle w-10">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_s')) ?></div>
                     </th>
                     <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
@@ -223,7 +223,7 @@
                             <?= esc($typeDisplay ?: ((int) $res['room_count'] . ' ' . ld('App.rooms_unit'))) ?>
                         </div>
                     </td>
-                    <td class="py-1.5 px-1 border-r border-slate-200 text-center align-bottom whitespace-nowrap">
+                    <td class="py-1.5 px-1 border-r border-slate-200 text-center align-middle whitespace-nowrap">
                         <?php if ($rmStatusCode !== ''): ?>
                             <span class="inline-block px-1 py-0.5 rounded text-[9px] font-black leading-none <?= $rmStatusBadge ?>">
                                 <?= esc($rmStatusCode) ?>

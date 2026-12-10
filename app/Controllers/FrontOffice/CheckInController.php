@@ -271,6 +271,7 @@ class CheckInController extends BaseController
         $children      = max(0, (int) $this->request->getPost('children'));
         $source        = trim((string) $this->request->getPost('source')) ?: 'Walk-in';
         $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
+        $groupName     = trim((string) $this->request->getPost('group_name')) ?: null;
         $specialReq    = trim((string) $this->request->getPost('special_requests'));
         $checkinRem    = trim((string) $this->request->getPost('checkin_remark'));
         $cashierRem    = trim((string) $this->request->getPost('cashier_remark'));
@@ -346,7 +347,8 @@ class CheckInController extends BaseController
             'branch_id'        => $branchId,
             'booking_code'     => $bookingCode,
             'guest_id'         => $guestId,
-            'is_group'         => 0,
+            'is_group'         => $groupName !== null ? 1 : 0,
+            'group_name'       => $groupName,
             'company_name'     => $companyName,
             'source'           => $source,
             'status'           => 'Checked-In',

@@ -126,7 +126,7 @@
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
-                    <input type="text" name="company_name" placeholder="PT / Instansi / Travel..."
+                    <input type="text" name="company_name" id="res-company-name" placeholder="PT / Instansi / Travel..."
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
                 <div>
@@ -538,6 +538,11 @@ function selectResGuest(g) {
     document.getElementById('res-guest-selected').classList.add('flex');
     document.getElementById('res-guest-search-wrap').classList.add('hidden');
     document.getElementById('res-guest-results').classList.add('hidden');
+
+    var compInp = document.getElementById('res-company-name');
+    if (compInp && !compInp.value.trim() && g.company_name) {
+        compInp.value = g.company_name;
+    }
 
     var box = document.getElementById('guest-blacklist-warning');
     var rsn = document.getElementById('guest-blacklist-reason');

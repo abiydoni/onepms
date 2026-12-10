@@ -98,7 +98,7 @@ $tabDefs = [
                                 <div><?= esc(ld('App.room_short')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_type')) ?></div>
                             </th>
-                            <th class="px-2 py-2 border-r border-slate-200 text-center w-11"><?= esc(ld('App.pms_col_s')) ?></th>
+                            <th class="px-2 py-2 border-r border-slate-200 text-center align-middle w-11"><?= esc(ld('App.pms_col_s')) ?></th>
                             <th class="px-2.5 py-2 border-r border-slate-200 text-center w-28">
                                 <div><?= esc(ld('App.pms_col_in')) ?></div>
                                 <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_nights_stays')) ?></div>
@@ -211,7 +211,7 @@ $tabDefs = [
                                     </td>
 
                                     <!-- 4. Room Status S -->
-                                    <td class="px-2 py-1.5 border-r border-slate-100 text-center whitespace-nowrap">
+                                    <td class="px-2 py-1.5 border-r border-slate-100 text-center align-middle whitespace-nowrap">
                                         <?php if ($rsCode !== ''): ?>
                                             <span class="inline-block w-8 py-0.5 rounded text-[9px] font-black uppercase <?= $rsBadgeCls ?>"><?= esc($rsCode) ?></span>
                                         <?php else: ?>
@@ -559,7 +559,7 @@ $tabDefs = [
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.pms_col_source_via')) ?></label>
                         <select name="source" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
@@ -572,7 +572,12 @@ $tabDefs = [
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.company_name')) ?></label>
-                        <input type="text" name="company_name" placeholder="PT / Instansi / Walk-in..."
+                        <input type="text" name="company_name" id="walkin-company-name" placeholder="PT / Instansi / Travel..."
+                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.group_name')) ?></label>
+                        <input type="text" name="group_name" id="walkin-group-name" placeholder="Nama Grup / Rombongan (Opsional)"
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
                     </div>
                 </div>
@@ -970,6 +975,10 @@ $tabDefs = [
         document.getElementById('walkin-guest-selected').classList.add('flex');
         document.getElementById('walkin-guest-search-wrap').classList.add('hidden');
         document.getElementById('walkin-guest-results').classList.add('hidden');
+        var wiComp = document.getElementById('walkin-company-name');
+        if (wiComp && !wiComp.value.trim() && g.company_name) {
+            wiComp.value = g.company_name;
+        }
     };
 
     window.ciClearWalkInGuest = function() {

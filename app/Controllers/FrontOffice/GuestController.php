@@ -195,6 +195,7 @@ class GuestController extends BaseController
             'address'          => trim((string) ($this->request->getPost('address') ?? '')) ?: null,
             'city'             => trim((string) ($this->request->getPost('city') ?? '')) ?: null,
             'country'          => trim((string) ($this->request->getPost('country') ?? '')) ?: null,
+            'company_name'     => trim((string) ($this->request->getPost('company_name') ?? '')) ?: null,
             'guest_type_id'    => $guestTypeId > 0 ? $guestTypeId : null,
             'guest_type'       => $guestTypeName,
             'is_member'        => $isMember,
@@ -214,7 +215,7 @@ class GuestController extends BaseController
 
         $db = \Config\Database::connect();
         $qb = $db->table('pms_guests g')
-            ->select('g.id, g.title, g.first_name, g.last_name, g.phone, g.email, g.id_number, g.guest_type, g.is_member, g.membership_level, g.is_blacklisted, g.blacklist_reason')
+            ->select('g.id, g.title, g.first_name, g.last_name, g.phone, g.email, g.id_number, g.company_name, g.guest_type, g.is_member, g.membership_level, g.is_blacklisted, g.blacklist_reason')
             ->where('g.deleted_at', null);
 
         if ($excludeBlacklisted) {
@@ -231,6 +232,7 @@ class GuestController extends BaseController
                 ->orLike('g.email', $q)
                 ->orLike('g.id_number', $q)
                 ->orLike('g.member_code', $q)
+                ->orLike('g.company_name', $q)
             ->groupEnd();
             $qb->orderBy('g.first_name', 'ASC')->limit(15);
         } else {
@@ -249,6 +251,7 @@ class GuestController extends BaseController
                 'phone'            => (string) ($r['phone'] ?? ''),
                 'email'            => (string) ($r['email'] ?? ''),
                 'id_number'        => (string) ($r['id_number'] ?? ''),
+                'company_name'     => (string) ($r['company_name'] ?? ''),
                 'guest_type'       => $guestType,
                 'is_vip'           => $isVip,
                 'is_blacklisted'   => (int) ($r['is_blacklisted'] ?? 0),

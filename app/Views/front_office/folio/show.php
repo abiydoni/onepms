@@ -252,9 +252,15 @@ $stBadge = match ($reservation['status']) {
                                                         <?= ! empty($t['ref_number']) ? ' • Ref: ' . esc($t['ref_number']) : '' ?>
                                                         <?= ! empty($t['payment_remarks']) ? ' • ' . esc($t['payment_remarks']) : '' ?>
                                                     </div>
-                                                <?php elseif ((float) ($t['tax_amount'] ?? 0) > 0): ?>
+                                                <?php elseif ((float) ($t['discount_amount'] ?? 0) > 0 || (float) ($t['tax_amount'] ?? 0) > 0): ?>
                                                     <div class="text-[10px] text-slate-400">
-                                                        Subtotal Rp <?= number_format((float) $t['subtotal'], 0, ',', '.') ?> + Tax Rp <?= number_format((float) $t['tax_amount'], 0, ',', '.') ?>
+                                                        Subtotal Rp <?= number_format((float) $t['subtotal'], 0, ',', '.') ?>
+                                                        <?php if ((float) ($t['tax_amount'] ?? 0) > 0): ?>
+                                                            + Tax Rp <?= number_format((float) $t['tax_amount'], 0, ',', '.') ?>
+                                                        <?php endif; ?>
+                                                        <?php if ((float) ($t['discount_amount'] ?? 0) > 0): ?>
+                                                            - Disc Rp <?= number_format((float) $t['discount_amount'], 0, ',', '.') ?>
+                                                        <?php endif; ?>
                                                     </div>
                                                 <?php endif; ?>
                                             </td>

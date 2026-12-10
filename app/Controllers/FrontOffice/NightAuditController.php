@@ -156,9 +156,9 @@ class NightAuditController extends BaseController
                 'transaction_type_id' => (int) $txType['id'],
                 'description'         => $it['post_description'],
                 'qty'                 => 1,
-                'amount'              => $it['nightly_base'],
-                'subtotal'            => $it['nightly_base'],
-                'discount_amount'     => 0,
+                'amount'              => $it['line_total'],
+                'subtotal'            => $it['nightly_gross'] ?? $it['nightly_base'],
+                'discount_amount'     => $it['discount_amount'] ?? 0,
                 'tax_rate'            => $it['tax_rate_pct'],
                 'tax_amount'          => $it['tax_amount'],
                 'total_amount'        => $it['line_total'],
@@ -233,7 +233,8 @@ class NightAuditController extends BaseController
         $db = \Config\Database::connect();
 
         $rows = $db->table('pms_reservation_rooms rr')
-            ->select('rr.*, r.booking_code, r.is_group, r.group_name, r.check_in_date, r.check_out_date,
+            ->select('rr.*, r.booking_code, r.is_group, r.group_name, r.check_in_date, r.check_out_date, r.discount_amount,
+                (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count,
                 g.first_name, g.last_name,
                 rm.room_number,
                 rt.code AS room_type_code, rt.name AS room_type_name,
@@ -301,14 +302,23 @@ class NightAuditController extends BaseController
 
             $taxAmt     = 0.0;
             $taxRatePct = 0.0;
-            $lineTotal  = round($nightlyBase, 2);
+            $grossTotal = round($nightlyBase, 2);
 
             if (! $isNett && $nightlyBase > 0) {
                 $sim        = $taxModel->simulateAmount($nightlyBase, 'ROOM');
                 $taxAmt     = round((float) $sim['total_added'], 2);
-                $lineTotal  = round((float) $sim['grand_total'], 2);
+                $grossTotal = round((float) $sim['grand_total'], 2);
                 $taxRatePct = round(($taxAmt / $nightlyBase) * 100, 2);
             }
+
+            // Allocate reservation discount equally across total room-nights so Night Audit posts post-discount net rate
+            $nights           = max(1, (int) round((strtotime($row['check_out_date']) - strtotime($row['check_in_date'])) / 86400));
+            $roomCount        = max(1, (int) ($row['room_count'] ?? 1));
+            $discPerRoomNight = round(((float) ($row['discount_amount'] ?? 0)) / ($nights * $roomCount), 2);
+            $appliedDisc      = min($grossTotal, max(0.0, $discPerRoomNight));
+            $lineTotal        = max(0.0, round($grossTotal - $appliedDisc, 2));
+            $cappedTax        = min($taxAmt, $lineTotal);
+            $netBase          = max(0.0, round($lineTotal - $cappedTax, 2));
 
             $isPosted = ! empty($postedKeyMap[$rId . ':' . $rmId]) || ! empty($postedKeyMap[$rId . ':ALL']);
             $rmTag    = ! empty($row['room_number']) ? 'RM ' . $row['room_number'] : ($row['room_type_code'] ?? 'Room');
@@ -328,9 +338,11 @@ class NightAuditController extends BaseController
                 'room_type_name'   => $row['room_type_name'],
                 'room_rate_code'   => $row['room_rate_code'] ?: 'CUSTOM',
                 'is_tax_inclusive' => $isNett,
-                'nightly_base'     => round($nightlyBase, 2),
+                'nightly_gross'    => round($nightlyBase, 2),
+                'nightly_base'     => $netBase,
+                'discount_amount'  => round($appliedDisc, 2),
                 'tax_rate_pct'     => $taxRatePct,
-                'tax_amount'       => $taxAmt,
+                'tax_amount'       => $cappedTax,
                 'line_total'       => $lineTotal,
                 'is_posted'        => $isPosted,
                 'post_description' => $postDesc,

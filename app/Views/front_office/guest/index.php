@@ -285,7 +285,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.city') ?></label>
                     <input type="text" name="city" id="gs-city" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
@@ -293,6 +293,10 @@
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.country') ?></label>
                     <input type="text" name="country" id="gs-country" value="Indonesia" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
+                    <input type="text" name="company_name" id="gs-company" placeholder="PT / Instansi / Travel" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
 
@@ -366,6 +370,7 @@ function openGuestModal(g) {
         document.getElementById('gs-nat').value         = g.nationality || 'Indonesia';
         document.getElementById('gs-city').value        = g.city || '';
         document.getElementById('gs-country').value     = g.country || 'Indonesia';
+        document.getElementById('gs-company').value     = g.company_name || '';
         document.getElementById('gs-is-member').checked = parseInt(g.is_member || 0) === 1;
         document.getElementById('gs-member-code').value = g.member_code || '';
         document.getElementById('gs-member-lvl').value  = g.membership_level || '';
