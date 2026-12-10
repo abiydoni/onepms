@@ -1076,6 +1076,50 @@ class InitialOnePmsSchema extends Migration
         $this->forge->addKey('name');
         $this->forge->createTable('pms_fo_companies', true);
 
+        // -----------------------------------------------------------------
+        // 41. pms_room_status_logs (Housekeeping -> Log Status Kamar)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'              => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'auto_increment' => true],
+            'room_id'         => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
+            'old_status_id'   => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'new_status_id'   => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
+            'old_status_code' => ['type' => 'VARCHAR', 'constraint' => 15, 'null' => true],
+            'new_status_code' => ['type' => 'VARCHAR', 'constraint' => 15],
+            'source'          => ['type' => 'VARCHAR', 'constraint' => 30, 'default' => 'HOUSEKEEPING'],
+            'notes'           => ['type' => 'TEXT', 'null' => true],
+            'changed_by'      => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'created_at'      => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey(['room_id', 'created_at']);
+        $this->forge->addForeignKey('room_id', 'pms_rooms', 'id', 'CASCADE', 'CASCADE');
+        $this->forge->createTable('pms_room_status_logs', true);
+
+        // -----------------------------------------------------------------
+        // 42. pms_room_blocks (Housekeeping -> Kamar OOO / OOI)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'                 => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
+            'room_id'            => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
+            'block_type'         => ['type' => 'ENUM', 'constraint' => ['OOO', 'OOI'], 'default' => 'OOO'],
+            'start_date'         => ['type' => 'DATE'],
+            'end_date'           => ['type' => 'DATE'],
+            'reason'             => ['type' => 'VARCHAR', 'constraint' => 255],
+            'notes'              => ['type' => 'TEXT', 'null' => true],
+            'previous_status_id' => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'status'             => ['type' => 'ENUM', 'constraint' => ['Active', 'Released', 'Cancelled'], 'default' => 'Active'],
+            'released_at'        => ['type' => 'DATETIME', 'null' => true],
+            'released_by'        => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'created_at'         => ['type' => 'DATETIME', 'null' => true],
+            'updated_at'         => ['type' => 'DATETIME', 'null' => true],
+            'deleted_at'         => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey(['room_id', 'status']);
+        $this->forge->addForeignKey('room_id', 'pms_rooms', 'id', 'CASCADE', 'CASCADE');
+        $this->forge->createTable('pms_room_blocks', true);
+
         // Ensure ALL pms_* operational/master tables track created_by, updated_by, deleted_by (+ updated_at)
         $tablesToAudit = [
             'pms_bank_accounts', 'pms_banquet_packages', 'pms_bed_types', 'pms_branches',
@@ -1085,7 +1129,7 @@ class InitialOnePmsSchema extends Migration
             'pms_modules', 'pms_night_audit_logs', 'pms_payment_types', 'pms_payments',
             'pms_permissions', 'pms_promos', 'pms_property_settings', 'pms_rate_plan_breakdowns',
             'pms_rate_plans', 'pms_reservation_addons', 'pms_reservation_rooms', 'pms_reservations',
-            'pms_roles', 'pms_room_features', 'pms_room_rates', 'pms_room_statuses',
+            'pms_roles', 'pms_room_blocks', 'pms_room_features', 'pms_room_rates', 'pms_room_statuses',
             'pms_room_type_features', 'pms_room_types', 'pms_rooms', 'pms_sub_menus',
             'pms_tax_services', 'pms_transaction_types', 'pms_user_roles', 'pms_users',
             'pms_venues', 'pms_work_shifts',
@@ -1116,6 +1160,8 @@ class InitialOnePmsSchema extends Migration
     public function down()
     {
         $tables = [
+            'pms_room_blocks',
+            'pms_room_status_logs',
             'pms_fo_companies',
             'pms_activity_logs',
             'pms_night_audit_logs',

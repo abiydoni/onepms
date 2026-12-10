@@ -401,11 +401,18 @@ class CheckInController extends BaseController
             'status'          => 'Checked-In',
         ]);
 
-        // Set physical room to Occupied Clean (OC)
+        // Set physical room to Occupied Clean (OC) & log status transition
         $roomStatusModel = new RoomStatusModel();
         $ocStatus        = $roomStatusModel->where('code', 'OC')->first();
         if ($ocStatus) {
-            $roomModel->update($roomId, ['status_id' => (int) $ocStatus['id']]);
+            \App\Models\RoomStatusLogModel::transitionRoom(
+                $roomId,
+                (int) $ocStatus['id'],
+                'FO_WALKIN',
+                'Walk-In Check-In ' . $bookingCode,
+                false,
+                $userId
+            );
         }
 
         $folioModel = new FolioModel();

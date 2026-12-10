@@ -325,7 +325,13 @@ class GroupCiController extends BaseController
         foreach ($rooms as $rm) {
             $this->resRoomModel->update((int) $rm['id'], ['status' => 'Checked-In']);
             if ($ocStatusId && ! empty($rm['room_id'])) {
-                $roomModel->update((int) $rm['room_id'], ['status_id' => $ocStatusId]);
+                \App\Models\RoomStatusLogModel::transitionRoom(
+                    (int) $rm['room_id'],
+                    $ocStatusId,
+                    'FO_GROUP_CI',
+                    'Group Check-In ' . ($reservation['booking_code'] ?? ''),
+                    false
+                );
             }
         }
 
@@ -375,7 +381,13 @@ class GroupCiController extends BaseController
         foreach ($rooms as $rm) {
             $this->resRoomModel->update((int) $rm['id'], ['status' => 'Checked-Out']);
             if ($vdStatusId && ! empty($rm['room_id'])) {
-                $roomModel->update((int) $rm['room_id'], ['status_id' => $vdStatusId]);
+                \App\Models\RoomStatusLogModel::transitionRoom(
+                    (int) $rm['room_id'],
+                    $vdStatusId,
+                    'FO_GROUP_CO',
+                    'Group Check-Out ' . ($reservation['booking_code'] ?? ''),
+                    true
+                );
             }
         }
 

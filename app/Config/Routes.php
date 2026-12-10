@@ -167,8 +167,12 @@ $routes->group('front-office', function ($routes) {
 // Housekeeping
 // ---------------------------------------------------------------
 $routes->group('housekeeping', function ($routes) {
-    $routes->get('status', 'Housekeeping\StatusController::index');
-    $routes->post('status/update-ajax', 'Housekeeping\StatusController::updateAjax');
+    $routes->get('status',                  'Housekeeping\StatusController::index');
+    $routes->post('status/update-ajax',     'Housekeeping\StatusController::updateAjax');
+    $routes->post('status/bulk-update',     'Housekeeping\StatusController::bulkUpdate');
+    $routes->get('ooo-ooi',                 'Housekeeping\StatusController::oooOoi');
+    $routes->post('ooo-ooi/store',          'Housekeeping\StatusController::storeBlock');
+    $routes->post('ooo-ooi/release/(:num)', 'Housekeeping\StatusController::releaseBlock/$1');
 });
 
 // ---------------------------------------------------------------

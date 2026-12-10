@@ -701,8 +701,14 @@ class ReservationController extends BaseController
 
         foreach ($rooms as $room) {
             $this->resRoomModel->update($room['id'], ['status' => 'Checked-In']);
-            if ($ocStatusId) {
-                $roomModel->update($room['room_id'], ['status_id' => $ocStatusId]);
+            if ($ocStatusId && ! empty($room['room_id'])) {
+                \App\Models\RoomStatusLogModel::transitionRoom(
+                    (int) $room['room_id'],
+                    $ocStatusId,
+                    'FO_CHECKIN',
+                    'Check-In ' . ($reservation['booking_code'] ?? ''),
+                    false
+                );
             }
         }
 
@@ -755,7 +761,13 @@ class ReservationController extends BaseController
         foreach ($rooms as $room) {
             $this->resRoomModel->update($room['id'], ['status' => 'Checked-Out']);
             if ($vdStatusId && ! empty($room['room_id'])) {
-                $roomModel->update($room['room_id'], ['status_id' => $vdStatusId]);
+                \App\Models\RoomStatusLogModel::transitionRoom(
+                    (int) $room['room_id'],
+                    $vdStatusId,
+                    'FO_CHECKOUT',
+                    'Check-Out ' . ($reservation['booking_code'] ?? ''),
+                    true
+                );
             }
         }
 
