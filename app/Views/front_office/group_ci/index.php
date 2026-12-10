@@ -241,18 +241,7 @@ $tabs = [
                                            class="font-mono font-black text-pms-primary hover:underline">
                                             <?= esc($g['booking_code']) ?>
                                         </a>
-                                        <div class="text-[10px] text-slate-400 flex items-center gap-1 flex-wrap mt-0.5">
-                                            <span><?= esc($g['room_type_codes'] ?: '-') ?></span>
-                                            <?php if ($isCiToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
-                                            <?php elseif ($isCiOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
-                                            <?php elseif ($isCoToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
-                                            <?php elseif ($isCoOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
-                                            <?php endif; ?>
-                                        </div>
+                                        <div class="text-[10px] text-slate-400"><?= esc($g['room_type_codes'] ?: '-') ?></div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-indigo-700"><?= esc($g['group_name'] ?: '-') ?></div>
@@ -264,6 +253,19 @@ $tabs = [
                                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700">
                                         <?= date('d M', strtotime($g['check_in_date'])) ?> &rarr; <?= date('d M Y', strtotime($g['check_out_date'])) ?>
                                         <div class="text-[10px] text-slate-400"><?= (int) $g['nights'] ?> <?= esc(ld('App.nights_unit')) ?></div>
+                                        <?php if ($isCiToday || $isCiOverdue || $isCoToday || $isCoOverdue): ?>
+                                        <div class="mt-1">
+                                            <?php if ($isCiToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                                            <?php elseif ($isCiOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                            <?php elseif ($isCoToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                                            <?php elseif ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3 text-center whitespace-nowrap">
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black <?= $allReady ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' ?>">

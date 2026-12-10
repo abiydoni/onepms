@@ -126,20 +126,11 @@ $tabDefs = [
                                            class="font-mono font-black text-pms-primary hover:underline">
                                             <?= esc($r['booking_code']) ?>
                                         </a>
-                                        <div class="mt-0.5 flex items-center gap-1 flex-wrap">
-                                            <?php if ((int) ($r['is_group'] ?? 0) === 1): ?>
+                                        <?php if ((int) ($r['is_group'] ?? 0) === 1): ?>
+                                            <div class="mt-0.5">
                                                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">GROUP</span>
-                                            <?php endif; ?>
-                                            <?php if ($isCiOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
-                                            <?php elseif ($isCiToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
-                                            <?php elseif ($isCoOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
-                                            <?php elseif ($isCoToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
-                                            <?php endif; ?>
-                                        </div>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
 
                                     <td class="px-4 py-3">
@@ -199,6 +190,19 @@ $tabDefs = [
                                                 &bull; Out: <?= date('d/m H:i', strtotime($r['actual_check_out'])) ?>
                                             <?php endif; ?>
                                         </div>
+                                        <?php if ($isCiOverdue || $isCiToday || $isCoOverdue || $isCoToday): ?>
+                                        <div class="mt-1">
+                                            <?php if ($isCiOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                            <?php elseif ($isCiToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                                            <?php elseif ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                            <?php elseif ($isCoToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php endif; ?>
                                     </td>
 
                                     <td class="px-4 py-3 text-center whitespace-nowrap font-semibold text-slate-700">
