@@ -92,7 +92,8 @@ $tabDefs = [
                             <th class="px-4 py-3"><?= esc(ld('App.booking_code')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.guest_name')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.assigned_room')) ?></th>
-                            <th class="px-4 py-3"><?= esc(ld('App.stay_dates')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.check_in_col')) ?></th>
+                            <th class="px-4 py-3"><?= esc(ld('App.check_out_col')) ?></th>
                             <th class="px-4 py-3 text-center"><?= esc(ld('App.stay_duration_col')) ?></th>
                             <th class="px-4 py-3 text-center"><?= esc(ld('App.pax_col')) ?></th>
                             <th class="px-4 py-3"><?= esc(ld('App.booking_source')) ?></th>
@@ -103,7 +104,7 @@ $tabDefs = [
                     <tbody class="divide-y divide-slate-100 text-xs">
                         <?php if (empty($rows)): ?>
                             <tr>
-                                <td colspan="9" class="px-4 py-10 text-center text-slate-400 font-medium">
+                                <td colspan="10" class="px-4 py-10 text-center text-slate-400 font-medium">
                                     <?php
                                     if ($tab === 'arrival') echo esc(ld('App.ci_empty_arrival'));
                                     elseif ($tab === 'inhouse') echo esc(ld('App.ci_empty_inhouse'));
@@ -178,21 +179,26 @@ $tabDefs = [
                                     </td>
 
                                     <td class="px-4 py-3 whitespace-nowrap">
-                                        <div class="font-semibold text-slate-700">
-                                            <span class="text-emerald-700"><?= date('d M Y', strtotime($r['check_in_date'])) ?></span>
-                                            <span class="text-slate-300 mx-1">&rarr;</span>
-                                            <span><?= date('d M Y', strtotime($r['check_out_date'])) ?></span>
-                                        </div>
-                                        <?php if ($isCiOverdue || $isCiToday || $isCoOverdue || $isCoToday): ?>
-                                        <div class="mt-1">
+                                        <div class="font-semibold text-emerald-700"><?= date('d M Y', strtotime($r['check_in_date'])) ?></div>
+                                        <?php if ($isCiOverdue || $isCiToday): ?>
+                                        <div class="mt-0.5">
                                             <?php if ($isCiOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_badge')) ?></span>
                                             <?php elseif ($isCiToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
-                                            <?php elseif ($isCoOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_badge')) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php endif; ?>
+                                    </td>
+
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <div class="font-semibold text-slate-700"><?= date('d M Y', strtotime($r['check_out_date'])) ?></div>
+                                        <?php if ($isCoOverdue || $isCoToday): ?>
+                                        <div class="mt-0.5">
+                                            <?php if ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_badge')) ?></span>
                                             <?php elseif ($isCoToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_badge')) ?></span>
                                             <?php endif; ?>
                                         </div>
                                         <?php endif; ?>

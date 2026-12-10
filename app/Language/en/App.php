@@ -1163,4 +1163,8 @@ return [
     'overdue_checkout_badge'       => 'OVERDUE • CO',
     'stay_duration_col'            => 'Stay',
     'days_unit'                    => 'Days',
+    'check_in_col'                 => 'Check-In',
+    'check_out_col'                => 'Check-Out',
+    'today_badge'                  => 'TODAY',
+    'overdue_badge'                => 'OVERDUE',
 ];
