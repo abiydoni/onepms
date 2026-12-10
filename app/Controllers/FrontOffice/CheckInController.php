@@ -36,6 +36,7 @@ class CheckInController extends BaseController
         }
 
         $search       = trim((string) $this->request->getGet('q'));
+        $bookingType  = (string) ($this->request->getGet('booking_type') ?: '');
         $arrivalScope = (string) ($this->request->getGet('scope') ?: 'all'); // all, today, upcoming, overdue
         $assignFilter = (string) ($this->request->getGet('assign_filter') ?: 'all'); // all, unassigned, assigned
         $today        = date('Y-m-d');
@@ -118,6 +119,12 @@ class CheckInController extends BaseController
                 }
             }
 
+            if ($bookingType === 'personal') {
+                $qb->where('r.is_group', 0);
+            } elseif ($bookingType === 'group') {
+                $qb->where('r.is_group', 1);
+            }
+
             if ($search !== '') {
                 $qb->groupStart()
                     ->like('r.booking_code', $search)
@@ -188,6 +195,12 @@ class CheckInController extends BaseController
                 $qb->where('rr.room_id IS NOT NULL', null, false);
             }
 
+            if ($bookingType === 'personal') {
+                $qb->where('r.is_group', 0);
+            } elseif ($bookingType === 'group') {
+                $qb->where('r.is_group', 1);
+            }
+
             if ($search !== '') {
                 $qb->groupStart()
                     ->like('r.booking_code', $search)
@@ -250,6 +263,7 @@ class CheckInController extends BaseController
             'footer_stats'    => $footerStats,
             'filters'         => [
                 'q'             => $search,
+                'booking_type'  => $bookingType,
                 'scope'         => $arrivalScope,
                 'assign_filter' => $assignFilter,
             ],
@@ -271,7 +285,8 @@ class CheckInController extends BaseController
         $children      = max(0, (int) $this->request->getPost('children'));
         $source        = trim((string) $this->request->getPost('source')) ?: 'Walk-in';
         $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
-        $groupName     = trim((string) $this->request->getPost('group_name')) ?: null;
+        $isGroup       = (int) $this->request->getPost('is_group') === 1 ? 1 : 0;
+        $groupName     = $isGroup === 1 ? (trim((string) $this->request->getPost('group_name')) ?: null) : null;
         $specialReq    = trim((string) $this->request->getPost('special_requests'));
         $checkinRem    = trim((string) $this->request->getPost('checkin_remark'));
         $cashierRem    = trim((string) $this->request->getPost('cashier_remark'));
@@ -347,7 +362,7 @@ class CheckInController extends BaseController
             'branch_id'        => $branchId,
             'booking_code'     => $bookingCode,
             'guest_id'         => $guestId,
-            'is_group'         => $groupName !== null ? 1 : 0,
+            'is_group'         => $isGroup,
             'group_name'       => $groupName,
             'company_name'     => $companyName,
             'source'           => $source,

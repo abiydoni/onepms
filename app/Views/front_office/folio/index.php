@@ -57,10 +57,18 @@ $tabDefs = [
                 </select>
             <?php endif; ?>
 
+            <?php if ($tab !== 'group'): ?>
+                <select name="booking_type" onchange="this.form.submit()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                    <option value=""><?= esc(ld('App.all_booking_types')) ?></option>
+                    <option value="personal" <?= ($filters['booking_type'] ?? '') === 'personal' ? 'selected' : '' ?>><?= esc(ld('App.personal_type')) ?></option>
+                    <option value="group" <?= ($filters['booking_type'] ?? '') === 'group' ? 'selected' : '' ?>><?= esc(ld('App.group_type')) ?></option>
+                </select>
+            <?php endif; ?>
+
             <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900">
                 <i class="cil-filter mr-1"></i> <?= esc(ld('App.search')) ?>
             </button>
-            <?php if (($filters['q'] ?? '') !== '' || ($filters['status'] ?? '') !== ''): ?>
+            <?php if (($filters['q'] ?? '') !== '' || ($filters['status'] ?? '') !== '' || ($filters['booking_type'] ?? '') !== ''): ?>
                 <a href="<?= base_url('front-office/cashier?tab=' . $tab) ?>"
                    class="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">
                     <?= esc(ld('App.reset')) ?>
@@ -153,7 +161,13 @@ $tabDefs = [
                                 $isCoToday     = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') === $todayDate);
                                 $isCoOverdue   = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') < $todayDate);
                                 $rowStripe     = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
-                                $companyLine   = trim((string) ($f['company_name'] ?? '')) ?: (trim((string) ($f['group_name'] ?? '')) ?: '—');
+                                $isGrp         = ! empty($f['is_group']);
+                                $companyLine   = $isGrp
+                                    ? (trim((string) ($f['group_name'] ?? '')) ?: (trim((string) ($f['company_name'] ?? '')) ?: '—'))
+                                    : (trim((string) ($f['company_name'] ?? '')) ?: '—');
+                                $companySub    = ($isGrp && ! empty($f['company_name']) && ($f['company_name'] !== ($f['group_name'] ?? '')))
+                                    ? trim((string) $f['company_name'])
+                                    : '';
                                 $ciRemark      = trim((string) ($f['checkin_remark'] ?? ''));
                                 $cashRemark    = trim((string) ($f['cashier_remark'] ?? ''));
                                 $statusLabel   = $f['status'] ?? '';
@@ -237,10 +251,15 @@ $tabDefs = [
                                         </a>
                                     </td>
                                     <td class="py-1.5 px-2 border-r border-slate-200">
-                                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[200px]" title="<?= esc($companyLine) ?>">
+                                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[215px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                                            <?php if ($isGrp): ?>
+                                                <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
+                                            <?php else: ?>
+                                                <span class="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-bold text-[9px] mr-1">PERSONAL</span>
+                                            <?php endif; ?>
                                             <?= esc($companyLine) ?>
-                                            <?php if (! empty($f['group_name']) && ! empty($f['company_name']) && $f['group_name'] !== $f['company_name']): ?>
-                                                <span class="text-indigo-600 font-semibold">(<?= esc($f['group_name']) ?>)</span>
+                                            <?php if ($companySub !== ''): ?>
+                                                <span class="text-slate-500 font-semibold normal-case">· <?= esc($companySub) ?></span>
                                             <?php endif; ?>
                                         </div>
                                         <div class="text-[10px] text-slate-500 truncate max-w-[200px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">

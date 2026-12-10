@@ -72,10 +72,16 @@ $tabDefs = [
                 </select>
             <?php endif; ?>
 
+            <select name="booking_type" onchange="this.form.submit()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                <option value=""><?= esc(ld('App.all_booking_types')) ?></option>
+                <option value="personal" <?= ($filters['booking_type'] ?? '') === 'personal' ? 'selected' : '' ?>><?= esc(ld('App.personal_type')) ?></option>
+                <option value="group" <?= ($filters['booking_type'] ?? '') === 'group' ? 'selected' : '' ?>><?= esc(ld('App.group_type')) ?></option>
+            </select>
+
             <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900 transition-colors">
                 <i class="cil-filter mr-1"></i> <?= esc(ld('App.search')) ?>
             </button>
-            <?php if (($filters['q'] ?? '') !== '' || ($tab === 'arrival' && ($filters['scope'] ?? 'all') !== 'all')): ?>
+            <?php if (($filters['q'] ?? '') !== '' || ($filters['booking_type'] ?? '') !== '' || ($tab === 'arrival' && ($filters['scope'] ?? 'all') !== 'all')): ?>
                 <a href="<?= base_url('front-office/check-in?tab=' . $tab) ?>"
                    class="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition-colors">
                     <?= esc(ld('App.reset')) ?>
@@ -164,7 +170,13 @@ $tabDefs = [
                                     'OOO'   => 'bg-rose-600 text-white',
                                     default => 'bg-slate-600 text-white',
                                 };
-                                $companyDisplay = trim((string) ($r['company_name'] ?? '')) ?: (trim((string) ($r['group_name'] ?? '')) ?: '—');
+                                $isGrp          = (int) ($r['is_group'] ?? 0) === 1;
+                                $companyDisplay = $isGrp
+                                    ? (trim((string) ($r['group_name'] ?? '')) ?: (trim((string) ($r['company_name'] ?? '')) ?: '—'))
+                                    : (trim((string) ($r['company_name'] ?? '')) ?: '—');
+                                $companySub     = ($isGrp && ! empty($r['company_name']) && ($r['company_name'] !== ($r['group_name'] ?? '')))
+                                    ? trim((string) $r['company_name'])
+                                    : '';
                                 $checkinRemark  = trim((string) ($r['checkin_remark'] ?? ''));
                                 $cashierRemark  = trim((string) ($r['cashier_remark'] ?? ''));
                                 ?>
@@ -263,10 +275,18 @@ $tabDefs = [
 
                                     <!-- 8. Company / Group Name & Cashier Remark -->
                                     <td class="px-3 py-1.5 border-r border-slate-100">
-                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[220px]" title="<?= esc($companyDisplay) ?>">
+                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[230px]" title="<?= esc($companyDisplay . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                                            <?php if ($isGrp): ?>
+                                                <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
+                                            <?php else: ?>
+                                                <span class="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-bold text-[9px] mr-1">PERSONAL</span>
+                                            <?php endif; ?>
                                             <?= esc($companyDisplay) ?>
+                                            <?php if ($companySub !== ''): ?>
+                                                <span class="text-slate-500 font-semibold normal-case">· <?= esc($companySub) ?></span>
+                                            <?php endif; ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[220px]" title="<?= esc($cashierRemark) ?>">
+                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[230px]" title="<?= esc($cashierRemark) ?>">
                                             <?= esc($cashierRemark !== '' ? $cashierRemark : '—') ?>
                                         </div>
                                     </td>
@@ -559,7 +579,7 @@ $tabDefs = [
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.pms_col_source_via')) ?></label>
                         <select name="source" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
@@ -575,10 +595,17 @@ $tabDefs = [
                         <input type="text" name="company_name" id="walkin-company-name" placeholder="PT / Instansi / Travel..."
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.group_name')) ?></label>
-                        <input type="text" name="group_name" id="walkin-group-name" placeholder="Nama Grup / Rombongan (Opsional)"
-                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="is_group" id="walkin-is-group" value="1"
+                               onchange="document.getElementById('walkin-group-wrap').classList.toggle('hidden', !this.checked)"
+                               class="rounded border-slate-300 text-indigo-600">
+                        <span><?= esc(ld('App.group_booking_toggle')) ?></span>
+                    </label>
+                    <div id="walkin-group-wrap" class="hidden">
+                        <input type="text" name="group_name" id="walkin-group-name" placeholder="<?= esc(ld('App.group_name')) ?>..."
+                               class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs">
                     </div>
                 </div>
 

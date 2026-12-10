@@ -78,6 +78,13 @@
         <option value="Checked-Out" <?= ($filters['status'] ?? '') === 'Checked-Out' ? 'selected' : '' ?>>Checked-Out</option>
     </select>
     <?php endif; ?>
+    <?php if ($tab !== 'group'): ?>
+    <select name="booking_type" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+        <option value=""><?= ld('App.all_booking_types') ?></option>
+        <option value="personal" <?= ($filters['booking_type'] ?? '') === 'personal' ? 'selected' : '' ?>><?= ld('App.personal_type') ?></option>
+        <option value="group" <?= ($filters['booking_type'] ?? '') === 'group' ? 'selected' : '' ?>><?= ld('App.group_type') ?></option>
+    </select>
+    <?php endif; ?>
     <select name="source" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
         <option value=""><?= ld('App.all_sources') ?></option>
         <?php foreach (['Walk-in', 'Direct', 'Phone', 'WhatsApp', 'OTA', 'Corporate', 'Travel Agent', 'Website'] as $src): ?>
@@ -89,7 +96,7 @@
     <button type="submit" class="px-4 py-2 bg-pms-primary text-white text-xs font-bold rounded-xl hover:opacity-90">
         <?= ld('App.search') ?>
     </button>
-    <?php if (! empty($filters['q']) || ! empty($filters['status']) || ! empty($filters['source']) || ! empty($filters['date_from'])): ?>
+    <?php if (! empty($filters['q']) || ! empty($filters['status']) || ! empty($filters['booking_type']) || ! empty($filters['source']) || ! empty($filters['date_from'])): ?>
         <a href="<?= base_url('front-office/reservation?tab=' . esc($tab)) ?>" class="px-3 py-2 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200">
             <?= ld('App.reset') ?>
         </a>
@@ -175,7 +182,13 @@
                         default => 'bg-slate-600 text-white',
                     };
                     $rowStripe     = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
-                    $companyLine   = trim((string) ($res['company_name'] ?? '')) ?: (trim((string) ($res['group_name'] ?? '')) ?: '—');
+                    $isGrp         = ! empty($res['is_group']);
+                    $companyLine   = $isGrp
+                        ? (trim((string) ($res['group_name'] ?? '')) ?: (trim((string) ($res['company_name'] ?? '')) ?: '—'))
+                        : (trim((string) ($res['company_name'] ?? '')) ?: '—');
+                    $companySub    = ($isGrp && ! empty($res['company_name']) && ($res['company_name'] !== ($res['group_name'] ?? '')))
+                        ? trim((string) $res['company_name'])
+                        : '';
                     $ciRemark      = trim((string) ($res['checkin_remark'] ?? ''));
                     $cashRemark    = trim((string) ($res['cashier_remark'] ?? ''));
                     $roomListStr   = ! empty($res['room_numbers']) ? implode(', ', $res['room_numbers']) : '';
@@ -273,10 +286,15 @@
                         </a>
                     </td>
                     <td class="py-1.5 px-2 border-r border-slate-200">
-                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[200px]" title="<?= esc($companyLine) ?>">
+                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[215px]" title="<?= esc($companyLine . ($companySub !== '' ? ' · ' . $companySub : '')) ?>">
+                            <?php if ($isGrp): ?>
+                                <span class="px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-black text-[9px] mr-1">GROUP</span>
+                            <?php else: ?>
+                                <span class="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-bold text-[9px] mr-1">PERSONAL</span>
+                            <?php endif; ?>
                             <?= esc($companyLine) ?>
-                            <?php if (! empty($res['group_name']) && ! empty($res['company_name']) && $res['group_name'] !== $res['company_name']): ?>
-                                <span class="text-indigo-600 font-semibold">(<?= esc($res['group_name']) ?>)</span>
+                            <?php if ($companySub !== ''): ?>
+                                <span class="text-slate-500 font-semibold normal-case">· <?= esc($companySub) ?></span>
                             <?php endif; ?>
                         </div>
                         <?php if ($tab === 'cancelled'): ?>

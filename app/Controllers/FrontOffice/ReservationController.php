@@ -49,12 +49,13 @@ class ReservationController extends BaseController
         }
 
         $filters = [
-            'tab'       => $tab,
-            'q'         => $this->request->getGet('q'),
-            'status'    => $this->request->getGet('status'),
-            'source'    => $this->request->getGet('source'),
-            'date_from' => $this->request->getGet('date_from'),
-            'date_to'   => $this->request->getGet('date_to'),
+            'tab'          => $tab,
+            'q'            => $this->request->getGet('q'),
+            'status'       => $this->request->getGet('status'),
+            'source'       => $this->request->getGet('source'),
+            'booking_type' => $this->request->getGet('booking_type'),
+            'date_from'    => $this->request->getGet('date_from'),
+            'date_to'      => $this->request->getGet('date_to'),
         ];
 
         $reservations = $this->reservationModel->getDetailedReservations($filters);
@@ -767,12 +768,12 @@ class ReservationController extends BaseController
             $payload['company_name'] = $companyName !== '' ? $companyName : null;
         }
 
-        if ($this->request->getPost('group_name') !== null) {
+        $isGroupPost = $this->request->getPost('is_group');
+        if ($isGroupPost !== null) {
+            $isGroup               = (int) $isGroupPost === 1 ? 1 : 0;
             $groupName             = trim((string) $this->request->getPost('group_name'));
-            $payload['group_name'] = $groupName !== '' ? $groupName : null;
-            if ($groupName !== '') {
-                $payload['is_group'] = 1;
-            }
+            $payload['is_group']   = $isGroup;
+            $payload['group_name'] = ($isGroup === 1 && $groupName !== '') ? $groupName : null;
         }
 
         $this->reservationModel->update($id, $payload);

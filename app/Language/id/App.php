@@ -1205,4 +1205,8 @@ return [
     'cashier_remark_label'         => 'Cashier Remark',
     'res_edit_remarks'             => 'Ubah Remark',
     'res_remarks_saved_ok'         => 'Remark reservasi berhasil diperbarui.',
+    'booking_type_label'           => 'Tipe Booking',
+    'all_booking_types'            => 'Semua Tipe (Personal & Group)',
+    'personal_type'                => 'Personal',
+    'group_type'                   => 'Group',
 ];

@@ -51,6 +51,7 @@ class FolioController extends BaseController
         }
 
         $search        = trim((string) $this->request->getGet('q'));
+        $bookingType   = (string) ($this->request->getGet('booking_type') ?: '');
         $statusFilter  = (string) $this->request->getGet('status');
         $txTypeFilter  = (string) $this->request->getGet('tx_type'); // DEBIT, CREDIT
         $paymentTypeId = (int) $this->request->getGet('payment_type_id');
@@ -106,6 +107,14 @@ class FolioController extends BaseController
                 $qb->where('r.is_group', 1);
             } elseif ($tab === 'find' && $statusFilter !== '') {
                 $qb->where('r.status', $statusFilter);
+            }
+
+            if ($tab !== 'group') {
+                if ($bookingType === 'personal') {
+                    $qb->where('r.is_group', 0);
+                } elseif ($bookingType === 'group') {
+                    $qb->where('r.is_group', 1);
+                }
             }
 
             if ($search !== '') {
@@ -214,6 +223,7 @@ class FolioController extends BaseController
             'payment_types'   => $paymentTypes,
             'filters'         => [
                 'q'               => $search,
+                'booking_type'    => $bookingType,
                 'status'          => $statusFilter,
                 'tx_type'         => $txTypeFilter,
                 'payment_type_id' => $paymentTypeId,

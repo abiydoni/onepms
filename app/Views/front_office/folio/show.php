@@ -74,6 +74,11 @@ $stBadge = match ($reservation['status']) {
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black <?= $stBadge ?>"><?= esc($reservation['status']) ?></span>
                     <?php if ((int) ($reservation['is_group'] ?? 0) === 1): ?>
                         <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black">GROUP: <?= esc($reservation['group_name'] ?: '-') ?></span>
+                    <?php else: ?>
+                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">PERSONAL</span>
+                    <?php endif; ?>
+                    <?php if (! empty($reservation['company_name'])): ?>
+                        <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold"><?= esc($reservation['company_name']) ?></span>
                     <?php endif; ?>
                     <?php if ($has_room_charge_posted): ?>
                         <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">

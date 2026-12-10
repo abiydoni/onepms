@@ -1189,4 +1189,8 @@ return [
     'cashier_remark_label'         => 'Cashier Remark',
     'res_edit_remarks'             => 'Edit Remarks',
     'res_remarks_saved_ok'         => 'Reservation remarks updated.',
+    'booking_type_label'           => 'Booking Type',
+    'all_booking_types'            => 'All Types (Personal & Group)',
+    'personal_type'                => 'Personal',
+    'group_type'                   => 'Group',
 ];

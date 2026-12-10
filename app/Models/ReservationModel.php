@@ -75,6 +75,13 @@ class ReservationModel extends PmsBaseModel
         if (! empty($filters['source'])) {
             $builder->where('r.source', $filters['source']);
         }
+        if ($tab !== 'group' && ! empty($filters['booking_type'])) {
+            if ($filters['booking_type'] === 'personal') {
+                $builder->where('r.is_group', 0);
+            } elseif ($filters['booking_type'] === 'group') {
+                $builder->where('r.is_group', 1);
+            }
+        }
         if (! empty($filters['date_from'])) {
             $builder->where('r.check_in_date >=', $filters['date_from']);
         }

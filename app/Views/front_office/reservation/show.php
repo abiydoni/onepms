@@ -112,7 +112,14 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-2">
         <div class="flex items-center justify-between">
             <span class="font-mono font-bold text-sm text-pms-primary"><?= esc($reservation['booking_code']) ?></span>
-            <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold <?= $sClass ?>"><?= esc($reservation['status']) ?></span>
+            <div class="flex items-center gap-1.5">
+                <?php if (! empty($reservation['is_group'])): ?>
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black"><?= esc(ld('App.group_type')) ?></span>
+                <?php else: ?>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold"><?= esc(ld('App.personal_type')) ?></span>
+                <?php endif; ?>
+                <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold <?= $sClass ?>"><?= esc($reservation['status']) ?></span>
+            </div>
         </div>
         <div class="flex justify-between text-slate-600">
             <span><?= ld('App.stay_dates') ?></span>
@@ -439,10 +446,27 @@
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
             </div>
-            <div>
-                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.group_name') ?></label>
-                <input type="text" name="group_name" value="<?= esc($reservation['group_name'] ?? '') ?>" placeholder="Nama Grup / Rombongan..."
-                       class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700"><?= ld('App.booking_type_label') ?></span>
+                    <div class="inline-flex items-center gap-3">
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input type="radio" name="is_group" value="0" <?= empty($reservation['is_group']) ? 'checked' : '' ?>
+                                   onchange="document.getElementById('res-edit-group-wrap').classList.add('hidden')">
+                            <span class="font-semibold text-slate-700"><?= ld('App.personal_type') ?></span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input type="radio" name="is_group" value="1" <?= ! empty($reservation['is_group']) ? 'checked' : '' ?>
+                                   onchange="document.getElementById('res-edit-group-wrap').classList.remove('hidden')">
+                            <span class="font-semibold text-indigo-700"><?= ld('App.group_type') ?></span>
+                        </label>
+                    </div>
+                </div>
+                <div id="res-edit-group-wrap" class="<?= empty($reservation['is_group']) ? 'hidden' : '' ?>">
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.group_name') ?></label>
+                    <input type="text" name="group_name" value="<?= esc($reservation['group_name'] ?? '') ?>" placeholder="Nama Grup / Rombongan..."
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                </div>
             </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.checkin_remark_label') ?></label>
