@@ -1219,4 +1219,6 @@ return [
     'wi_all_status_title'          => 'Matriks Status & Ketersediaan Semua Kamar',
     'wi_all_status_subtitle'       => 'Kamar hijau (VR) dapat langsung diklik untuk Check-In Walk-In; kamar VC/VD menunggu Housekeeping.',
     'close'                        => 'Tutup',
+    'err_res_folio_unposted'       => 'Tidak dapat Check-Out karena tagihan kamar pada Folio belum diposting / diselesaikan.',
+    'co_blocked_folio_hint'        => 'Saldo Folio harus 0 (lunas & seimbang) sebelum Check-Out.',
 ];

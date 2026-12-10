@@ -357,14 +357,22 @@ $tabDefs = [
                                                    class="px-2 py-1 rounded bg-pms-primary/10 text-pms-primary hover:bg-pms-primary hover:text-white text-[10px] font-bold transition-colors">
                                                     Folio
                                                 </a>
-                                                <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $r['id']) ?>" class="inline">
-                                                    <?= csrf_field() ?>
-                                                    <button type="button"
-                                                            onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
-                                                            class="px-2 py-1 rounded bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold">
-                                                        CO
+                                                <?php if (! empty($r['can_checkout'])): ?>
+                                                    <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $r['id']) ?>" class="inline">
+                                                        <?= csrf_field() ?>
+                                                        <button type="button"
+                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($r['booking_code'] . ' — RM ' . $r['room_numbers'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                                                                class="px-2 py-1 rounded bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold">
+                                                            CO
+                                                        </button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <button type="button" disabled
+                                                            title="<?= esc(ld('App.co_blocked_folio_hint')) ?>"
+                                                            class="px-2 py-1 rounded bg-slate-100 text-slate-400 border border-slate-200 text-[10px] font-bold cursor-not-allowed inline-flex items-center gap-0.5">
+                                                        <i class="cil-lock-locked text-[9px]"></i> CO
                                                     </button>
-                                                </form>
+                                                <?php endif; ?>
                                             <?php else: ?>
                                                 <a href="<?= base_url('front-office/folio/' . $r['id']) ?>"
                                                    class="px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-[10px] font-bold">

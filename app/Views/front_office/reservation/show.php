@@ -61,13 +61,21 @@
                class="px-3.5 py-2 rounded-xl bg-pms-primary text-white font-bold text-xs hover:opacity-90 flex items-center gap-1.5">
                 <i class="cil-wallet"></i> <?= ld('App.view_folio') ?>
             </a>
-            <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $reservation['id']) ?>"
-                  onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', html: '<b><?= esc($guestName, 'js') ?></b>', icon: 'warning', confirmText: '<?= esc(ld('App.yes_checkout'), 'js') ?>', confirmColor: '#ef4444', danger: true })">
-                <?= csrf_field() ?>
-                <button type="submit" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs hover:opacity-90 flex items-center gap-1.5">
-                    <i class="cil-account-logout"></i> <?= ld('App.process_checkout') ?>
+            <?php if (! empty($can_checkout)): ?>
+                <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $reservation['id']) ?>"
+                      onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', html: '<b><?= esc($guestName, 'js') ?></b>', icon: 'warning', confirmText: '<?= esc(ld('App.yes_checkout'), 'js') ?>', confirmColor: '#ef4444', danger: true })">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs hover:opacity-90 flex items-center gap-1.5">
+                        <i class="cil-account-logout"></i> <?= ld('App.process_checkout') ?>
+                    </button>
+                </form>
+            <?php else: ?>
+                <button type="button" disabled
+                        title="<?= esc(! empty($co_block_reason) ? $co_block_reason : ld('App.co_blocked_folio_hint')) ?>"
+                        class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 font-bold text-xs cursor-not-allowed flex items-center gap-1.5">
+                    <i class="cil-lock-locked"></i> <?= ld('App.process_checkout') ?>
                 </button>
-            </form>
+            <?php endif; ?>
         <?php elseif (in_array($reservation['status'], ['Cancelled', 'No-Show'], true)): ?>
             <form method="post" action="<?= base_url('front-office/reservation/restore/' . $reservation['id']) ?>"
                   onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_restore_title'), 'js') ?>', html: '<b><?= esc($reservation['booking_code'], 'js') ?></b>', icon: 'question', confirmText: '<?= esc(ld('App.yes_restore'), 'js') ?>', confirmColor: '#10b981' })">

@@ -153,7 +153,9 @@ class CheckInController extends BaseController
                 $r['nights']       = max(1, (int) round((strtotime($r['check_out_date']) - strtotime($r['check_in_date'])) / 86400));
                 $r['folio_debits'] = (float) ($ledgerMap[$rid]['debits'] ?? 0.0);
                 $r['folio_credits']= (float) ($ledgerMap[$rid]['credits'] ?? 0.0);
+                $r['folio_tx_cnt'] = (int) ($ledgerMap[$rid]['tx_count'] ?? 0);
                 $r['folio_balance']= round($r['folio_debits'] - $r['folio_credits'], 2);
+                $r['can_checkout'] = FolioModel::isFolioReadyForCheckOut($r['folio_debits'], $r['folio_credits'], $r['folio_tx_cnt'], (float) ($r['total_amount'] ?? 0));
 
                 $avgPrice         = (float) ($r['avg_price_per_night'] ?? 0);
                 $totalRoomNights  = max(1, $r['nights'] * max(1, (int) ($r['room_count'] ?? 1)));

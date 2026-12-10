@@ -134,11 +134,11 @@ class GroupCiController extends BaseController
             foreach ($groups as &$grp) {
                 $rid                 = (int) $grp['id'];
                 $grp['nights']       = max(1, (int) round((strtotime($grp['check_out_date']) - strtotime($grp['check_in_date'])) / 86400));
-                $debits              = $ledgerMap[$rid]['debits'] ?? 0.0;
-                $credits             = $ledgerMap[$rid]['credits'] ?? 0.0;
-                $grp['live_balance'] = $debits > 0
-                    ? round($debits - $credits, 2)
-                    : round((float) $grp['total_amount'] - $credits, 2);
+                $debits               = (float) ($ledgerMap[$rid]['debits'] ?? 0.0);
+                $credits              = (float) ($ledgerMap[$rid]['credits'] ?? 0.0);
+                $txCount              = (int) ($ledgerMap[$rid]['tx_count'] ?? 0);
+                $grp['live_balance']  = round($debits - $credits, 2);
+                $grp['can_checkout']  = FolioModel::isFolioReadyForCheckOut($debits, $credits, $txCount, (float) ($grp['total_amount'] ?? 0));
             }
             unset($grp);
         }
@@ -351,10 +351,10 @@ class GroupCiController extends BaseController
         }
 
         $folioModel = new FolioModel();
-        $fin        = $folioModel->recalculateReservationFinancials($reservationId);
-        if ($fin['debits'] > 0 && abs($fin['balance']) > 0.01) {
+        $coCheck    = $folioModel->checkOutEligibility($reservationId, $reservation);
+        if (! $coCheck['allowed']) {
             return redirect()->to('front-office/folio/' . $reservationId)
-                ->with('error', ld('App.err_res_unpaid_balance') . ' Rp ' . number_format($fin['balance'], 0, ',', '.'));
+                ->with('error', $coCheck['reason']);
         }
 
         $rooms = $this->resRoomModel->where('reservation_id', $reservationId)->findAll();

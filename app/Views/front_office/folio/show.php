@@ -43,14 +43,22 @@
     <?php endif; ?>
 
     <?php if ($reservation['status'] === 'Checked-In'): ?>
-        <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $reservation['id']) ?>" class="inline">
-            <?= csrf_field() ?>
-            <button type="button"
-                    onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($reservation['booking_code'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
-                    class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 font-bold text-xs inline-flex items-center gap-1.5">
-                <i class="cil-account-logout"></i> Check-Out
+        <?php if (! empty($can_checkout)): ?>
+            <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $reservation['id']) ?>" class="inline">
+                <?= csrf_field() ?>
+                <button type="button"
+                        onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc($reservation['booking_code'], 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                        class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 font-bold text-xs inline-flex items-center gap-1.5">
+                    <i class="cil-account-logout"></i> Check-Out
+                </button>
+            </form>
+        <?php else: ?>
+            <button type="button" disabled
+                    title="<?= esc(ld('App.co_blocked_folio_hint')) ?>"
+                    class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-not-allowed">
+                <i class="cil-lock-locked"></i> Check-Out
             </button>
-        </form>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 <?= $this->endSection() ?>

@@ -335,6 +335,7 @@ class ReservationController extends BaseController
         $roomTypes  = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
         $roomRates  = array_values(array_filter($this->roomRateModel->getFilteredRates([]), static fn ($r) => ! empty($r['is_active'])));
         $availMap   = $this->reservationModel->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
+        $coCheck    = (new \App\Models\FolioModel())->checkOutEligibility($id, $reservation);
 
         return view('front_office/reservation/show', array_merge($this->viewData, [
             'title'            => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
@@ -347,6 +348,8 @@ class ReservationController extends BaseController
             'room_rates'       => $roomRates,
             'availability_map' => $availMap,
             'booking_sources'  => ReservationModel::BOOKING_SOURCES,
+            'can_checkout'     => $coCheck['allowed'],
+            'co_block_reason'  => $coCheck['reason'],
         ]));
     }
 
@@ -708,33 +711,17 @@ class ReservationController extends BaseController
             return $this->respondResult(false, ld('App.err_res_cannot_checkout'), 'front-office/reservation/' . $id);
         }
 
-        // Zero Balance Check on Folio
-        $db = \Config\Database::connect();
-        $transactions = $db->table('pms_folios')
-            ->select('pms_transaction_types.type AS debit_credit, pms_folios.total_amount')
-            ->join('pms_transaction_types', 'pms_transaction_types.id = pms_folios.transaction_type_id')
-            ->where('pms_folios.reservation_id', $id)
-            ->where('pms_folios.deleted_at IS NULL')
-            ->get()
-            ->getResultArray();
-
-        $balance = 0.0;
-        foreach ($transactions as $t) {
-            if ($t['debit_credit'] === 'DEBIT') {
-                $balance += (float) $t['total_amount'];
-            } else {
-                $balance -= (float) $t['total_amount'];
-            }
-        }
-
-        if (abs($balance) > 0.01) {
+        // Zero & Settled Balance Check on Folio (0 balance required, and charges posted if non-complimentary)
+        $coCheck = (new \App\Models\FolioModel())->checkOutEligibility($id, $reservation);
+        if (! $coCheck['allowed']) {
             return $this->respondResult(
                 false,
-                ld('App.err_res_unpaid_balance') . ' Rp ' . number_format($balance, 0, ',', '.'),
+                $coCheck['reason'],
                 'front-office/reservation/' . $id
             );
         }
 
+        $db    = \Config\Database::connect();
         $rooms = $this->resRoomModel->where('reservation_id', $id)->findAll();
 
         $db->transStart();

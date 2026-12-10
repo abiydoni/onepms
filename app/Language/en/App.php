@@ -1203,4 +1203,6 @@ return [
     'wi_all_status_title'          => 'All Rooms Status & Availability Matrix',
     'wi_all_status_subtitle'       => 'Green (VR) rooms can be clicked directly for Walk-In Check-In; VC/VD rooms await Housekeeping.',
     'close'                        => 'Close',
+    'err_res_folio_unposted'       => 'Cannot Check-Out because room charges have not been posted and settled in the Folio yet.',
+    'co_blocked_folio_hint'        => 'Folio balance must be 0 (settled & balanced) before Check-Out.',
 ];

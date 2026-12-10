@@ -134,4 +134,62 @@ class FolioModel extends PmsBaseModel
 
         return $map;
     }
+
+    /**
+     * Determine whether a reservation's Folio is balanced at 0 and eligible for Check-Out.
+     */
+    public static function isFolioReadyForCheckOut(float $debits, float $credits, int $txCount, float $resTotal): bool
+    {
+        $balance = round($debits - $credits, 2);
+        if (abs($balance) > 0.01) {
+            return false;
+        }
+        if ($txCount === 0 && $resTotal > 0.01) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Server-side Folio Check-Out validation for a single reservation.
+     */
+    public function checkOutEligibility(int $reservationId, ?array $reservation = null): array
+    {
+        if (! function_exists('ld')) {
+            helper('setting');
+        }
+
+        $reservation ??= (new ReservationModel())->find($reservationId);
+        $ledger        = $this->getLedgerTotalsByReservations([$reservationId])[$reservationId]
+            ?? ['debits' => 0.0, 'credits' => 0.0, 'tx_count' => 0];
+
+        $debits   = (float) $ledger['debits'];
+        $credits  = (float) $ledger['credits'];
+        $txCount  = (int) $ledger['tx_count'];
+        $resTotal = (float) ($reservation['total_amount'] ?? 0);
+        $balance  = round($debits - $credits, 2);
+
+        if (abs($balance) > 0.01) {
+            return [
+                'allowed' => false,
+                'balance' => $balance,
+                'reason'  => ld('App.err_res_unpaid_balance') . ' Rp ' . number_format($balance, 0, ',', '.'),
+            ];
+        }
+
+        if ($txCount === 0 && $resTotal > 0.01) {
+            return [
+                'allowed' => false,
+                'balance' => $balance,
+                'reason'  => ld('App.err_res_folio_unposted'),
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'balance' => 0.0,
+            'reason'  => '',
+        ];
+    }
 }

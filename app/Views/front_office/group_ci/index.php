@@ -292,8 +292,16 @@ $tabs = [
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono">
                                         <div class="font-bold text-slate-800">Rp <?= number_format((float) $g['total_amount'], 0, ',', '.') ?></div>
-                                        <div class="text-[10px] font-bold <?= $bal > 0 ? 'text-rose-600' : 'text-emerald-600' ?>">
-                                            <?= $bal > 0 ? 'Bal: Rp ' . number_format($bal, 0, ',', '.') : esc(ld('App.ci_settled')) ?>
+                                        <div class="text-[10px] font-bold <?= $bal > 0 ? 'text-rose-600' : ($bal < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
+                                            <?php if ($bal > 0): ?>
+                                                Bal: +Rp <?= number_format($bal, 0, ',', '.') ?>
+                                            <?php elseif ($bal < 0): ?>
+                                                Bal: -Rp <?= number_format(abs($bal), 0, ',', '.') ?>
+                                            <?php elseif (! empty($g['can_checkout'])): ?>
+                                                <?= esc(ld('App.ci_settled')) ?>
+                                            <?php else: ?>
+                                                Unposted
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -319,14 +327,22 @@ $tabs = [
                                                    class="px-2.5 py-1.5 rounded-lg bg-pms-primary/10 text-pms-primary hover:bg-pms-primary hover:text-white text-[11px] font-bold">
                                                     <i class="cil-wallet mr-0.5"></i> Folio
                                                 </a>
-                                                <form method="post" action="<?= base_url('front-office/group-check-out/process/' . $g['id']) ?>" class="inline">
-                                                    <?= csrf_field() ?>
-                                                    <button type="button"
-                                                            onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc(ld('App.gci_confirm_checkout'), 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
-                                                            class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold">
-                                                        <i class="cil-account-logout mr-0.5"></i> Check-Out
+                                                <?php if (! empty($g['can_checkout'])): ?>
+                                                    <form method="post" action="<?= base_url('front-office/group-check-out/process/' . $g['id']) ?>" class="inline">
+                                                        <?= csrf_field() ?>
+                                                        <button type="button"
+                                                                onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.confirm_checkout_title'), 'js') ?>', '<?= esc(ld('App.gci_confirm_checkout'), 'js') ?>', '<?= esc(ld('App.yes_checkout'), 'js') ?>')"
+                                                                class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[11px] font-bold">
+                                                            <i class="cil-account-logout mr-0.5"></i> Check-Out
+                                                        </button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <button type="button" disabled
+                                                            title="<?= esc(ld('App.co_blocked_folio_hint')) ?>"
+                                                            class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[11px] font-bold cursor-not-allowed">
+                                                        <i class="cil-lock-locked mr-0.5"></i> Check-Out
                                                     </button>
-                                                </form>
+                                                <?php endif; ?>
                                             <?php else: ?>
                                                 <a href="<?= base_url('front-office/folio/' . $g['id']) ?>"
                                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">Folio</a>

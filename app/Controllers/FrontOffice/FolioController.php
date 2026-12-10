@@ -353,6 +353,7 @@ class FolioController extends BaseController
             'total_debits'           => round($totalDebits, 2),
             'total_credits'          => round($totalCredits, 2),
             'folio_balance'          => round($totalDebits - $totalCredits, 2),
+            'can_checkout'           => FolioModel::isFolioReadyForCheckOut($totalDebits, $totalCredits, count($transactions), (float) ($reservation['total_amount'] ?? 0)),
             'has_room_charge_posted' => $hasRoomChargePosted,
             'transactionTypes'       => $this->transactionTypeModel->where('type', 'DEBIT')->orderBy('name', 'ASC')->findAll(),
             'paymentTypes'           => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
