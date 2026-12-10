@@ -72,9 +72,10 @@ class CheckInController extends BaseController
             $targetStatus = $statusMap[$tab];
 
             $qb = $db->table('pms_reservations r')
-                ->select('r.*, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.is_blacklisted,
+                ->select('r.*, g.title AS guest_title, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.is_blacklisted, g.notes AS guest_notes, g.nationality, g.member_code,
                     (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count,
                     (SELECT COUNT(*) FROM pms_reservation_rooms rr1 WHERE rr1.reservation_id = r.id AND rr1.deleted_at IS NULL AND rr1.room_id IS NOT NULL) AS assigned_count,
+                    (SELECT AVG(rr9.price_per_night) FROM pms_reservation_rooms rr9 WHERE rr9.reservation_id = r.id AND rr9.deleted_at IS NULL) AS avg_price_per_night,
                     (SELECT GROUP_CONCAT(DISTINCT rm.room_number ORDER BY rm.room_number SEPARATOR ", ")
                         FROM pms_reservation_rooms rr2
                         JOIN pms_rooms rm ON rm.id = rr2.room_id
@@ -254,9 +255,11 @@ class CheckInController extends BaseController
         $checkOutDate = (string) $this->request->getPost('check_out_date');
         $roomRateId   = (int) $this->request->getPost('room_rate_id');
         $roomId       = (int) $this->request->getPost('room_id');
-        $adults       = max(1, (int) $this->request->getPost('adults'));
-        $children     = max(0, (int) $this->request->getPost('children'));
-        $specialReq   = trim((string) $this->request->getPost('special_requests'));
+        $adults        = max(1, (int) $this->request->getPost('adults'));
+        $children      = max(0, (int) $this->request->getPost('children'));
+        $source        = trim((string) $this->request->getPost('source')) ?: 'Walk-in';
+        $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
+        $specialReq    = trim((string) $this->request->getPost('special_requests'));
         $postRoomChg  = (int) $this->request->getPost('post_room_charge') === 1;
         $depositAmt   = max(0.0, (float) $this->request->getPost('deposit_amount'));
         $paymentTypeId = (int) $this->request->getPost('payment_type_id');
@@ -330,7 +333,8 @@ class CheckInController extends BaseController
             'booking_code'     => $bookingCode,
             'guest_id'         => $guestId,
             'is_group'         => 0,
-            'source'           => 'Walk-in',
+            'company_name'     => $companyName,
+            'source'           => $source,
             'status'           => 'Checked-In',
             'check_in_date'    => $checkInDate,
             'check_out_date'   => $checkOutDate,

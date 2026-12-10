@@ -71,29 +71,60 @@ $tabDefs = [
         <!-- Folios Table -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-50 border-b border-slate-200">
-                        <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                            <th class="px-4 py-3"><?= esc(ld('App.booking_code')) ?></th>
-                            <th class="px-4 py-3"><?= esc(ld('App.guest_name')) ?></th>
-                            <th class="px-4 py-3"><?= esc(ld('App.assigned_room')) ?></th>
-                            <th class="px-4 py-3"><?= esc(ld('App.check_in_col')) ?></th>
-                            <th class="px-4 py-3"><?= esc(ld('App.check_out_col')) ?></th>
-                            <th class="px-4 py-3 text-center"><?= esc(ld('App.status')) ?></th>
-                            <th class="px-4 py-3 text-right"><?= esc(ld('App.folio_posted_charges')) ?></th>
-                            <th class="px-4 py-3 text-right"><?= esc(ld('App.paid_amount')) ?></th>
-                            <th class="px-4 py-3 text-right"><?= esc(ld('App.balance_amount')) ?></th>
-                            <th class="px-4 py-3 text-right"><?= esc(ld('App.actions')) ?></th>
+                <table class="w-full text-left border-collapse border border-slate-200 text-[11px]">
+                    <thead>
+                        <tr class="bg-slate-100 border-b border-slate-300 text-[10px] font-bold text-slate-600 uppercase tracking-tight">
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-14"><?= esc(ld('App.pms_col_legend')) ?></th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[180px]">
+                                <div class="text-slate-800"><?= esc(ld('App.guest_name')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_checkin_remark')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-20">
+                                <div class="text-slate-800"><?= esc(ld('App.room_short')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_type')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-1.5 border-r border-slate-200 text-center w-10">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_s')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_in')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_nights_stays')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_out')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_pax_child')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[115px]">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_source_via')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.booking_code')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 min-w-[175px]">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_company_group')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_cashier_remark')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-center w-24">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_folio')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.status')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-right w-24">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_rate_code')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_rate_night')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 border-r border-slate-200 text-right w-28">
+                                <div class="text-slate-800"><?= esc(ld('App.pms_col_balance_disc')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.paid_amount')) ?></div>
+                            </th>
+                            <th class="py-1.5 px-2 text-right w-28"><?= esc(ld('App.actions')) ?></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 text-xs">
+                    <tbody class="divide-y divide-slate-200">
                         <?php if (empty($folios)): ?>
                             <tr>
-                                <td colspan="10" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.cashier_empty_folios')) ?></td>
+                                <td colspan="12" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.cashier_empty_folios')) ?></td>
                             </tr>
                         <?php else: ?>
                             <?php $todayDate = date('Y-m-d'); ?>
-                            <?php foreach ($folios as $f): ?>
+                            <?php foreach ($folios as $idx => $f): ?>
                                 <?php
                                 $stBadge = match ($f['status'] ?? '') {
                                     'Checked-In'  => 'bg-emerald-100 text-emerald-700',
@@ -102,85 +133,157 @@ $tabDefs = [
                                     'Cancelled'   => 'bg-rose-100 text-rose-700',
                                     default       => 'bg-slate-100 text-slate-600',
                                 };
+                                $rmStatusCode  = strtoupper((string) ($f['room_status_code'] ?? ''));
+                                $rmStatusBadge = match ($rmStatusCode) {
+                                    'OD'  => 'bg-indigo-700 text-white',
+                                    'OC'  => 'bg-blue-700 text-white',
+                                    'OR'  => 'bg-amber-600 text-white',
+                                    'VR'  => 'bg-emerald-600 text-white',
+                                    'VC'  => 'bg-sky-500 text-white',
+                                    'VD'  => 'bg-blue-600 text-white',
+                                    'OOO' => 'bg-rose-600 text-white',
+                                    default => 'bg-slate-600 text-white',
+                                };
+                                $guestName   = trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
                                 $bal         = (float) ($f['live_balance'] ?? 0);
+                                $paid        = (float) ($f['folio_credits'] ?? 0);
+                                $discAmt     = (float) ($f['discount_amount'] ?? 0);
+                                $avgRate     = (float) ($f['avg_price_per_night'] ?? 0);
                                 $isCiToday   = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') === $todayDate);
                                 $isCiOverdue = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') < $todayDate);
                                 $isCoToday   = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') === $todayDate);
                                 $isCoOverdue = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') < $todayDate);
+                                $rowStripe   = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+                                $companyLine = ! empty($f['company_name']) ? $f['company_name'] : (! empty($f['group_name']) ? $f['group_name'] : ld('App.pms_individual_label'));
+                                $remarkParts = array_filter([
+                                    $f['special_requests'] ?? '',
+                                    ! empty($f['guest_phone']) ? 'Tel: ' . $f['guest_phone'] : '',
+                                ]);
+                                $ciRemark    = implode(' | ', $remarkParts);
+                                $cashRemark  = trim((string) ($f['guest_notes'] ?? ''));
+                                $statusLabel = (($f['status'] ?? '') === 'Checked-In') ? ld('App.pms_inhouse_label') : ($f['status'] ?? '');
                                 ?>
-                                <tr class="hover:bg-slate-50/80 transition-colors">
-                                    <td class="px-4 py-3 whitespace-nowrap">
-                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>"
-                                           class="font-mono font-black text-pms-primary hover:underline">
+                                <tr class="<?= $rowStripe ?> hover:bg-blue-50/50 transition-colors align-top">
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                        <div class="inline-flex items-center justify-center gap-0.5 text-[11px]">
+                                            <?php if (! empty($f['is_group'])): ?>
+                                                <span class="px-1 rounded bg-indigo-600 text-white font-black text-[9px]" title="Group">G</span>
+                                            <?php endif; ?>
+                                            <?php if (($f['guest_type'] ?? '') === 'VIP'): ?>
+                                                <span class="px-1 rounded bg-amber-400 text-slate-900 font-black text-[9px]" title="VIP">V</span>
+                                            <?php endif; ?>
+                                            <?php if (empty($f['is_group']) && ($f['guest_type'] ?? '') !== 'VIP'): ?>
+                                                <i class="cil-user text-slate-400"></i>
+                                            <?php endif; ?>
+                                            <?php if (! empty($f['special_requests'])): ?>
+                                                <i class="cil-comment-square text-sky-600" title="<?= esc($f['special_requests']) ?>"></i>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                    <td class="py-1.5 px-2 border-r border-slate-200">
+                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-bold text-slate-900 hover:text-pms-primary hover:underline block leading-tight">
+                                            <?= esc($guestName) ?>
+                                        </a>
+                                        <div class="text-[10px] text-slate-500 truncate max-w-[220px] leading-tight mt-0.5" title="<?= esc($ciRemark) ?>">
+                                            <?= esc($ciRemark ?: '—') ?>
+                                        </div>
+                                    </td>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                        <div class="font-mono font-bold text-slate-900 leading-tight"><?= esc($f['room_numbers'] ?: '—') ?></div>
+                                        <div class="text-[10px] text-slate-500 uppercase leading-tight mt-0.5"><?= esc($f['room_type_codes'] ?: ((int) ($f['room_count'] ?? 0) . ' ' . ld('App.rooms_unit'))) ?></div>
+                                    </td>
+                                    <td class="py-1.5 px-1 border-r border-slate-200 text-center align-bottom whitespace-nowrap">
+                                        <?php if ($rmStatusCode !== ''): ?>
+                                            <span class="inline-block px-1 py-0.5 rounded text-[9px] font-black leading-none <?= $rmStatusBadge ?>">
+                                                <?= esc($rmStatusCode) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-[10px] text-slate-300">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                        <?php if ($isCiToday): ?>
+                                            <div class="px-1.5 py-0.5 rounded bg-amber-300 text-slate-900 font-black text-[10px] leading-tight">
+                                                <?= esc(ld('App.today')) ?>
+                                            </div>
+                                        <?php elseif ($isCiOverdue): ?>
+                                            <div class="px-1.5 py-0.5 rounded bg-rose-500 text-white font-black text-[10px] leading-tight" title="<?= esc(ld('App.overdue_badge')) ?>">
+                                                <?= date('d-M-y', strtotime($f['check_in_date'])) ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <div class="font-bold text-slate-800 leading-tight"><?= date('d-M-y', strtotime($f['check_in_date'])) ?></div>
+                                        <?php endif; ?>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">
+                                            <?= (int) ($f['nights'] ?? 0) ?> <?= esc(ld('App.days_unit')) ?>
+                                        </div>
+                                    </td>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                        <?php if ($isCoToday): ?>
+                                            <div class="px-1.5 py-0.5 rounded bg-cyan-300 text-slate-900 font-black text-[10px] leading-tight">
+                                                <?= esc(ld('App.today')) ?>
+                                            </div>
+                                        <?php elseif ($isCoOverdue): ?>
+                                            <div class="px-1.5 py-0.5 rounded bg-rose-500 text-white font-black text-[10px] leading-tight" title="<?= esc(ld('App.overdue_badge')) ?>">
+                                                <?= date('d-M-y', strtotime($f['check_out_date'])) ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <div class="font-bold text-slate-800 leading-tight"><?= date('d-M-y', strtotime($f['check_out_date'])) ?></div>
+                                        <?php endif; ?>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">
+                                            <?= (int) ($f['adults'] ?? 1) ?><?= (int) ($f['children'] ?? 0) > 0 ? ' / ' . (int) $f['children'] : '' ?>
+                                        </div>
+                                    </td>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 whitespace-nowrap">
+                                        <div class="font-bold text-sky-700 leading-tight uppercase text-[10px]">
+                                            <?= esc($f['source'] ?: 'Direct') ?>
+                                        </div>
+                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-mono text-[10px] text-slate-500 hover:text-pms-primary hover:underline block leading-tight mt-0.5">
                                             <?= esc($f['booking_code']) ?>
                                         </a>
-                                        <?php if ((int) ($f['is_group'] ?? 0) === 1): ?>
-                                            <div class="mt-0.5"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-black">GROUP</span></div>
-                                        <?php endif; ?>
                                     </td>
-                                    <td class="px-4 py-3">
-                                        <div class="font-bold text-slate-800">
-                                            <?= esc(trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? ''))) ?>
-                                        </div>
-                                        <?php if (! empty($f['group_name'])): ?>
-                                            <div class="text-[11px] text-indigo-600 font-semibold"><?= esc($f['group_name']) ?></div>
-                                        <?php elseif (! empty($f['company_name'])): ?>
-                                            <div class="text-[11px] text-slate-400"><?= esc($f['company_name']) ?></div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap">
-                                        <div class="font-bold text-slate-800"><?= esc($f['room_numbers'] ?: '-') ?></div>
-                                        <div class="text-[10px] text-slate-400"><?= esc($f['room_type_codes'] ?: '-') ?> (<?= (int) $f['room_count'] ?>)</div>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap font-medium">
-                                        <div class="text-emerald-700 font-semibold"><?= date('d M Y', strtotime($f['check_in_date'])) ?></div>
-                                        <?php if ($isCiToday || $isCiOverdue): ?>
-                                        <div class="mt-0.5">
-                                            <?php if ($isCiToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_badge')) ?></span>
-                                            <?php elseif ($isCiOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_badge')) ?></span>
+                                    <td class="py-1.5 px-2 border-r border-slate-200">
+                                        <div class="font-bold text-slate-800 uppercase leading-tight truncate max-w-[200px]" title="<?= esc($companyLine) ?>">
+                                            <?= esc($companyLine) ?>
+                                            <?php if (! empty($f['group_name']) && ! empty($f['company_name']) && $f['group_name'] !== $f['company_name']): ?>
+                                                <span class="text-indigo-600 font-semibold">(<?= esc($f['group_name']) ?>)</span>
                                             <?php endif; ?>
                                         </div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-slate-600 font-medium">
-                                        <div><?= date('d M Y', strtotime($f['check_out_date'])) ?></div>
-                                        <?php if ($isCoToday || $isCoOverdue): ?>
-                                        <div class="mt-0.5">
-                                            <?php if ($isCoToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_badge')) ?></span>
-                                            <?php elseif ($isCoOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_badge')) ?></span>
-                                            <?php endif; ?>
+                                        <div class="text-[10px] text-slate-500 truncate max-w-[200px] leading-tight mt-0.5" title="<?= esc($cashRemark) ?>">
+                                            <?= esc($cashRemark ?: '—') ?>
                                         </div>
-                                        <?php endif; ?>
                                     </td>
-                                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black <?= $stBadge ?>">
-                                            <?= esc($f['status']) ?>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
+                                        <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-mono font-bold text-slate-700 hover:text-pms-primary hover:underline block leading-tight">
+                                            #<?= (int) $f['id'] ?>
+                                        </a>
+                                        <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold leading-tight <?= $stBadge ?>">
+                                            <?= esc($statusLabel) ?>
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-bold text-slate-700">
-                                        Rp <?= number_format((float) ($f['folio_debits'] > 0 ? $f['folio_debits'] : $f['total_amount']), 0, ',', '.') ?>
-                                        <?php if ((float) $f['folio_debits'] <= 0): ?>
-                                            <div class="text-[9px] text-amber-600 font-sans">Est.</div>
-                                        <?php endif; ?>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap">
+                                        <div class="font-bold text-slate-800 leading-tight uppercase">
+                                            <?= esc($f['rate_codes'] ?: '—') ?>
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 font-mono leading-tight mt-0.5">
+                                            <?= $avgRate > 0 ? number_format($avgRate, 0, ',', '.') : '—' ?>
+                                        </div>
                                     </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-bold text-emerald-600">
-                                        Rp <?= number_format((float) $f['folio_credits'], 0, ',', '.') ?>
+                                    <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap font-mono">
+                                        <div class="font-black leading-tight <?= $bal > 0 ? 'text-rose-600' : ($bal < 0 ? 'text-sky-700' : 'text-emerald-600') ?>">
+                                            <?= $bal != 0 ? number_format($bal, 0, ',', '.') : '-' ?>
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">
+                                            <?= $paid > 0 ? 'Paid ' . number_format($paid, 0, ',', '.') : ($discAmt > 0 ? 'Disc ' . number_format($discAmt, 0, ',', '.') : ((float) ($f['folio_debits'] ?? 0) <= 0 ? 'Est. ' . number_format((float) ($f['total_amount'] ?? 0), 0, ',', '.') : '-')) ?>
+                                        </div>
                                     </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-black <?= $bal > 0 ? 'text-rose-600' : 'text-emerald-600' ?>">
-                                        Rp <?= number_format($bal, 0, ',', '.') ?>
-                                    </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap">
-                                        <div class="inline-flex items-center gap-1.5">
+                                    <td class="py-1.5 px-2 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center gap-1">
                                             <a href="<?= base_url('front-office/folio/' . $f['id']) ?>"
-                                               class="px-3 py-1.5 rounded-lg pms-gradient text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-sm hover:opacity-95">
+                                               class="px-2.5 py-1 rounded pms-gradient text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-sm hover:opacity-95">
                                                 <i class="cil-wallet"></i> <?= esc(ld('App.cashier_open_folio')) ?>
                                             </a>
                                             <a href="<?= base_url('front-office/folio/invoice/' . $f['id']) ?>" target="_blank"
-                                               class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs"
+                                               class="p-1 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 text-[11px]"
                                                title="<?= esc(ld('App.cashier_print_invoice')) ?>">
                                                 <i class="cil-print"></i>
                                             </a>

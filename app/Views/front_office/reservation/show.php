@@ -122,6 +122,12 @@
             <span><?= ld('App.booking_source') ?></span>
             <b class="text-slate-800"><?= esc($reservation['source']) ?></b>
         </div>
+        <?php if (! empty($reservation['company_name'])): ?>
+        <div class="flex justify-between text-slate-600">
+            <span><?= ld('App.company_name') ?></span>
+            <b class="text-slate-800"><?= esc($reservation['company_name']) ?></b>
+        </div>
+        <?php endif; ?>
         <div class="flex justify-between text-slate-600">
             <span><?= ld('App.pax_col') ?></span>
             <b class="text-slate-800"><?= (int) $reservation['adults'] ?> <?= ld('App.adults') ?> / <?= (int) $reservation['children'] ?> <?= ld('App.children') ?></b>

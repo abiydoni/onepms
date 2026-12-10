@@ -75,8 +75,9 @@ class FolioController extends BaseController
 
         if (in_array($tab, ['inhouse', 'out', 'group', 'find'], true)) {
             $qb = $db->table('pms_reservations r')
-                ->select('r.*, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type,
+                ->select('r.*, g.title AS guest_title, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.notes AS guest_notes,
                     (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count,
+                    (SELECT AVG(rr9.price_per_night) FROM pms_reservation_rooms rr9 WHERE rr9.reservation_id = r.id AND rr9.deleted_at IS NULL) AS avg_price_per_night,
                     (SELECT GROUP_CONCAT(DISTINCT rm.room_number ORDER BY rm.room_number SEPARATOR ", ")
                         FROM pms_reservation_rooms rr1
                         JOIN pms_rooms rm ON rm.id = rr1.room_id
@@ -84,7 +85,16 @@ class FolioController extends BaseController
                     (SELECT GROUP_CONCAT(DISTINCT rt.code ORDER BY rt.code SEPARATOR ", ")
                         FROM pms_reservation_rooms rr2
                         JOIN pms_room_types rt ON rt.id = rr2.room_type_id
-                        WHERE rr2.reservation_id = r.id AND rr2.deleted_at IS NULL) AS room_type_codes')
+                        WHERE rr2.reservation_id = r.id AND rr2.deleted_at IS NULL) AS room_type_codes,
+                    (SELECT GROUP_CONCAT(DISTINCT rate.code ORDER BY rate.code SEPARATOR ", ")
+                        FROM pms_reservation_rooms rr3
+                        JOIN pms_room_rates rate ON rate.id = rr3.room_rate_id
+                        WHERE rr3.reservation_id = r.id AND rr3.deleted_at IS NULL) AS rate_codes,
+                    (SELECT rs.code FROM pms_reservation_rooms rr4
+                        JOIN pms_rooms rm4 ON rm4.id = rr4.room_id
+                        JOIN pms_room_statuses rs ON rs.id = rm4.status_id
+                        WHERE rr4.reservation_id = r.id AND rr4.deleted_at IS NULL AND rr4.room_id IS NOT NULL
+                        LIMIT 1) AS room_status_code')
                 ->join('pms_guests g', 'g.id = r.guest_id', 'left')
                 ->where('r.deleted_at', null);
 

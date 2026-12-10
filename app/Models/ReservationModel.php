@@ -48,7 +48,7 @@ class ReservationModel extends PmsBaseModel
     public function getDetailedReservations(array $filters = []): array
     {
         $builder = $this->db->table('pms_reservations r')
-            ->select('r.*, g.title AS guest_title, g.first_name, g.last_name, g.phone, g.email, g.guest_type, g.is_blacklisted, b.code AS branch_code, b.name AS branch_name')
+            ->select('r.*, g.title AS guest_title, g.first_name, g.last_name, g.phone, g.email, g.guest_type, g.is_blacklisted, g.notes AS guest_notes, g.nationality, g.member_code, b.code AS branch_code, b.name AS branch_name')
             ->join('pms_guests g', 'g.id = r.guest_id', 'left')
             ->join('pms_branches b', 'b.id = r.branch_id AND b.deleted_at IS NULL', 'left')
             ->where('r.deleted_at', null);
@@ -98,9 +98,11 @@ class ReservationModel extends PmsBaseModel
 
         $resIds   = array_column($rows, 'id');
         $roomRows = $this->db->table('pms_reservation_rooms rr')
-            ->select('rr.reservation_id, rr.room_id, rm.room_number, rt.code AS rt_code, rt.name AS rt_name')
+            ->select('rr.reservation_id, rr.room_id, rr.price_per_night, rm.room_number, rs.code AS room_status_code, rs.color AS room_status_color, rt.code AS rt_code, rt.name AS rt_name, rate.code AS rate_code')
             ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
+            ->join('pms_room_statuses rs', 'rs.id = rm.status_id', 'left')
             ->join('pms_room_types rt', 'rt.id = rr.room_type_id', 'left')
+            ->join('pms_room_rates rate', 'rate.id = rr.room_rate_id', 'left')
             ->where('rr.deleted_at', null)
             ->whereIn('rr.reservation_id', $resIds)
             ->get()
@@ -115,14 +117,31 @@ class ReservationModel extends PmsBaseModel
             }
             if (! empty($rm['rt_code'])) {
                 $roomMap[$rid]['types'][$rm['rt_code']] = ($roomMap[$rid]['types'][$rm['rt_code']] ?? 0) + 1;
+                $roomMap[$rid]['type_codes'][$rm['rt_code']] = true;
+            }
+            if (! empty($rm['room_status_code']) && empty($roomMap[$rid]['room_status_code'])) {
+                $roomMap[$rid]['room_status_code']  = $rm['room_status_code'];
+                $roomMap[$rid]['room_status_color'] = $rm['room_status_color'] ?? 'slate';
+            }
+            if (! empty($rm['rate_code'])) {
+                $roomMap[$rid]['rate_codes'][$rm['rate_code']] = true;
+            }
+            if ((float) ($rm['price_per_night'] ?? 0) > 0) {
+                $roomMap[$rid]['prices'][] = (float) $rm['price_per_night'];
             }
         }
 
         foreach ($rows as &$r) {
             $id = (int) $r['id'];
-            $r['room_count']   = $roomMap[$id]['count'] ?? 0;
-            $r['room_numbers'] = $roomMap[$id]['numbers'] ?? [];
-            $typeParts         = [];
+            $r['room_count']          = $roomMap[$id]['count'] ?? 0;
+            $r['room_numbers']        = $roomMap[$id]['numbers'] ?? [];
+            $r['room_type_codes']     = implode(', ', array_keys($roomMap[$id]['type_codes'] ?? []));
+            $r['room_status_code']    = $roomMap[$id]['room_status_code'] ?? null;
+            $r['room_status_color']   = $roomMap[$id]['room_status_color'] ?? 'slate';
+            $r['rate_codes']          = implode(', ', array_keys($roomMap[$id]['rate_codes'] ?? []));
+            $prices                   = $roomMap[$id]['prices'] ?? [];
+            $r['avg_price_per_night'] = ! empty($prices) ? (array_sum($prices) / count($prices)) : 0.0;
+            $typeParts                = [];
             foreach ($roomMap[$id]['types'] ?? [] as $code => $cnt) {
                 $typeParts[] = $cnt > 1 ? "{$cnt}× {$code}" : $code;
             }

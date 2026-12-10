@@ -82,27 +82,22 @@
                            class="w-4 h-4 rounded accent-indigo-600">
                     <span><?= ld('App.group_booking_toggle') ?></span>
                 </label>
-                <div id="res-group-fields" class="<?= ! empty($is_group) ? 'grid' : 'hidden' ?> grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div id="res-group-fields" class="<?= ! empty($is_group) ? 'grid' : 'hidden' ?> grid-cols-1 gap-3 pt-1">
                     <div>
                         <label class="block text-[11px] font-bold text-slate-600 mb-1"><?= ld('App.group_name') ?></label>
                         <input type="text" name="group_name" placeholder="Rombongan Raker Kemenkes"
-                               class="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
-                        <input type="text" name="company_name" placeholder="PT / Instansi"
                                class="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-white">
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 2. Stay Dates & Source -->
+        <!-- 2. Stay Dates, Source & Company -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3.5 text-xs">
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-100 pb-2.5">
                 <i class="cil-calendar mr-1.5 text-pms-primary"></i>2. <?= ld('App.stay_dates') ?> &amp; <?= ld('App.booking_source') ?>
             </h3>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.check_in_date') ?> <span class="text-rose-500">*</span></label>
                     <input type="date" name="check_in_date" id="res-ci" value="<?= date('Y-m-d') ?>" required onchange="onResDatesChange()"
@@ -119,11 +114,20 @@
                         <option value="Walk-in">Walk-in</option>
                         <option value="Direct">Direct / Phone</option>
                         <option value="WhatsApp">WhatsApp</option>
-                        <option value="OTA">OTA (Traveloka / Agoda / Booking)</option>
+                        <option value="Traveloka">Traveloka</option>
+                        <option value="Agoda">Agoda</option>
+                        <option value="Booking.com">Booking.com</option>
+                        <option value="Tiket.com">Tiket.com</option>
+                        <option value="Trip.com">Trip.com</option>
                         <option value="Corporate">Corporate</option>
                         <option value="Travel Agent">Travel Agent</option>
                         <option value="Website">Website</option>
                     </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
+                    <input type="text" name="company_name" placeholder="PT / Instansi / Travel..."
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.branch') ?></label>
