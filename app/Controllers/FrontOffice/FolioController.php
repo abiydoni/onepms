@@ -675,13 +675,12 @@ class FolioController extends BaseController
         }
 
         $specialReq = trim((string) $this->request->getPost('special_requests'));
-        $checkinRem = trim((string) $this->request->getPost('checkin_remark'));
         $cashierRem = trim((string) $this->request->getPost('cashier_remark'));
         $guestNotes = trim((string) $this->request->getPost('guest_notes'));
 
+        // Check In Remark is set at Check-In/Reservation stage and intentionally locked from Folio edits.
         $this->reservationModel->update($reservationId, [
             'special_requests' => $specialReq !== '' ? $specialReq : null,
-            'checkin_remark'   => $checkinRem !== '' ? $checkinRem : null,
             'cashier_remark'   => $cashierRem !== '' ? $cashierRem : null,
         ]);
 
