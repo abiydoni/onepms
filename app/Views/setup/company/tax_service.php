@@ -44,6 +44,40 @@
 </div>
 <?php endif; ?>
 
+<!-- Pengaturan Umum: General Include / Exclude (Berlaku untuk semua item: Room, F&B, Laundry, Venue, dll.) -->
+<div class="mb-4 rounded-2xl border p-4 shadow-sm <?= ! empty($global_tax_inclusive) ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200/80' ?>">
+    <form method="post" action="<?= base_url('setup/tax-service/global-mode') ?>" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <?= csrf_field() ?>
+        <div class="space-y-1">
+            <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold <?= ! empty($global_tax_inclusive) ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600' ?>">
+                    <i class="cil-settings"></i>
+                </span>
+                <h3 class="font-bold text-slate-800 text-sm"><?= ld('App.global_tax_title') ?></h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= ! empty($global_tax_inclusive) ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800' ?>">
+                    <?= ! empty($global_tax_inclusive) ? ld('App.global_tax_badge_on') : ld('App.global_tax_badge_off') ?>
+                </span>
+            </div>
+            <p class="text-xs text-slate-600 max-w-3xl"><?= ld('App.global_tax_desc') ?></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 cursor-pointer text-xs font-bold text-slate-700 shadow-sm">
+                <input type="checkbox" name="global_tax_inclusive" value="1" <?= ! empty($global_tax_inclusive) ? 'checked' : '' ?>
+                       class="w-4 h-4 rounded accent-emerald-600">
+                <span><?= ld('App.global_tax_toggle_label') ?></span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                <input type="checkbox" name="sync_all_items" value="1" class="w-3.5 h-3.5 rounded accent-pms-primary">
+                <span><?= ld('App.global_tax_sync_items') ?></span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-pms-primary text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5 shadow-sm">
+                <i class="cil-check"></i> <?= ld('App.save') ?>
+            </button>
+        </div>
+    </form>
+</div>
+
 <!-- Clean Row Table -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden mb-4">
     <div class="overflow-x-auto">
@@ -74,10 +108,11 @@
                         'FEE'     => 'bg-amber-50 text-amber-700',
                     ];
                     $scopeLabels = [
-                        'ALL'   => ld('App.scope_all'),
-                        'ROOM'  => ld('App.scope_room'),
-                        'FNB'   => ld('App.scope_fnb'),
-                        'OTHER' => ld('App.scope_other'),
+                        'ALL'     => ld('App.scope_all'),
+                        'ROOM'    => ld('App.scope_room'),
+                        'FNB'     => ld('App.scope_fnb'),
+                        'LAUNDRY' => ld('App.scope_laundry'),
+                        'OTHER'   => ld('App.scope_other'),
                     ];
                 ?>
                 <?php foreach ($taxes as $t): ?>
@@ -218,6 +253,7 @@
                         <option value="ALL"><?= ld('App.scope_all') ?></option>
                         <option value="ROOM"><?= ld('App.scope_room') ?></option>
                         <option value="FNB"><?= ld('App.scope_fnb') ?></option>
+                        <option value="LAUNDRY"><?= ld('App.scope_laundry') ?></option>
                         <option value="OTHER"><?= ld('App.scope_other') ?></option>
                     </select>
                 </div>

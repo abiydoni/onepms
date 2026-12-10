@@ -48,6 +48,13 @@
 </div>
 <?php endif; ?>
 
+<?php if (! empty($global_tax_inclusive)): ?>
+<div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+    <span class="flex items-center gap-2"><i class="cil-check-circle text-base"></i> <?= ld('App.global_tax_banner_active') ?></span>
+    <a href="<?= base_url('setup/tax-service') ?>" class="underline font-bold hover:text-emerald-950"><?= ld('App.tax_service_setup') ?> &rarr;</a>
+</div>
+<?php endif; ?>
+
 <!-- Category Filter Pills -->
 <div class="mb-4 flex flex-wrap items-center gap-2">
     <a href="<?= base_url('setup/extra-charge') ?>"
@@ -110,10 +117,14 @@
                         <?= $unitLabels[$ec['charge_unit']] ?? $ec['charge_unit'] ?>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
-                        <?php if (! empty($ec['is_taxable'])): ?>
-                            <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold"><?= ld('App.taxable_badge') ?></span>
-                        <?php else: ?>
+                        <?php if (empty($ec['is_taxable'])): ?>
                             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
+                        <?php elseif (! empty($ec['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                <?= ! empty($ec['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?>
+                            </span>
+                        <?php else: ?>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
                         <?php endif; ?>
                         <?php if (! empty($ec['tx_code'])): ?>
                             <div class="text-[10px] font-mono text-slate-400 mt-0.5"><?= esc($ec['tx_code']) ?></div>
@@ -227,11 +238,16 @@
                 </div>
                 <div class="sm:col-span-1 flex items-end">
                     <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700 w-full">
-                        <input type="checkbox" name="is_taxable" id="ec-taxable" value="1" class="w-4 h-4 rounded accent-pms-primary">
+                        <input type="checkbox" name="is_taxable" id="ec-taxable" value="1" onchange="syncExtraChargeTaxBoxes()" class="w-4 h-4 rounded accent-pms-primary">
                         <span><?= ld('App.taxable_badge') ?></span>
                     </label>
                 </div>
             </div>
+
+            <label id="ec-inclusive-wrap" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" name="is_tax_inclusive" id="ec-inclusive" value="1" class="w-4 h-4 rounded accent-emerald-600">
+                <span><?= ld('App.tax_inclusive_nett') ?></span>
+            </label>
 
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.tx_type_mapping_opt') ?></label>
@@ -261,6 +277,17 @@
 
 <?= $this->section('scripts') ?>
 <script>
+var pmsGlobalTaxIncl = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+
+function syncExtraChargeTaxBoxes() {
+    var taxable = document.getElementById('ec-taxable');
+    var incl    = document.getElementById('ec-inclusive');
+    var wrap    = document.getElementById('ec-inclusive-wrap');
+    if (!taxable || !incl || !wrap) return;
+    incl.disabled = !taxable.checked;
+    wrap.classList.toggle('opacity-50', !taxable.checked);
+}
+
 function openExtraChargeModal(ec) {
     var form = document.getElementById('ec-form');
     if (!form) return;
@@ -276,19 +303,22 @@ function openExtraChargeModal(ec) {
         document.getElementById('ec-unit').value      = ec.charge_unit || 'per_item';
         document.getElementById('ec-sort').value      = ec.sort_order || 0;
         document.getElementById('ec-active').value    = parseInt(ec.is_active) === 1 ? '1' : '0';
-        document.getElementById('ec-taxable').checked = parseInt(ec.is_taxable || 0) === 1;
+        document.getElementById('ec-taxable').checked   = parseInt(ec.is_taxable || 0) === 1;
+        document.getElementById('ec-inclusive').checked = parseInt(ec.is_tax_inclusive || 0) === 1;
         document.getElementById('ec-tx').value        = ec.transaction_type_id || '';
         document.getElementById('ec-desc').value      = ec.description || '';
     } else {
         form.action = '<?= base_url('setup/extra-charge/store') ?>';
         document.getElementById('ec-modal-title').innerHTML = '<i class="cil-library-add mr-1.5"></i><?= esc(ld('App.add_extra_charge'), 'js') ?>';
-        document.getElementById('ec-cat').value       = 'room';
-        document.getElementById('ec-unit').value      = 'per_item';
-        document.getElementById('ec-sort').value      = 1;
-        document.getElementById('ec-active').value    = '1';
-        document.getElementById('ec-taxable').checked = true;
+        document.getElementById('ec-cat').value         = 'room';
+        document.getElementById('ec-unit').value        = 'per_item';
+        document.getElementById('ec-sort').value        = 1;
+        document.getElementById('ec-active').value      = '1';
+        document.getElementById('ec-taxable').checked   = true;
+        document.getElementById('ec-inclusive').checked = pmsGlobalTaxIncl;
     }
 
+    syncExtraChargeTaxBoxes();
     pmsOpenModal('modal-extra-charge');
 }
 

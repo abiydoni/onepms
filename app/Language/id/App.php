@@ -263,6 +263,7 @@ return [
     'scope_all'                => 'Semua Transaksi',
     'scope_room'               => 'Kamar (Room)',
     'scope_fnb'                => 'F&B / Outlet',
+    'scope_laundry'            => 'Laundry',
     'scope_other'              => 'Lainnya',
     'calc_order'               => 'Urutan Hitung',
     'coa_mapping_opt'          => 'Mapping Akun COA (Opsional)',
@@ -1240,4 +1241,17 @@ return [
     'err_fo_company_required'      => 'Nama company wajib diisi.',
     'err_fo_company_in_use'        => 'Company tidak dapat dihapus karena sedang digunakan pada data reservasi.',
     'confirm_toggle_status'        => 'Ubah Status Aktif?',
+
+    // General / Global Tax & Service Include
+    'global_tax_title'             => 'Pengaturan Umum Pajak & Service (General Mode)',
+    'global_tax_desc'              => 'Jika diaktifkan, seluruh transaksi (Room Rate, F&B, Laundry, Ruang Meeting, Banquet & Biaya Tambahan) otomatis dianggap sudah termasuk Pajak & Service (Nett) dan menjadi centang bawaan saat menambah master harga baru.',
+    'global_tax_badge_on'          => 'GENERAL INCLUDE (NETT)',
+    'global_tax_badge_off'         => 'PER-ITEM / EXCLUDE (++)',
+    'global_tax_toggle_label'      => 'General Include Tax & Service (Berlaku Semua Transaksi)',
+    'global_tax_sync_items'        => 'Sekaligus perbarui centang seluruh Master Tarif, Biaya Tambahan, Venue & Paket',
+    'global_tax_saved_nett'        => 'Pengaturan Umum diset ke GENERAL INCLUDE (Nett) — berlaku untuk semua transaksi.',
+    'global_tax_saved_per_item'    => 'Pengaturan Umum diset ke Mode Per-Item (Exclude/Include sesuai tiap master item).',
+    'global_tax_banner_active'     => 'Mode General Include (Nett) aktif — harga otomatis sudah termasuk Pajak & Service di seluruh transaksi.',
+    'global_nett_short'            => 'Nett (General)',
+    'folio_nett_auto_hint'         => 'Harga sudah termasuk Pajak & Service (Include / Nett). Tidak ada pajak tambahan di atas nominal.',
 ];

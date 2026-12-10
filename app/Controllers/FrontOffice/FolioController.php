@@ -358,6 +358,7 @@ class FolioController extends BaseController
             'transactionTypes'       => $this->transactionTypeModel->where('type', 'DEBIT')->orderBy('name', 'ASC')->findAll(),
             'paymentTypes'           => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
             'extraCharges'           => $activeExtraCharges,
+            'global_tax_inclusive'   => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
 
@@ -398,7 +399,7 @@ class FolioController extends BaseController
         $totalGross    = 0.0;
         foreach ($rooms as $rm) {
             $subtotal       = round((float) $rm['price_per_night'] * $nights, 2);
-            $isTaxInclusive = false;
+            $isTaxInclusive = $taxModel->isGlobalTaxInclusive();
 
             if (! empty($rm['room_rate_id'])) {
                 $rate = $roomRateModel->find((int) $rm['room_rate_id']);
@@ -409,16 +410,10 @@ class FolioController extends BaseController
                 }
             }
 
-            $taxAmount  = 0.0;
-            $taxRatePct = 0.0;
-            $grossTotal = $subtotal;
-
-            if (! $isTaxInclusive && $subtotal > 0) {
-                $sim        = $taxModel->simulateAmount($subtotal, 'ROOM');
-                $taxAmount  = (float) $sim['total_added'];
-                $grossTotal = (float) $sim['grand_total'];
-                $taxRatePct = round(($taxAmount / $subtotal) * 100, 2);
-            }
+            $taxRes     = $taxModel->calculateChargeTax($subtotal, 'ROOM', true, $isTaxInclusive);
+            $taxAmount  = (float) $taxRes['total_added'];
+            $grossTotal = (float) $taxRes['grand_total'];
+            $taxRatePct = (float) $taxRes['tax_rate_pct'];
 
             $descParts = [
                 'Room Charge',
@@ -497,11 +492,31 @@ class FolioController extends BaseController
         $unitAmount    = (float) $this->request->getPost('amount');
         $applyTax      = (int) $this->request->getPost('apply_tax') === 1;
 
-        // Enforce mapped transaction_type_id from Master Extra Charges when an extra charge item is chosen
+        $scope            = 'OTHER';
+        $itemTaxInclusive = false;
+
+        // Enforce mapped transaction_type_id & tax rules from Master Extra Charges when an extra charge item is chosen
         if ($extraChargeId > 0) {
             $ec = (new ExtraChargeModel())->find($extraChargeId);
-            if ($ec && ! empty($ec['transaction_type_id'])) {
-                $txTypeId = (int) $ec['transaction_type_id'];
+            if ($ec) {
+                if (! empty($ec['transaction_type_id'])) {
+                    $txTypeId = (int) $ec['transaction_type_id'];
+                }
+                $scope            = TaxServiceModel::mapCategoryToScope((string) ($ec['category'] ?? 'OTHER'));
+                $itemTaxInclusive = (int) ($ec['is_tax_inclusive'] ?? 0) === 1;
+                if (empty($ec['is_taxable'])) {
+                    $applyTax = false;
+                }
+            }
+        } elseif ($txTypeId > 0) {
+            $tt = $this->transactionTypeModel->find($txTypeId);
+            $code = strtoupper((string) ($tt['code'] ?? ''));
+            if (in_array($code, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true)) {
+                $scope = 'FNB';
+            } elseif ($code === 'LAUNDRY') {
+                $scope = 'LAUNDRY';
+            } elseif (in_array($code, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'EXTRA_BED', 'LATE_CHECKOUT'], true)) {
+                $scope = 'ROOM';
             }
         }
 
@@ -510,17 +525,11 @@ class FolioController extends BaseController
         }
 
         $subtotal   = round($unitAmount * $qty, 2);
-        $taxAmount  = 0.0;
-        $taxRatePct = 0.0;
-        $total      = $subtotal;
-
-        if ($applyTax && $subtotal > 0) {
-            $taxModel   = new TaxServiceModel();
-            $sim        = $taxModel->simulateAmount($subtotal, 'OTHER');
-            $taxAmount  = (float) $sim['total_added'];
-            $total      = (float) $sim['grand_total'];
-            $taxRatePct = round(($taxAmount / $subtotal) * 100, 2);
-        }
+        $taxModel   = new TaxServiceModel();
+        $taxRes     = $taxModel->calculateChargeTax($subtotal, $scope, $applyTax, $itemTaxInclusive);
+        $taxAmount  = (float) $taxRes['total_added'];
+        $total      = (float) $taxRes['grand_total'];
+        $taxRatePct = (float) $taxRes['tax_rate_pct'];
 
         $db = \Config\Database::connect();
         $db->transStart();

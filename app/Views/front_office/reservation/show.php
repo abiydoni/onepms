@@ -593,7 +593,8 @@
             return;
         }
         sel.innerHTML = filtered.map(function(r) {
-            var tag = parseInt(r.is_tax_inclusive || 0, 10) === 1 ? 'Nett' : '++';
+            var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+            var tag = (parseInt(r.is_tax_inclusive || 0, 10) === 1 || globalNett) ? 'Nett' : '++';
             var isSel = (Number(r.id) === Number(selectedRateId)) ? ' selected' : '';
             return '<option value="' + r.id + '"' + isSel + '>' + r.code + ' — ' + r.name + ' (WD ' + fmtRp(r.weekday_rate) + ' / WE ' + fmtRp(r.weekend_rate) + ' ' + tag + ')</option>';
         }).join('');

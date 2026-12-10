@@ -263,6 +263,7 @@ return [
     'scope_all'                => 'All Transactions',
     'scope_room'               => 'Room Only',
     'scope_fnb'                => 'F&B / Outlet',
+    'scope_laundry'            => 'Laundry',
     'scope_other'              => 'Others',
     'calc_order'               => 'Calculation Order',
     'coa_mapping_opt'          => 'COA Account Mapping (Optional)',
@@ -1224,4 +1225,17 @@ return [
     'err_fo_company_required'      => 'Company name is required.',
     'err_fo_company_in_use'        => 'Company cannot be deleted because it is linked to existing reservations.',
     'confirm_toggle_status'        => 'Change Active Status?',
+
+    // General / Global Tax & Service Include
+    'global_tax_title'             => 'General Tax & Service Setting (Global Mode)',
+    'global_tax_desc'              => 'When enabled, all transactions (Room Rates, F&B, Laundry, Meeting Venues, Banquet & Extra Charges) automatically treat prices as Tax & Service Inclusive (Nett) and pre-check Include when creating new rate/price masters.',
+    'global_tax_badge_on'          => 'GENERAL INCLUDE (NETT)',
+    'global_tax_badge_off'         => 'PER-ITEM / EXCLUDE (++)',
+    'global_tax_toggle_label'      => 'General Include Tax & Service (Applies to All Transactions)',
+    'global_tax_sync_items'        => 'Also update Include flag across all existing Rates, Extra Charges, Venues & Packages',
+    'global_tax_saved_nett'        => 'General Tax setting updated to GENERAL INCLUDE (Nett) for all transactions.',
+    'global_tax_saved_per_item'    => 'General Tax setting updated to Per-Item Mode (follows each master item setting).',
+    'global_tax_banner_active'     => 'General Include (Nett) mode is active — all transactions treat prices as already inclusive of Tax & Service.',
+    'global_nett_short'            => 'Nett (General)',
+    'folio_nett_auto_hint'         => 'Price is already Tax & Service Inclusive (Nett). No extra tax will be added on top.',
 ];

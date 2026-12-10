@@ -230,21 +230,18 @@ class CheckInController extends BaseController
 
             $roomRates   = $roomRateModel->getFilteredRates([]);
             $activeRates = array_values(array_filter($roomRates, static fn ($r) => (int) ($r['is_active'] ?? 0) === 1));
-            $roomTaxes   = $taxModel->where('is_active', 1)
-                ->whereIn('applies_to', ['ALL', 'ROOM'])
-                ->orderBy('is_compound', 'ASC')
-                ->orderBy('sort_order', 'ASC')
-                ->findAll();
+            $roomTaxes   = $taxModel->getActiveRulesForScope('ROOM');
 
             $availByType = $this->getAvailableRoomsGroupedByType();
             $availMap    = $this->reservationModel->computeRoomTypeAvailability($today, date('Y-m-d', strtotime('+1 day')));
 
             $walkInData = [
-                'guest_types'      => $guestTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
-                'room_rates'       => $activeRates,
-                'payment_types'    => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
-                'room_taxes'       => $roomTaxes,
-                'availability_map' => $availMap,
+                'guest_types'          => $guestTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
+                'room_rates'           => $activeRates,
+                'payment_types'        => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
+                'room_taxes'           => $roomTaxes,
+                'global_tax_inclusive' => $taxModel->isGlobalTaxInclusive(),
+                'availability_map'     => $availMap,
             ];
         }
 
@@ -351,18 +348,10 @@ class CheckInController extends BaseController
 
         $calc        = $this->reservationModel->calculateStayPrice($rate, $checkInDate, $checkOutDate);
         $taxModel    = new TaxServiceModel();
-        $taxAmount   = 0.0;
-        $taxRatePct  = 0.0;
-        $grandTotal  = (float) $calc['subtotal'];
-
-        if (! $calc['is_tax_inclusive']) {
-            $sim        = $taxModel->simulateAmount((float) $calc['subtotal'], 'ROOM');
-            $taxAmount  = (float) $sim['total_added'];
-            $grandTotal = (float) $sim['grand_total'];
-            if ($calc['subtotal'] > 0) {
-                $taxRatePct = round(($taxAmount / $calc['subtotal']) * 100, 2);
-            }
-        }
+        $taxResult   = $taxModel->calculateChargeTax((float) $calc['subtotal'], 'ROOM', true, (bool) $calc['is_tax_inclusive']);
+        $taxAmount   = (float) $taxResult['total_added'];
+        $taxRatePct  = (float) $taxResult['tax_rate_pct'];
+        $grandTotal  = (float) $taxResult['grand_total'];
 
         $bookingCode = 'WLK-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
         $branchId    = (int) (session('pms_branch_id') ?? 0) ?: null;

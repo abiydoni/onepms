@@ -7,6 +7,7 @@ use App\Models\ExtraChargeModel;
 use App\Models\RatePlanModel;
 use App\Models\RoomRateModel;
 use App\Models\RoomTypeModel;
+use App\Models\TaxServiceModel;
 use App\Models\TransactionTypeModel;
 
 class RateMasterController extends BaseController
@@ -39,11 +40,12 @@ class RateMasterController extends BaseController
         ];
 
         return view('setup/rate_master/room_rates', array_merge($this->viewData, [
-            'title'      => ld('App.room_rate_master'),
-            'rates'      => $this->roomRateModel->getFilteredRates($filters),
-            'filters'    => $filters,
-            'room_types' => $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll(),
-            'rate_plans' => $this->ratePlanModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll(),
+            'title'                => ld('App.room_rate_master'),
+            'rates'                => $this->roomRateModel->getFilteredRates($filters),
+            'filters'              => $filters,
+            'room_types'           => $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll(),
+            'rate_plans'           => $this->ratePlanModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll(),
+            'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
 
@@ -173,10 +175,11 @@ class RateMasterController extends BaseController
         $cat = $this->request->getGet('category');
 
         return view('setup/rate_master/extra_charges', array_merge($this->viewData, [
-            'title'           => ld('App.extra_charge_master'),
-            'charges'         => $this->extraChargeModel->getAllWithTxType($cat ?: null),
-            'active_category' => $cat ?: '',
-            'tx_types'        => $this->txTypeModel->where('type', 'DEBIT')->orderBy('code', 'ASC')->findAll(),
+            'title'                => ld('App.extra_charge_master'),
+            'charges'              => $this->extraChargeModel->getAllWithTxType($cat ?: null),
+            'active_category'      => $cat ?: '',
+            'tx_types'             => $this->txTypeModel->where('type', 'DEBIT')->orderBy('code', 'ASC')->findAll(),
+            'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
 
@@ -279,6 +282,7 @@ class RateMasterController extends BaseController
             'charge_unit'         => $unit,
             'transaction_type_id' => $txId > 0 ? $txId : null,
             'is_taxable'          => $this->request->getPost('is_taxable') ? 1 : 0,
+            'is_tax_inclusive'    => $this->request->getPost('is_tax_inclusive') ? 1 : 0,
             'description'         => trim((string) ($this->request->getPost('description') ?? '')) ?: null,
             'sort_order'          => (int) ($this->request->getPost('sort_order') ?? ($existing['sort_order'] ?? 0)),
             'is_active'           => $this->request->getPost('is_active') !== null

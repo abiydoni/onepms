@@ -84,11 +84,7 @@ class ReservationController extends BaseController
         $roomRates = $this->roomRateModel->getFilteredRates([]);
         $activeRates = array_values(array_filter($roomRates, static fn ($r) => ! empty($r['is_active'])));
 
-        $taxItems = $this->taxServiceModel->where('is_active', 1)
-            ->whereIn('applies_to', ['ALL', 'ROOM'])
-            ->orderBy('is_compound', 'ASC')
-            ->orderBy('sort_order', 'ASC')
-            ->findAll();
+        $taxItems = $this->taxServiceModel->getActiveRulesForScope('ROOM');
 
         $branches    = (new BranchModel())->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('name', 'ASC')->findAll();
         $guestTypes  = (new GuestTypeModel())->getActiveList();
@@ -103,8 +99,9 @@ class ReservationController extends BaseController
             'room_types'       => $roomTypes,
             'rate_plans'       => $ratePlans,
             'room_rates'       => $activeRates,
-            'tax_items'        => $taxItems,
-            'branches'         => $branches,
+            'tax_items'            => $taxItems,
+            'global_tax_inclusive' => $this->taxServiceModel->isGlobalTaxInclusive(),
+            'branches'             => $branches,
             'availability_map' => $availMap,
             'booking_sources'  => ReservationModel::BOOKING_SOURCES,
         ]));
@@ -177,7 +174,7 @@ class ReservationController extends BaseController
             if ($manualRate !== '' && is_numeric($manualRate) && (float) $manualRate >= 0) {
                 $avgPerNight = (float) $manualRate;
                 $roomSub     = $avgPerNight * $nights;
-                $isNett      = ! empty($rateRow['is_tax_inclusive']);
+                $isNett      = $this->taxServiceModel->isEffectiveTaxInclusive(! empty($rateRow['is_tax_inclusive']));
             } elseif ($rateRow) {
                 $calc        = $this->reservationModel->calculateStayPrice($rateRow, $checkIn, $checkOut);
                 $avgPerNight = $calc['avg_per_night'];
@@ -191,7 +188,7 @@ class ReservationController extends BaseController
                 $rtRow       = $this->roomTypeModel->find($rtId);
                 $avgPerNight = (float) ($rtRow['base_price'] ?? 0);
                 $roomSub     = $avgPerNight * $nights;
-                $isNett      = false;
+                $isNett      = $this->taxServiceModel->isGlobalTaxInclusive();
             }
 
             $preRoomId = ($qty === 1 && ! empty($rm['room_id'])) ? (int) $rm['room_id'] : null;
@@ -264,12 +261,14 @@ class ReservationController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_res_required'));
         }
 
-        // Apply Tax & Service only on non-inclusive (++) portion
-        $taxSim      = $taxableSubtotal > 0 ? $this->taxServiceModel->simulateAmount($taxableSubtotal, 'ROOM') : ['total_added' => 0.0, 'grand_total' => 0.0];
+        // Apply Tax & Service only on non-inclusive (++) portion (also skipped automatically if General Include is active)
+        $taxSim      = $taxableSubtotal > 0
+            ? $this->taxServiceModel->calculateChargeTax($taxableSubtotal, 'ROOM', true, false)
+            : ['total_added' => 0.0, 'grand_total' => 0.0, 'tax_rate_pct' => 0.0];
         $taxAmount   = (float) $taxSim['total_added'];
         $grossTotal  = $taxableSubtotal + $nettSubtotal + $taxAmount;
         $grandTotal  = max(0.0, $grossTotal - $discount);
-        $effectiveTaxRate = $taxableSubtotal > 0 ? round(($taxAmount / $taxableSubtotal) * 100, 2) : 0.00;
+        $effectiveTaxRate = (float) ($taxSim['tax_rate_pct'] ?? 0.0);
 
         $prefix      = $isGroup ? 'GRP-' : 'RES-';
         $bookingCode = $prefix . date('Ymd') . '-' . strtoupper(substr(uniqid('', true), -4));
@@ -345,7 +344,8 @@ class ReservationController extends BaseController
         $foCompanies  = (new \App\Models\FoCompanyModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
         return view('front_office/reservation/show', array_merge($this->viewData, [
-            'title'            => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
+            'title'                => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
+            'global_tax_inclusive' => $this->taxServiceModel->isGlobalTaxInclusive(),
             'reservation'      => $reservation,
             'guest'            => $guest,
             'rooms'            => $rooms,
@@ -567,8 +567,12 @@ class ReservationController extends BaseController
             if (! empty($line['room_rate_id'])) {
                 $rObj = $this->roomRateModel->find((int) $line['room_rate_id']);
                 if ($rObj) {
-                    $isNett = (int) ($rObj['is_tax_inclusive'] ?? 0) === 1;
+                    $isNett = $this->taxServiceModel->isEffectiveTaxInclusive((int) ($rObj['is_tax_inclusive'] ?? 0) === 1);
+                } else {
+                    $isNett = $this->taxServiceModel->isGlobalTaxInclusive();
                 }
+            } else {
+                $isNett = $this->taxServiceModel->isGlobalTaxInclusive();
             }
 
             if ($isNett) {
@@ -581,9 +585,9 @@ class ReservationController extends BaseController
         $taxAmount = 0.0;
         $taxRate   = 0.0;
         if ($taxableSub > 0) {
-            $sim       = $this->taxServiceModel->simulateAmount($taxableSub, 'ROOM');
+            $sim       = $this->taxServiceModel->calculateChargeTax($taxableSub, 'ROOM', true, false);
             $taxAmount = (float) $sim['total_added'];
-            $taxRate   = round(($taxAmount / $taxableSub) * 100, 2);
+            $taxRate   = (float) $sim['tax_rate_pct'];
         }
 
         $discountPost = $this->request->getPost('discount_amount');

@@ -5,6 +5,7 @@ namespace App\Controllers\Setup;
 use App\Controllers\BaseController;
 use App\Models\BanquetPackageModel;
 use App\Models\BranchModel;
+use App\Models\TaxServiceModel;
 use App\Models\VenueModel;
 
 class MeetingRoomController extends BaseController
@@ -29,10 +30,11 @@ class MeetingRoomController extends BaseController
         $type = $this->request->getGet('type');
 
         return view('setup/meeting_room/venues', array_merge($this->viewData, [
-            'title'       => ld('App.venue_list'),
-            'venues'      => $this->venueModel->getAllWithDetails($type ?: null),
-            'active_type' => $type ?: '',
-            'branches'    => $this->branchModel->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('name', 'ASC')->findAll(),
+            'title'                => ld('App.venue_list'),
+            'venues'               => $this->venueModel->getAllWithDetails($type ?: null),
+            'active_type'          => $type ?: '',
+            'branches'             => $this->branchModel->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('name', 'ASC')->findAll(),
+            'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
 
@@ -144,10 +146,12 @@ class MeetingRoomController extends BaseController
             'cap_roundtable' => max(0, (int) ($this->request->getPost('cap_roundtable') ?? 0)),
             'cap_ushape'     => max(0, (int) ($this->request->getPost('cap_ushape') ?? 0)),
             'cap_cocktail'   => max(0, (int) ($this->request->getPost('cap_cocktail') ?? 0)),
-            'half_day_rate'  => $this->parseMoney($this->request->getPost('half_day_rate')),
-            'full_day_rate'  => $this->parseMoney($this->request->getPost('full_day_rate')),
-            'hourly_rate'    => $this->parseMoney($this->request->getPost('hourly_rate')),
-            'facilities'     => trim((string) ($this->request->getPost('facilities') ?? '')) ?: null,
+            'half_day_rate'    => $this->parseMoney($this->request->getPost('half_day_rate')),
+            'full_day_rate'    => $this->parseMoney($this->request->getPost('full_day_rate')),
+            'hourly_rate'      => $this->parseMoney($this->request->getPost('hourly_rate')),
+            'is_taxable'       => $this->request->getPost('is_taxable') ? 1 : 0,
+            'is_tax_inclusive' => $this->request->getPost('is_tax_inclusive') ? 1 : 0,
+            'facilities'       => trim((string) ($this->request->getPost('facilities') ?? '')) ?: null,
             'description'    => trim((string) ($this->request->getPost('description') ?? '')) ?: null,
             'sort_order'     => (int) ($this->request->getPost('sort_order') ?? ($existing['sort_order'] ?? 0)),
             'is_active'      => $this->request->getPost('is_active') !== null
@@ -165,10 +169,11 @@ class MeetingRoomController extends BaseController
         $type = $this->request->getGet('type');
 
         return view('setup/meeting_room/packages', array_merge($this->viewData, [
-            'title'       => ld('App.banquet_packages'),
-            'packages'    => $this->packageModel->getAllWithVenue($type ?: null),
-            'active_type' => $type ?: '',
-            'venues'      => $this->venueModel->getActiveList(),
+            'title'                => ld('App.banquet_packages'),
+            'packages'             => $this->packageModel->getAllWithVenue($type ?: null),
+            'active_type'          => $type ?: '',
+            'venues'               => $this->venueModel->getActiveList(),
+            'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
 
@@ -263,9 +268,11 @@ class MeetingRoomController extends BaseController
             'name'           => $name,
             'package_type'   => $pkgType,
             'venue_id'       => $venueId > 0 ? $venueId : null,
-            'price_per_pax'  => $this->parseMoney($this->request->getPost('price_per_pax')),
-            'flat_price'     => $this->parseMoney($this->request->getPost('flat_price')),
-            'min_pax'        => max(1, (int) ($this->request->getPost('min_pax') ?? 10)),
+            'price_per_pax'    => $this->parseMoney($this->request->getPost('price_per_pax')),
+            'flat_price'       => $this->parseMoney($this->request->getPost('flat_price')),
+            'is_taxable'       => $this->request->getPost('is_taxable') ? 1 : 0,
+            'is_tax_inclusive' => $this->request->getPost('is_tax_inclusive') ? 1 : 0,
+            'min_pax'          => max(1, (int) ($this->request->getPost('min_pax') ?? 10)),
             'duration_hours' => max(0.5, (float) ($this->request->getPost('duration_hours') ?? 4.0)),
             'inclusions'     => trim((string) ($this->request->getPost('inclusions') ?? '')) ?: null,
             'terms_notes'    => trim((string) ($this->request->getPost('terms_notes') ?? '')) ?: null,

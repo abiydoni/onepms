@@ -198,16 +198,54 @@ class CompanyController extends BaseController
 
     public function taxService(): string
     {
-        $taxes      = $this->taxModel->getAllWithCoa();
-        $coas       = $this->coaModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll();
-        $simulation = $this->taxModel->simulateAmount(1000000, 'ROOM');
+        $taxes        = $this->taxModel->getAllWithCoa();
+        $coas         = $this->coaModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll();
+        $globalIncl   = $this->taxModel->isGlobalTaxInclusive();
+        $simulation   = $globalIncl
+            ? $this->taxModel->calculateChargeTax(1000000, 'ROOM', true, true)
+            : $this->taxModel->simulateAmount(1000000, 'ROOM');
 
         return view('setup/company/tax_service', array_merge($this->viewData, [
-            'title'      => 'Pengaturan Pajak & Service',
-            'taxes'      => $taxes,
-            'coas'       => $coas,
-            'simulation' => $simulation,
+            'title'                => 'Pengaturan Pajak & Service',
+            'taxes'                => $taxes,
+            'coas'                 => $coas,
+            'simulation'           => $simulation,
+            'global_tax_inclusive' => $globalIncl,
         ]));
+    }
+
+    public function saveGlobalTaxMode()
+    {
+        $globalIncl = (int) ((bool) $this->request->getPost('global_tax_inclusive'));
+        $syncItems  = (int) ((bool) $this->request->getPost('sync_all_items'));
+
+        $db     = \Config\Database::connect();
+        $userId = (int) (session('pms_user_id') ?? 0) ?: null;
+
+        // Ensure every active branch has a property setting row
+        $branches = $db->table('pms_branches')->where('deleted_at', null)->get()->getResultArray();
+        $psModel  = new \App\Models\PropertySettingModel();
+        foreach ($branches as $br) {
+            $psModel->ensureForBranch((int) $br['id'], (string) ($br['code'] ?? ''));
+        }
+
+        $db->table('pms_property_settings')->update([
+            'global_tax_inclusive' => $globalIncl,
+            'updated_by'           => $userId,
+            'updated_at'           => date('Y-m-d H:i:s'),
+        ]);
+
+        if ($syncItems === 1) {
+            $db->table('pms_room_rates')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+            $db->table('pms_extra_charges')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+            $db->table('pms_venues')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+            $db->table('pms_banquet_packages')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+        }
+
+        return redirect()->to('setup/tax-service')->with(
+            'success',
+            $globalIncl === 1 ? ld('App.global_tax_saved_nett') : ld('App.global_tax_saved_per_item')
+        );
     }
 
     public function storeTaxService()
@@ -218,7 +256,7 @@ class CompanyController extends BaseController
             'category'         => 'required|in_list[TAX,SERVICE,FEE]',
             'rate'             => 'required|numeric|greater_than_equal_to[0]',
             'calculation_type' => 'required|in_list[PERCENTAGE,FIXED]',
-            'applies_to'       => 'required|in_list[ALL,ROOM,FNB,OTHER]',
+            'applies_to'       => 'required|in_list[ALL,ROOM,FNB,LAUNDRY,OTHER]',
         ];
 
         if (! $this->validate($rules)) {
@@ -256,7 +294,7 @@ class CompanyController extends BaseController
             'category'         => 'required|in_list[TAX,SERVICE,FEE]',
             'rate'             => 'required|numeric|greater_than_equal_to[0]',
             'calculation_type' => 'required|in_list[PERCENTAGE,FIXED]',
-            'applies_to'       => 'required|in_list[ALL,ROOM,FNB,OTHER]',
+            'applies_to'       => 'required|in_list[ALL,ROOM,FNB,LAUNDRY,OTHER]',
         ];
 
         if (! $this->validate($rules)) {

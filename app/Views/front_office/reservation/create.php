@@ -857,6 +857,7 @@ function toggleGroupFields() {
 }
 
 function buildRateOptions(rtId) {
+    var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
     var rates = (window.pmsRoomRates || []).filter(function(r) {
         return Number(r.room_type_id) === Number(rtId);
     });
@@ -864,8 +865,8 @@ function buildRateOptions(rtId) {
         return '<option value="">-- <?= esc(ld('App.rate_not_set'), 'js') ?> --</option>';
     }
     return rates.map(function(r) {
-        var tag = parseInt(r.is_tax_inclusive || 0) === 1 ? 'Nett' : '++';
-        return '<option value="' + r.id + '" data-rp="' + (r.rate_plan_id || '') + '" data-wd="' + r.weekday_rate + '" data-we="' + r.weekend_rate + '" data-nett="' + (r.is_tax_inclusive || 0) + '">'
+        var tag = (parseInt(r.is_tax_inclusive || 0) === 1 || globalNett) ? 'Nett' : '++';
+        return '<option value="' + r.id + '" data-rp="' + (r.rate_plan_id || '') + '" data-wd="' + r.weekday_rate + '" data-we="' + r.weekend_rate + '" data-nett="' + ((parseInt(r.is_tax_inclusive || 0) === 1 || globalNett) ? 1 : 0) + '">'
             + r.code + ' — ' + r.name + ' (WD ' + formatRp(r.weekday_rate) + ' / WE ' + formatRp(r.weekend_rate) + ' ' + tag + ')</option>';
     }).join('');
 }
@@ -1186,7 +1187,8 @@ function recalcReservation() {
         totalRooms += qty;
 
         var roomSub = 0;
-        var isNett  = opt && opt.dataset.nett === '1';
+        var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+        var isNett  = globalNett || (opt && opt.dataset.nett === '1');
 
         if (customVal !== '' && !isNaN(parseFloat(customVal))) {
             roomSub = parseFloat(customVal) * nb.nights;

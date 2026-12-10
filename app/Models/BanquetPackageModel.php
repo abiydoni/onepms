@@ -20,6 +20,8 @@ class BanquetPackageModel extends PmsBaseModel
         'venue_id',
         'price_per_pax',
         'flat_price',
+        'is_taxable',
+        'is_tax_inclusive',
         'min_pax',
         'duration_hours',
         'inclusions',

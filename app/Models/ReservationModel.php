@@ -224,13 +224,15 @@ class ReservationModel extends PmsBaseModel
             }
         }
 
+        $isEffectiveNett = (new TaxServiceModel())->isEffectiveTaxInclusive(! empty($roomRate['is_tax_inclusive']));
+
         return [
             'nights'           => $nights,
             'weekday_nights'   => $weekdayNights,
             'weekend_nights'   => $weekendNights,
             'subtotal'         => round($subtotal, 2),
             'avg_per_night'    => round($subtotal / $nights, 2),
-            'is_tax_inclusive' => ! empty($roomRate['is_tax_inclusive']),
+            'is_tax_inclusive' => $isEffectiveNett,
         ];
     }
 

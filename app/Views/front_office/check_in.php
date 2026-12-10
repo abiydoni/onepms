@@ -698,14 +698,15 @@ $tabDefs = [
                                 <?php
                                 $rtTid     = (int) ($rt['room_type_id'] ?? 0);
                                 $vrCnt     = (int) ($wAvailMap[$rtTid]['vr_ready'] ?? 0);
-                                $baseLabel = '[' . $rt['code'] . '] ' . ($rt['room_type_name'] ?? $rt['name']) . ' — Rp ' . number_format((float) $rt['weekday_rate'], 0, ',', '.') . '/' . number_format((float) $rt['weekend_rate'], 0, ',', '.') . ' ' . ((int) ($rt['is_tax_inclusive'] ?? 0) === 1 ? '(Nett)' : '(++)');
+                                $isEffNett = ! empty($walk_in['global_tax_inclusive']) || (int) ($rt['is_tax_inclusive'] ?? 0) === 1;
+                                $baseLabel = '[' . $rt['code'] . '] ' . ($rt['room_type_name'] ?? $rt['name']) . ' — Rp ' . number_format((float) $rt['weekday_rate'], 0, ',', '.') . '/' . number_format((float) $rt['weekend_rate'], 0, ',', '.') . ' ' . ($isEffNett ? '(Nett)' : '(++)');
                                 ?>
                                 <option value="<?= (int) $rt['id'] ?>"
                                         data-room-type-id="<?= $rtTid ?>"
                                         data-base-label="<?= esc($baseLabel) ?>"
                                         data-wd="<?= (float) $rt['weekday_rate'] ?>"
                                         data-we="<?= (float) $rt['weekend_rate'] ?>"
-                                        data-nett="<?= (int) ($rt['is_tax_inclusive'] ?? 0) ?>">
+                                        data-nett="<?= $isEffNett ? 1 : 0 ?>">
                                     <?= esc($baseLabel . ' • ' . $vrCnt . ' VR') ?>
                                 </option>
                             <?php endforeach; ?>
@@ -1241,7 +1242,8 @@ $tabDefs = [
 
         var wd = parseFloat(opt.getAttribute('data-wd') || '0');
         var we = parseFloat(opt.getAttribute('data-we') || '0');
-        var isNett = opt.getAttribute('data-nett') === '1';
+        var globalNett = <?= ! empty($walk_in['global_tax_inclusive']) ? 'true' : 'false' ?>;
+        var isNett = globalNett || (opt.getAttribute('data-nett') === '1');
 
         var subtotal = 0;
         var cur = new Date(d1.getTime());

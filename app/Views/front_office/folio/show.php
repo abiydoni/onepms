@@ -392,14 +392,20 @@ $stBadge = match ($reservation['status']) {
                             class="w-full px-3 py-2 bg-indigo-50/60 border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800">
                         <option value=""><?= esc(ld('App.folio_manual_entry')) ?></option>
                         <?php foreach ($extraCharges as $ec): ?>
+                            <?php
+                            $ecTaxTag = empty($ec['is_taxable'])
+                                ? ld('App.non_taxable_badge')
+                                : ((! empty($ec['is_tax_inclusive']) || ! empty($global_tax_inclusive)) ? 'Nett' : '++');
+                            ?>
                             <option value="<?= (int) $ec['id'] ?>"
                                     data-name="<?= esc($ec['name']) ?>"
                                     data-price="<?= (float) $ec['price'] ?>"
                                     data-taxable="<?= (int) ($ec['is_taxable'] ?? 0) ?>"
+                                    data-inclusive="<?= (int) ($ec['is_tax_inclusive'] ?? 0) ?>"
                                     data-tx-id="<?= (int) ($ec['transaction_type_id'] ?? 0) ?>"
                                     data-tx-name="<?= esc($ec['tx_name'] ?? '') ?>"
                                     data-category="<?= esc($ec['category'] ?? '') ?>">
-                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?>
+                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?> (<?= esc($ecTaxTag) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -457,10 +463,16 @@ $stBadge = match ($reservation['status']) {
                 </div>
             </div>
 
-            <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
-                <input type="checkbox" name="apply_tax" id="folio-charge-tax" value="1" class="rounded border-slate-300 text-pms-primary">
-                <span><?= esc(ld('App.folio_apply_tax')) ?></span>
-            </label>
+            <div id="folio-tax-wrap" class="space-y-1.5">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+                    <input type="checkbox" name="apply_tax" id="folio-charge-tax" value="1" class="rounded border-slate-300 text-pms-primary">
+                    <span><?= esc(ld('App.folio_apply_tax')) ?></span>
+                </label>
+                <div id="folio-charge-nett-hint" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold flex items-center gap-1.5">
+                    <i class="cil-check-circle"></i>
+                    <span id="folio-charge-nett-text"><?= esc(ld('App.folio_nett_auto_hint')) ?></span>
+                </div>
+            </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="pmsCloseModal('modal-folio-charge')"
@@ -624,12 +636,22 @@ $stBadge = match ($reservation['status']) {
         var txSel = document.getElementById('folio-tx-type-id');
         var txHid = document.getElementById('folio-tx-type-hidden');
         var lockHint = document.getElementById('folio-tx-locked-hint');
+        var taxCb    = document.getElementById('folio-charge-tax');
+        var nettHint = document.getElementById('folio-charge-nett-hint');
+        var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
         if (txSel) {
             txSel.disabled = false;
             txSel.value = '';
         }
         if (txHid) txHid.value = '';
         if (lockHint) lockHint.classList.add('hidden');
+        if (taxCb) {
+            taxCb.checked = !globalNett;
+            taxCb.disabled = globalNett;
+        }
+        if (nettHint) {
+            nettHint.classList.toggle('hidden', !globalNett);
+        }
         pmsOpenModal('modal-folio-charge');
     };
 
@@ -638,17 +660,33 @@ $stBadge = match ($reservation['status']) {
         var txSel = document.getElementById('folio-tx-type-id');
         var txHid = document.getElementById('folio-tx-type-hidden');
         var lockHint = document.getElementById('folio-tx-locked-hint');
+        var taxCb    = document.getElementById('folio-charge-tax');
+        var nettHint = document.getElementById('folio-charge-nett-hint');
+        var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
 
         if (!opt || !opt.value) {
             // Switched back to Manual Entry -> unlock DEBIT transaction type selector
             if (txSel) txSel.disabled = false;
             if (lockHint) lockHint.classList.add('hidden');
+            if (taxCb) {
+                taxCb.checked = !globalNett;
+                taxCb.disabled = globalNett;
+            }
+            if (nettHint) nettHint.classList.toggle('hidden', !globalNett);
             return;
         }
 
         document.getElementById('folio-charge-desc').value = opt.getAttribute('data-name') || '';
         document.getElementById('folio-charge-amount').value = opt.getAttribute('data-price') || '';
-        document.getElementById('folio-charge-tax').checked = (opt.getAttribute('data-taxable') === '1');
+        var itemTaxable = (opt.getAttribute('data-taxable') === '1');
+        var itemIncl    = (opt.getAttribute('data-inclusive') === '1') || globalNett;
+        if (taxCb) {
+            taxCb.checked  = itemTaxable && !itemIncl;
+            taxCb.disabled = itemIncl;
+        }
+        if (nettHint) {
+            nettHint.classList.toggle('hidden', !itemIncl);
+        }
 
         var mappedTxId = opt.getAttribute('data-tx-id') || '';
         if (mappedTxId && parseInt(mappedTxId, 10) > 0 && txSel) {

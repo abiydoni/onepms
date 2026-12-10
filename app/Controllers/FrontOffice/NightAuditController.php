@@ -289,7 +289,7 @@ class NightAuditController extends BaseController
         foreach ($rows as $row) {
             $rId   = (int) $row['reservation_id'];
             $rmId  = (int) ($row['room_id'] ?? 0);
-            $isNett = (int) ($row['is_tax_inclusive'] ?? 0) === 1;
+            $isNett = $taxModel->isEffectiveTaxInclusive((int) ($row['is_tax_inclusive'] ?? 0) === 1);
 
             // Determine exact nightly base for $businessDate
             if (! empty($row['room_rate_id']) && ((float) ($row['weekday_rate'] ?? 0) > 0 || (float) ($row['weekend_rate'] ?? 0) > 0)) {
@@ -300,16 +300,10 @@ class NightAuditController extends BaseController
                 $nightlyBase = (float) ($row['price_per_night'] ?? 0);
             }
 
-            $taxAmt     = 0.0;
-            $taxRatePct = 0.0;
-            $grossTotal = round($nightlyBase, 2);
-
-            if (! $isNett && $nightlyBase > 0) {
-                $sim        = $taxModel->simulateAmount($nightlyBase, 'ROOM');
-                $taxAmt     = round((float) $sim['total_added'], 2);
-                $grossTotal = round((float) $sim['grand_total'], 2);
-                $taxRatePct = round(($taxAmt / $nightlyBase) * 100, 2);
-            }
+            $taxRes     = $taxModel->calculateChargeTax($nightlyBase, 'ROOM', true, $isNett);
+            $taxAmt     = round((float) $taxRes['total_added'], 2);
+            $grossTotal = round((float) $taxRes['grand_total'], 2);
+            $taxRatePct = (float) $taxRes['tax_rate_pct'];
 
             // Allocate reservation discount equally across total room-nights so Night Audit posts post-discount net rate
             $nights           = max(1, (int) round((strtotime($row['check_out_date']) - strtotime($row['check_in_date'])) / 86400));

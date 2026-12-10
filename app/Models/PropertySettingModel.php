@@ -15,7 +15,7 @@ class PropertySettingModel extends PmsBaseModel
         'branch_id', 'business_date', 'check_in_time', 'check_out_time',
         'late_checkout_grace_mins', 'night_audit_time', 'auto_night_audit',
         'require_deposit', 'min_deposit_percent', 'allow_overbooking',
-        'auto_dirty_on_checkout', 'currency_code', 'invoice_prefix',
+        'auto_dirty_on_checkout', 'currency_code', 'invoice_prefix', 'global_tax_inclusive',
         'created_by', 'updated_by',
     ];
 
@@ -31,7 +31,7 @@ class PropertySettingModel extends PmsBaseModel
                             ps.id as setting_id, ps.business_date, ps.check_in_time, ps.check_out_time,
                             ps.late_checkout_grace_mins, ps.night_audit_time, ps.auto_night_audit,
                             ps.require_deposit, ps.min_deposit_percent, ps.allow_overbooking,
-                            ps.auto_dirty_on_checkout, ps.currency_code, ps.invoice_prefix
+                            ps.auto_dirty_on_checkout, ps.currency_code, ps.invoice_prefix, ps.global_tax_inclusive
                         ')
                         ->join('pms_property_settings ps', 'ps.branch_id = b.id', 'left')
                         ->where('b.deleted_at', null)
@@ -61,6 +61,7 @@ class PropertySettingModel extends PmsBaseModel
                 'auto_dirty_on_checkout'   => 1,
                 'currency_code'            => 'IDR',
                 'invoice_prefix'           => substr($prefix, 0, 20),
+                'global_tax_inclusive'     => 0,
             ]);
         }
     }

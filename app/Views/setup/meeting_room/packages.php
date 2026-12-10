@@ -41,6 +41,13 @@
 </div>
 <?php endif; ?>
 
+<?php if (! empty($global_tax_inclusive)): ?>
+<div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+    <span class="flex items-center gap-2"><i class="cil-check-circle text-base"></i> <?= ld('App.global_tax_banner_active') ?></span>
+    <a href="<?= base_url('setup/tax-service') ?>" class="underline font-bold hover:text-emerald-950"><?= ld('App.tax_service_setup') ?> &rarr;</a>
+</div>
+<?php endif; ?>
+
 <!-- Filter Pills -->
 <div class="mb-4 flex flex-wrap items-center gap-2">
     <a href="<?= base_url('setup/banquet-packages') ?>"
@@ -115,6 +122,15 @@
                         <?php if ((float) $p['price_per_pax'] > 0): ?>
                             <div class="font-bold text-pms-primary">Rp <?= number_format((float) $p['price_per_pax'], 0, ',', '.') ?> <span class="text-[10px] font-normal text-slate-400">/ pax</span></div>
                         <?php endif; ?>
+                        <div class="mt-0.5">
+                            <?php if (empty($p['is_taxable'])): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
+                            <?php elseif (! empty($p['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold"><?= ! empty($p['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?></span>
+                            <?php else: ?>
+                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
+                            <?php endif; ?>
+                        </div>
                     </td>
                     <td class="py-2.5 px-3">
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold
@@ -229,6 +245,17 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_taxable" id="pkg-taxable" value="1" onchange="syncPkgTaxBoxes()" class="w-4 h-4 rounded accent-pms-primary">
+                    <span><?= ld('App.taxable_badge') ?></span>
+                </label>
+                <label id="pkg-inclusive-wrap" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_tax_inclusive" id="pkg-inclusive" value="1" class="w-4 h-4 rounded accent-emerald-600">
+                    <span><?= ld('App.tax_inclusive_nett') ?></span>
+                </label>
+            </div>
+
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.sort_order') ?></label>
@@ -267,6 +294,17 @@
 
 <?= $this->section('scripts') ?>
 <script>
+var pmsGlobalTaxIncl = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+
+function syncPkgTaxBoxes() {
+    var taxable = document.getElementById('pkg-taxable');
+    var incl    = document.getElementById('pkg-inclusive');
+    var wrap    = document.getElementById('pkg-inclusive-wrap');
+    if (!taxable || !incl || !wrap) return;
+    incl.disabled = !taxable.checked;
+    wrap.classList.toggle('opacity-50', !taxable.checked);
+}
+
 function openPackageModal(p) {
     var form = document.getElementById('pkg-form');
     if (!form) return;
@@ -279,8 +317,10 @@ function openPackageModal(p) {
         document.getElementById('pkg-name').value       = p.name || '';
         document.getElementById('pkg-type').value       = p.package_type || 'full_day';
         document.getElementById('pkg-venue').value      = p.venue_id || '';
-        document.getElementById('pkg-pax-price').value  = parseFloat(p.price_per_pax || 0);
-        document.getElementById('pkg-flat-price').value = parseFloat(p.flat_price || 0);
+        document.getElementById('pkg-pax-price').value    = parseFloat(p.price_per_pax || 0);
+        document.getElementById('pkg-flat-price').value   = parseFloat(p.flat_price || 0);
+        document.getElementById('pkg-taxable').checked    = parseInt(p.is_taxable !== undefined ? p.is_taxable : 1) === 1;
+        document.getElementById('pkg-inclusive').checked  = parseInt(p.is_tax_inclusive || 0) === 1;
         document.getElementById('pkg-min-pax').value    = p.min_pax || 10;
         document.getElementById('pkg-hours').value      = parseFloat(p.duration_hours || 4);
         document.getElementById('pkg-sort').value       = p.sort_order || 0;
@@ -295,8 +335,11 @@ function openPackageModal(p) {
         document.getElementById('pkg-hours').value      = 8;
         document.getElementById('pkg-sort').value       = 1;
         document.getElementById('pkg-active').value     = '1';
+        document.getElementById('pkg-taxable').checked    = true;
+        document.getElementById('pkg-inclusive').checked  = pmsGlobalTaxIncl;
     }
 
+    syncPkgTaxBoxes();
     pmsOpenModal('modal-package');
 }
 

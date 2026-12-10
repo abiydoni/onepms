@@ -45,6 +45,13 @@
 </div>
 <?php endif; ?>
 
+<?php if (! empty($global_tax_inclusive)): ?>
+<div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+    <span class="flex items-center gap-2"><i class="cil-check-circle text-base"></i> <?= ld('App.global_tax_banner_active') ?></span>
+    <a href="<?= base_url('setup/tax-service') ?>" class="underline font-bold hover:text-emerald-950"><?= ld('App.tax_service_setup') ?> &rarr;</a>
+</div>
+<?php endif; ?>
+
 <!-- Filter Bar -->
 <form method="get" action="<?= base_url('setup/room-rate') ?>" class="mb-4 flex flex-wrap gap-2 items-center">
     <select name="room_type_id" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
@@ -114,8 +121,8 @@
                             <?php if (! empty($r['rp_code'])): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold"><?= esc($r['rp_code']) ?> — <?= esc($r['rp_name']) ?></span>
                             <?php endif; ?>
-                            <span class="px-1.5 py-0.5 rounded <?= ! empty($r['is_tax_inclusive']) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' ?> font-bold">
-                                <?= ! empty($r['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.plus_tax_badge') ?>
+                            <span class="px-1.5 py-0.5 rounded <?= (! empty($r['is_tax_inclusive']) || ! empty($global_tax_inclusive)) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' ?> font-bold">
+                                <?= ! empty($r['is_tax_inclusive']) ? ld('App.nett_badge') : (! empty($global_tax_inclusive) ? ld('App.global_nett_short') : ld('App.plus_tax_badge')) ?>
                             </span>
                         </div>
                     </td>
@@ -304,6 +311,8 @@
 
 <?= $this->section('scripts') ?>
 <script>
+var pmsGlobalTaxIncl = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+
 function openRoomRateModal(r) {
     var form = document.getElementById('rr-form');
     if (!form) return;
@@ -330,7 +339,7 @@ function openRoomRateModal(r) {
         document.getElementById('rr-modal-title').innerHTML = '<i class="cil-money mr-1.5"></i><?= esc(ld('App.add_room_rate'), 'js') ?>';
         document.getElementById('rr-season').value = 'regular';
         document.getElementById('rr-active').value = '1';
-        document.getElementById('rr-nett').checked = false;
+        document.getElementById('rr-nett').checked = pmsGlobalTaxIncl;
     }
 
     pmsOpenModal('modal-room-rate');

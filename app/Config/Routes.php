@@ -194,6 +194,7 @@ $routes->group('setup', function ($routes) {
     $routes->post('hotel-profile/delete/(:num)',     'Setup\CompanyController::deleteCompany/$1');
 
     $routes->get('tax-service',                      'Setup\CompanyController::taxService');
+    $routes->post('tax-service/global-mode',         'Setup\CompanyController::saveGlobalTaxMode');
     $routes->post('tax-service/store',               'Setup\CompanyController::storeTaxService');
     $routes->post('tax-service/update/(:num)',       'Setup\CompanyController::updateTaxService/$1');
     $routes->post('tax-service/toggle/(:num)',       'Setup\CompanyController::toggleTaxService/$1');
