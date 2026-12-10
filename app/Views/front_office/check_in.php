@@ -598,9 +598,45 @@ $tabDefs = [
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.company_name')) ?></label>
-                        <input type="text" name="company_name" id="walkin-company-name" placeholder="PT / Instansi / Travel..."
-                               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-bold text-slate-700"><?= esc(ld('App.company_name')) ?></label>
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button" onclick="ciOpenQuickCompanyModal()"
+                                        class="text-[11px] font-bold text-pms-primary hover:underline">
+                                    + <?= esc(ld('App.fo_add_company')) ?>
+                                </button>
+                                <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
+                                   title="<?= esc(ld('App.fo_company_manage_link')) ?>"
+                                   class="text-[10px] font-bold text-slate-400 hover:text-pms-primary">
+                                    <i class="cil-external-link"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <input type="hidden" name="fo_company_id" id="walkin-company-id" value="">
+                        <input type="hidden" name="company_name" id="walkin-company-name" value="">
+
+                        <div id="walkin-company-selected" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-sky-50/70 border border-sky-200">
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-800 text-xs truncate" id="walkin-company-sel-name"></div>
+                                <div class="text-[10px] text-slate-500 truncate" id="walkin-company-sel-meta"></div>
+                            </div>
+                            <button type="button" onclick="ciClearWalkInCompany()"
+                                    class="text-[11px] font-bold text-rose-600 hover:underline shrink-0">
+                                <i class="cil-x"></i>
+                            </button>
+                        </div>
+
+                        <div id="walkin-company-search-wrap" class="relative">
+                            <i class="cil-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="walkin-company-search-input" autocomplete="off"
+                                   placeholder="<?= esc(ld('App.fo_company_search_placeholder')) ?>"
+                                   onfocus="ciWalkInCompanySearchNow()"
+                                   oninput="ciWalkInCompanySearchDebounced()"
+                                   class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                            <div id="walkin-company-results"
+                                 class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100">
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
@@ -859,6 +895,68 @@ $tabDefs = [
                         class="px-5 py-2 rounded-xl text-xs font-bold pms-gradient text-white shadow">
                     <?= esc(ld('App.save')) ?>
                 </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Quick Add Company (Walk-In) -->
+<div id="modal-ci-quick-company" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                <i class="cil-building text-pms-primary"></i>
+                <?= esc(ld('App.fo_add_company')) ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-ci-quick-company')" class="text-slate-400 hover:text-slate-700 p-1">
+                <i class="cil-x"></i>
+            </button>
+        </div>
+        <form id="form-ci-quick-company" onsubmit="ciSubmitQuickCompany(event)" class="p-5 space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.company_name')) ?> *</label>
+                <input type="text" name="name" id="ci-qc-name" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.fo_company_segment')) ?></label>
+                    <select name="segment" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                        <?php foreach (\App\Models\FoCompanyModel::SEGMENTS as $seg): ?>
+                            <option value="<?= esc($seg) ?>"><?= esc($seg) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.fo_company_pic')) ?></label>
+                    <input type="text" name="contact_person" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.phone')) ?></label>
+                    <input type="text" name="phone" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.city')) ?></label>
+                    <input type="text" name="city" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
+                   class="text-[11px] font-bold text-slate-500 hover:text-pms-primary inline-flex items-center gap-1">
+                    <i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link')) ?>
+                </a>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="pmsCloseModal('modal-ci-quick-company')"
+                            class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                        <?= esc(ld('App.cancel')) ?>
+                    </button>
+                    <button type="submit" id="btn-ci-qcomp-save"
+                            class="px-5 py-2 rounded-xl text-xs font-bold pms-gradient text-white shadow">
+                        <?= esc(ld('App.save')) ?>
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -1203,7 +1301,7 @@ $tabDefs = [
         document.getElementById('walkin-guest-results').classList.add('hidden');
         var wiComp = document.getElementById('walkin-company-name');
         if (wiComp && !wiComp.value.trim() && g.company_name) {
-            wiComp.value = g.company_name;
+            window.ciSelectWalkInCompany({ id: '', name: g.company_name, segment: '', code: '', contact_person: '', phone: '', city: '' });
         }
     };
 
@@ -1260,7 +1358,120 @@ $tabDefs = [
         var wrap = document.getElementById('walkin-guest-search-wrap');
         var box  = document.getElementById('walkin-guest-results');
         if (wrap && box && !wrap.contains(ev.target)) box.classList.add('hidden');
+        var cWrap = document.getElementById('walkin-company-search-wrap');
+        var cBox  = document.getElementById('walkin-company-results');
+        if (cWrap && cBox && !cWrap.contains(ev.target)) cBox.classList.add('hidden');
     });
+
+    var ciCompTimer = null;
+    var ciLastCompList = [];
+
+    window.ciSelectWalkInCompany = function(c) {
+        var idInp   = document.getElementById('walkin-company-id');
+        var nameInp = document.getElementById('walkin-company-name');
+        if (!nameInp) return;
+        if (idInp) idInp.value = c.id || '';
+        nameInp.value = c.name || '';
+        document.getElementById('walkin-company-sel-name').textContent = (c.name || '') + (c.segment ? ' (' + c.segment + ')' : '');
+        document.getElementById('walkin-company-sel-meta').textContent = [c.code, c.contact_person, c.phone, c.city].filter(Boolean).join(' • ') || '-';
+        document.getElementById('walkin-company-selected').classList.remove('hidden');
+        document.getElementById('walkin-company-selected').classList.add('flex');
+        document.getElementById('walkin-company-search-wrap').classList.add('hidden');
+        document.getElementById('walkin-company-results').classList.add('hidden');
+    };
+
+    window.ciClearWalkInCompany = function() {
+        var idInp   = document.getElementById('walkin-company-id');
+        var nameInp = document.getElementById('walkin-company-name');
+        if (idInp) idInp.value = '';
+        if (nameInp) nameInp.value = '';
+        document.getElementById('walkin-company-selected').classList.add('hidden');
+        document.getElementById('walkin-company-selected').classList.remove('flex');
+        document.getElementById('walkin-company-search-wrap').classList.remove('hidden');
+        var inp = document.getElementById('walkin-company-search-input');
+        if (inp) { inp.value = ''; inp.focus(); window.ciWalkInCompanySearchNow(); }
+    };
+
+    window.ciWalkInCompanySearchDebounced = function() {
+        clearTimeout(ciCompTimer);
+        ciCompTimer = setTimeout(window.ciWalkInCompanySearchNow, 220);
+    };
+
+    window.ciWalkInCompanySearchNow = async function() {
+        var inp = document.getElementById('walkin-company-search-input');
+        var box = document.getElementById('walkin-company-results');
+        if (!inp || !box) return;
+        var q = inp.value.trim();
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="px-3 py-2 text-[11px] text-slate-400"><?= esc(ld('App.guest_search_loading'), 'js') ?></div>';
+        try {
+            var resp = await fetch('<?= base_url('front-office/company/search-ajax') ?>?q=' + encodeURIComponent(q), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            ciLastCompList = (data && data.companies) ? data.companies : [];
+            if (!ciLastCompList.length) {
+                box.innerHTML = '<div class="p-3 text-center space-y-2">'
+                    + '<div class="text-[11px] text-slate-500"><?= esc(ld('App.fo_company_search_empty'), 'js') ?></div>'
+                    + '<div class="flex flex-wrap items-center justify-center gap-1.5">'
+                    + '<button type="button" onclick="ciOpenQuickCompanyModal()" class="px-2.5 py-1 rounded-lg bg-pms-primary text-white text-[11px] font-bold">+ <?= esc(ld('App.fo_company_register_new_btn'), 'js') ?></button>'
+                    + '<a href="<?= base_url('front-office/company?new=1') ?>" target="_blank" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"><i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link'), 'js') ?></a>'
+                    + '</div></div>';
+                return;
+            }
+            box.innerHTML = ciLastCompList.map(function(c, idx) {
+                var meta = [c.code, c.contact_person, c.phone, c.city].filter(Boolean).join(' • ');
+                return '<button type="button" onclick="ciPickWalkInCompanyIdx(' + idx + ')" class="w-full text-left px-3 py-2 hover:bg-sky-50/70 transition-colors flex items-center justify-between gap-2">'
+                    + '<div class="min-w-0"><div class="font-bold text-slate-800 text-xs truncate">' + escH(c.name) + '</div>'
+                    + '<div class="text-[10px] text-slate-400 truncate">' + escH(meta || '-') + '</div></div>'
+                    + '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-bold shrink-0">' + escH(c.segment || 'Corporate') + '</span>'
+                    + '</button>';
+            }).join('')
+            + '<div class="px-3 py-1.5 bg-slate-50 flex items-center justify-between text-[10px]">'
+            + '<button type="button" onclick="ciOpenQuickCompanyModal()" class="font-bold text-pms-primary hover:underline">+ <?= esc(ld('App.fo_company_register_new_btn'), 'js') ?></button>'
+            + '<a href="<?= base_url('front-office/company') ?>" target="_blank" class="font-bold text-slate-500 hover:text-pms-primary inline-flex items-center gap-0.5"><i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link'), 'js') ?></a>'
+            + '</div>';
+        } catch (err) {
+            box.innerHTML = '<div class="px-3 py-2 text-[11px] text-rose-500">Network error.</div>';
+        }
+    };
+
+    window.ciPickWalkInCompanyIdx = function(idx) {
+        if (ciLastCompList[idx]) window.ciSelectWalkInCompany(ciLastCompList[idx]);
+    };
+
+    window.ciOpenQuickCompanyModal = function() {
+        var searchVal = (document.getElementById('walkin-company-search-input')?.value || '').trim();
+        var inp = document.getElementById('ci-qc-name');
+        if (inp && searchVal) inp.value = searchVal;
+        pmsOpenModal('modal-ci-quick-company');
+    };
+
+    window.ciSubmitQuickCompany = async function(e) {
+        e.preventDefault();
+        var form = e.target;
+        var btn  = document.getElementById('btn-ci-qcomp-save');
+        if (btn) btn.disabled = true;
+        try {
+            var resp = await fetch('<?= base_url('front-office/company/store-ajax') ?>', {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (data.status === 'success' && data.company) {
+                window.ciSelectWalkInCompany(data.company);
+                form.reset();
+                pmsCloseModal('modal-ci-quick-company');
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
 
     var wiForm = document.getElementById('walkin-form');
     if (wiForm && !wiForm.dataset.guestGuardBound) {

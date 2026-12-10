@@ -292,7 +292,12 @@ class CheckInController extends BaseController
         if ($source === '') {
             return redirect()->back()->withInput()->with('error', ld('App.err_res_source_required'));
         }
-        $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
+        $resolvedComp  = (new \App\Models\FoCompanyModel())->resolveFromPost(
+            (int) $this->request->getPost('fo_company_id'),
+            (string) $this->request->getPost('company_name')
+        );
+        $foCompanyId   = $resolvedComp['fo_company_id'];
+        $companyName   = $resolvedComp['company_name'];
         $isGroup       = (int) $this->request->getPost('is_group') === 1 ? 1 : 0;
         $groupName     = $isGroup === 1 ? (trim((string) $this->request->getPost('group_name')) ?: null) : null;
         $specialReq    = trim((string) $this->request->getPost('special_requests'));
@@ -373,6 +378,7 @@ class CheckInController extends BaseController
             'is_group'         => $isGroup,
             'group_name'       => $groupName,
             'company_name'     => $companyName,
+            'fo_company_id'    => $foCompanyId,
             'source'           => $source,
             'status'           => 'Checked-In',
             'check_in_date'    => $checkInDate,

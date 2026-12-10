@@ -119,9 +119,45 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
-                    <input type="text" name="company_name" id="res-company-name" placeholder="PT / Instansi / Travel..."
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="font-bold text-slate-600"><?= ld('App.company_name') ?></label>
+                        <div class="inline-flex items-center gap-2">
+                            <button type="button" onclick="openQuickCompanyModal()"
+                                    class="text-[11px] font-bold text-pms-primary hover:underline">
+                                + <?= ld('App.fo_add_company') ?>
+                            </button>
+                            <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
+                               title="<?= esc(ld('App.fo_company_manage_link')) ?>"
+                               class="text-[10px] font-bold text-slate-400 hover:text-pms-primary">
+                                <i class="cil-external-link"></i>
+                            </a>
+                        </div>
+                    </div>
+                    <input type="hidden" name="fo_company_id" id="res-company-id" value="">
+                    <input type="hidden" name="company_name" id="res-company-name" value="">
+
+                    <div id="res-company-selected" class="hidden items-center justify-between gap-2 px-3 py-1.5 border border-sky-200 bg-sky-50/70 rounded-xl">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800 truncate" id="res-company-sel-name"></div>
+                            <div class="text-[10px] text-slate-500 truncate" id="res-company-sel-meta"></div>
+                        </div>
+                        <button type="button" onclick="clearResCompany()"
+                                class="text-[10px] font-bold text-rose-600 hover:underline shrink-0">
+                            <i class="cil-x"></i>
+                        </button>
+                    </div>
+
+                    <div id="res-company-search-wrap" class="relative">
+                        <i class="cil-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="res-company-search-input" autocomplete="off"
+                               placeholder="<?= esc(ld('App.fo_company_search_placeholder')) ?>"
+                               onfocus="resCompanySearchNow()"
+                               oninput="resCompanySearchDebounced()"
+                               class="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <div id="res-company-results"
+                             class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.branch') ?></label>
@@ -293,6 +329,59 @@
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="pmsCloseModal('modal-quick-guest')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold"><?= ld('App.cancel') ?></button>
                 <button type="submit" id="btn-qg-save" class="px-5 py-2 rounded-xl bg-pms-primary text-white font-bold"><?= ld('App.save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Quick Register Company -->
+<div id="modal-quick-company" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+            <h3 class="font-bold text-slate-800 text-sm"><i class="cil-building mr-1.5 text-pms-primary"></i><?= esc(ld('App.fo_add_company')) ?></h3>
+            <button type="button" onclick="pmsCloseModal('modal-quick-company')" class="text-slate-400 hover:text-slate-700"><i class="cil-x"></i></button>
+        </div>
+        <form id="form-quick-company" onsubmit="submitQuickCompany(event)" class="p-5 space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <div class="grid grid-cols-2 gap-2">
+                <div class="col-span-2">
+                    <label class="block font-bold text-slate-600 mb-1"><?= esc(ld('App.company_name')) ?> *</label>
+                    <input type="text" name="name" id="qc-name" required placeholder="PT / Instansi / Travel..."
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= esc(ld('App.fo_company_segment')) ?></label>
+                    <select name="segment" class="w-full px-2.5 py-2 border border-slate-200 rounded-xl bg-white">
+                        <?php foreach (\App\Models\FoCompanyModel::SEGMENTS as $seg): ?>
+                            <option value="<?= esc($seg) ?>"><?= esc($seg) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= esc(ld('App.fo_company_pic')) ?></label>
+                    <input type="text" name="contact_person" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= esc(ld('App.phone')) ?></label>
+                    <input type="text" name="phone" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= esc(ld('App.city')) ?></label>
+                    <input type="text" name="city" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+            </div>
+            <div id="qc-error" class="hidden p-2 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold"></div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
+                   class="text-[11px] font-bold text-slate-500 hover:text-pms-primary inline-flex items-center gap-1">
+                    <i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link')) ?>
+                </a>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="pmsCloseModal('modal-quick-company')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold"><?= ld('App.cancel') ?></button>
+                    <button type="submit" id="btn-qc-save" class="px-5 py-2 rounded-xl bg-pms-primary text-white font-bold"><?= ld('App.save') ?></button>
+                </div>
             </div>
         </form>
     </div>
@@ -535,7 +624,7 @@ function selectResGuest(g) {
 
     var compInp = document.getElementById('res-company-name');
     if (compInp && !compInp.value.trim() && g.company_name) {
-        compInp.value = g.company_name;
+        selectResCompany({ id: '', name: g.company_name, segment: '', code: '', contact_person: '', phone: '', city: '' });
     }
 
     var box = document.getElementById('guest-blacklist-warning');
@@ -607,7 +696,124 @@ document.addEventListener('click', function(ev) {
     if (wrap && box && !wrap.contains(ev.target)) {
         box.classList.add('hidden');
     }
+    var cWrap = document.getElementById('res-company-search-wrap');
+    var cBox  = document.getElementById('res-company-results');
+    if (cWrap && cBox && !cWrap.contains(ev.target)) {
+        cBox.classList.add('hidden');
+    }
 });
+
+var resCompanyTimer = null;
+window.pmsLastCompanyResults = [];
+
+function selectResCompany(c) {
+    document.getElementById('res-company-id').value   = c.id || '';
+    document.getElementById('res-company-name').value = c.name || '';
+    var lbl = (c.name || '') + (c.segment ? ' (' + c.segment + ')' : '');
+    document.getElementById('res-company-sel-name').textContent = lbl;
+    var meta = [c.code, c.contact_person, c.phone, c.city].filter(Boolean).join(' • ');
+    document.getElementById('res-company-sel-meta').textContent = meta || '-';
+    document.getElementById('res-company-selected').classList.remove('hidden');
+    document.getElementById('res-company-selected').classList.add('flex');
+    document.getElementById('res-company-search-wrap').classList.add('hidden');
+    document.getElementById('res-company-results').classList.add('hidden');
+}
+
+function clearResCompany() {
+    document.getElementById('res-company-id').value   = '';
+    document.getElementById('res-company-name').value = '';
+    document.getElementById('res-company-selected').classList.add('hidden');
+    document.getElementById('res-company-selected').classList.remove('flex');
+    document.getElementById('res-company-search-wrap').classList.remove('hidden');
+    var inp = document.getElementById('res-company-search-input');
+    if (inp) { inp.value = ''; inp.focus(); resCompanySearchNow(); }
+}
+
+function resCompanySearchDebounced() {
+    clearTimeout(resCompanyTimer);
+    resCompanyTimer = setTimeout(resCompanySearchNow, 220);
+}
+
+async function resCompanySearchNow() {
+    var inp = document.getElementById('res-company-search-input');
+    var box = document.getElementById('res-company-results');
+    if (!inp || !box) return;
+    var q = inp.value.trim();
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="px-3.5 py-2 text-[11px] text-slate-400"><?= esc(ld('App.guest_search_loading'), 'js') ?></div>';
+    try {
+        var resp = await fetch('<?= base_url('front-office/company/search-ajax') ?>?q=' + encodeURIComponent(q), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        var data = await resp.json();
+        var list = (data && data.companies) ? data.companies : [];
+        window.pmsLastCompanyResults = list;
+        if (!list.length) {
+            box.innerHTML = '<div class="p-3 text-center space-y-2">'
+                + '<div class="text-[11px] text-slate-500"><?= esc(ld('App.fo_company_search_empty'), 'js') ?></div>'
+                + '<div class="flex flex-wrap items-center justify-center gap-1.5">'
+                + '<button type="button" onclick="openQuickCompanyModal()" class="px-2.5 py-1 rounded-lg bg-pms-primary text-white text-[11px] font-bold">+ <?= esc(ld('App.fo_company_register_new_btn'), 'js') ?></button>'
+                + '<a href="<?= base_url('front-office/company?new=1') ?>" target="_blank" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"><i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link'), 'js') ?></a>'
+                + '</div></div>';
+            return;
+        }
+        box.innerHTML = list.map(function(c, idx) {
+            var meta = [c.code, c.contact_person, c.phone, c.city].filter(Boolean).join(' • ');
+            return '<button type="button" onclick="selectResCompany(window.pmsLastCompanyResults[' + idx + '])" class="w-full text-left px-3 py-2 hover:bg-sky-50/70 transition-colors flex items-center justify-between gap-2">'
+                + '<div class="min-w-0"><div class="font-bold text-slate-800 truncate">' + escHtml(c.name) + '</div>'
+                + '<div class="text-[10px] text-slate-400 truncate">' + escHtml(meta || '-') + '</div></div>'
+                + '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-bold shrink-0">' + escHtml(c.segment || 'Corporate') + '</span>'
+                + '</button>';
+        }).join('')
+        + '<div class="px-3 py-1.5 bg-slate-50 flex items-center justify-between text-[10px]">'
+        + '<button type="button" onclick="openQuickCompanyModal()" class="font-bold text-pms-primary hover:underline">+ <?= esc(ld('App.fo_company_register_new_btn'), 'js') ?></button>'
+        + '<a href="<?= base_url('front-office/company') ?>" target="_blank" class="font-bold text-slate-500 hover:text-pms-primary inline-flex items-center gap-0.5"><i class="cil-external-link"></i> <?= esc(ld('App.fo_company_manage_link'), 'js') ?></a>'
+        + '</div>';
+    } catch (e) {
+        box.innerHTML = '<div class="px-3 py-2 text-[11px] text-rose-500"><?= esc(ld('App.server_connect_error'), 'js') ?></div>';
+    }
+}
+
+function openQuickCompanyModal() {
+    var searchVal = (document.getElementById('res-company-search-input')?.value || '').trim();
+    var nameInp   = document.getElementById('qc-name');
+    var err       = document.getElementById('qc-error');
+    if (err) err.classList.add('hidden');
+    if (nameInp && searchVal) nameInp.value = searchVal;
+    pmsOpenModal('modal-quick-company');
+}
+
+async function submitQuickCompany(e) {
+    e.preventDefault();
+    var form = document.getElementById('form-quick-company');
+    var err  = document.getElementById('qc-error');
+    var btn  = document.getElementById('btn-qc-save');
+    if (err) err.classList.add('hidden');
+    if (btn) btn.disabled = true;
+    try {
+        var res = await fetch('<?= base_url('front-office/company/store-ajax') ?>', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        var data = await res.json();
+        if (data.status === 'success' && data.company) {
+            selectResCompany(data.company);
+            form.reset();
+            pmsCloseModal('modal-quick-company');
+        } else if (err) {
+            err.textContent = data.message || '<?= esc(ld('App.save_error'), 'js') ?>';
+            err.classList.remove('hidden');
+        }
+    } catch (ex) {
+        if (err) {
+            err.textContent = '<?= esc(ld('App.server_connect_error'), 'js') ?>';
+            err.classList.remove('hidden');
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
 
 (function() {
     var resForm = document.getElementById('form-reservation');

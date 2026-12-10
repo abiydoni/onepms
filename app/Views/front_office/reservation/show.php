@@ -450,9 +450,25 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.company_name') ?></label>
-                    <input type="text" name="company_name" value="<?= esc($reservation['company_name'] ?? '') ?>" placeholder="PT / Instansi / Travel..."
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="font-bold text-slate-600"><?= ld('App.company_name') ?></label>
+                        <a href="<?= base_url('front-office/company?new=1') ?>" target="_blank"
+                           class="text-[10px] font-bold text-pms-primary hover:underline inline-flex items-center gap-0.5">
+                            + <?= esc(ld('App.fo_add_company')) ?> <i class="cil-external-link"></i>
+                        </a>
+                    </div>
+                    <select name="fo_company_id"
+                            onchange="document.getElementById('res-edit-company-name').value = this.options[this.selectedIndex]?.getAttribute('data-name') || ''"
+                            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value="0" data-name="">— <?= esc(ld('App.none')) ?> —</option>
+                        <?php $curFcId = (int) ($reservation['fo_company_id'] ?? 0); ?>
+                        <?php foreach ($fo_companies ?? [] as $fc): ?>
+                            <option value="<?= (int) $fc['id'] ?>" data-name="<?= esc($fc['name']) ?>" <?= $curFcId === (int) $fc['id'] ? 'selected' : '' ?>>
+                                [<?= esc($fc['code']) ?>] <?= esc($fc['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input type="hidden" name="company_name" id="res-edit-company-name" value="<?= esc($reservation['company_name'] ?? '') ?>">
                 </div>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">

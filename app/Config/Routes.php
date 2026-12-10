@@ -133,6 +133,15 @@ $routes->group('front-office', function ($routes) {
 
     $routes->get('guest/search-ajax',             'FrontOffice\GuestController::searchAjax');
     $routes->post('guest/store-ajax',             'FrontOffice\GuestController::storeAjax');
+
+    // Data Company (Corporate / Travel Agent / Instansi)
+    $routes->get('company',                       'FrontOffice\CompanyController::index');
+    $routes->post('company/store',                'FrontOffice\CompanyController::store');
+    $routes->post('company/update/(:num)',        'FrontOffice\CompanyController::update/$1');
+    $routes->post('company/toggle/(:num)',        'FrontOffice\CompanyController::toggle/$1');
+    $routes->post('company/delete/(:num)',        'FrontOffice\CompanyController::delete/$1');
+    $routes->get('company/search-ajax',           'FrontOffice\CompanyController::searchAjax');
+    $routes->post('company/store-ajax',           'FrontOffice\CompanyController::storeAjax');
     $routes->get('check-in',                      'FrontOffice\CheckInController::index');
     $routes->post('check-in/walk-in-store',       'FrontOffice\CheckInController::walkInStore');
     $routes->get('cashier',                       'FrontOffice\FolioController::index');

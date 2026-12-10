@@ -482,6 +482,7 @@ class InitialOnePmsSchema extends Migration
             'is_group'         => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
             'group_name'       => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
             'company_name'     => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
+            'fo_company_id'    => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
             'source'           => ['type' => 'VARCHAR', 'constraint' => 50, 'default' => 'Walk-in'],
             'status'           => ['type' => 'ENUM', 'constraint' => ['Reserved', 'Checked-In', 'Checked-Out', 'Cancelled', 'No-Show'], 'default' => 'Reserved'],
             'check_in_date'    => ['type' => 'DATE'],
@@ -1044,11 +1045,36 @@ class InitialOnePmsSchema extends Migration
         $this->forge->addKey('created_at');
         $this->forge->createTable('pms_activity_logs', true);
 
+        // -----------------------------------------------------------------
+        // 36. pms_fo_companies (Front Office Corporate / Agent / Client Accounts)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'             => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
+            'code'           => ['type' => 'VARCHAR', 'constraint' => 30, 'unique' => true],
+            'name'           => ['type' => 'VARCHAR', 'constraint' => 150],
+            'segment'        => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true, 'default' => 'Corporate'],
+            'contact_person' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'phone'          => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true],
+            'email'          => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'npwp'           => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true],
+            'address'        => ['type' => 'TEXT', 'null' => true],
+            'city'           => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'credit_limit'   => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'notes'          => ['type' => 'TEXT', 'null' => true],
+            'is_active'      => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
+            'created_at'     => ['type' => 'DATETIME', 'null' => true],
+            'updated_at'     => ['type' => 'DATETIME', 'null' => true],
+            'deleted_at'     => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey('name');
+        $this->forge->createTable('pms_fo_companies', true);
+
         // Ensure ALL pms_* operational/master tables track created_by, updated_by, deleted_by (+ updated_at)
         $tablesToAudit = [
             'pms_bank_accounts', 'pms_banquet_packages', 'pms_bed_types', 'pms_branches',
             'pms_coa', 'pms_companies', 'pms_departments', 'pms_extra_charges',
-            'pms_floors_wings', 'pms_folios', 'pms_guest_types', 'pms_guests',
+            'pms_floors_wings', 'pms_fo_companies', 'pms_folios', 'pms_guest_types', 'pms_guests',
             'pms_hk_tasks', 'pms_invoice_templates', 'pms_journal_entries', 'pms_menu_items',
             'pms_modules', 'pms_night_audit_logs', 'pms_payment_types', 'pms_payments',
             'pms_permissions', 'pms_promos', 'pms_property_settings', 'pms_rate_plan_breakdowns',
@@ -1084,6 +1110,7 @@ class InitialOnePmsSchema extends Migration
     public function down()
     {
         $tables = [
+            'pms_fo_companies',
             'pms_activity_logs',
             'pms_night_audit_logs',
             'pms_bank_accounts',

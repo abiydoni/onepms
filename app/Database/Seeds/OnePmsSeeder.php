@@ -238,6 +238,7 @@ class OnePmsSeeder extends Seeder
 
             // === FRONT OFFICE (Tambahan) ===
             ['sub_key' => 'reservation', 'item_key' => 'guest_profile_fo', 'name_id' => 'Profil Tamu', 'name_en' => 'Guest Profiles', 'icon' => 'cil-address-book', 'route' => 'front-office/guest', 'sort_order' => 5, 'is_active' => 1],
+            ['sub_key' => 'reservation', 'item_key' => 'company_profile_fo', 'name_id' => 'Data Company', 'name_en' => 'Company Data', 'icon' => 'cil-building', 'route' => 'front-office/company', 'sort_order' => 6, 'is_active' => 1],
             ['sub_key' => 'group_ci', 'item_key' => 'group_arrival', 'name_id' => 'Kedatangan Grup', 'name_en' => 'Group Arrivals', 'icon' => 'cil-people', 'route' => 'front-office/group-arrival', 'sort_order' => 1, 'is_active' => 1],
             ['sub_key' => 'group_ci', 'item_key' => 'group_rooming_list', 'name_id' => 'Rooming List Grup', 'name_en' => 'Group Rooming List', 'icon' => 'cil-list', 'route' => 'front-office/group-rooming-list', 'sort_order' => 2, 'is_active' => 1],
             ['sub_key' => 'group_ci', 'item_key' => 'group_check_in', 'name_id' => 'Check-In Grup', 'name_en' => 'Group Check-In', 'icon' => 'cil-user-follow', 'route' => 'front-office/group-check-in', 'sort_order' => 3, 'is_active' => 1],

@@ -130,10 +130,15 @@ class ReservationController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_res_dates'));
         }
 
-        $isGroup     = ! empty($post['is_group']) ? 1 : 0;
-        $groupName   = $isGroup ? (trim((string) ($post['group_name'] ?? '')) ?: null) : null;
-        $companyName = trim((string) ($post['company_name'] ?? '')) ?: null;
-        $branchId    = (int) ($post['branch_id'] ?? 0);
+        $isGroup      = ! empty($post['is_group']) ? 1 : 0;
+        $groupName    = $isGroup ? (trim((string) ($post['group_name'] ?? '')) ?: null) : null;
+        $resolvedComp = (new \App\Models\FoCompanyModel())->resolveFromPost(
+            (int) ($post['fo_company_id'] ?? 0),
+            (string) ($post['company_name'] ?? '')
+        );
+        $foCompanyId  = $resolvedComp['fo_company_id'];
+        $companyName  = $resolvedComp['company_name'];
+        $branchId     = (int) ($post['branch_id'] ?? 0);
         $discount    = max(0.0, (float) preg_replace('/[^0-9.]/', '', str_replace(',', '', (string) ($post['discount_amount'] ?? '0'))));
 
         // Calculate totals per room from Master Tarif (pms_room_rates)
@@ -279,6 +284,7 @@ class ReservationController extends BaseController
             'is_group'         => $isGroup,
             'group_name'       => $groupName,
             'company_name'     => $companyName,
+            'fo_company_id'    => $foCompanyId,
             'source'           => $source,
             'status'           => 'Reserved',
             'check_in_date'    => $checkIn,
@@ -334,8 +340,9 @@ class ReservationController extends BaseController
         $nights     = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
         $roomTypes  = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
         $roomRates  = array_values(array_filter($this->roomRateModel->getFilteredRates([]), static fn ($r) => ! empty($r['is_active'])));
-        $availMap   = $this->reservationModel->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
-        $coCheck    = (new \App\Models\FolioModel())->checkOutEligibility($id, $reservation);
+        $availMap     = $this->reservationModel->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
+        $coCheck      = (new \App\Models\FolioModel())->checkOutEligibility($id, $reservation);
+        $foCompanies  = (new \App\Models\FoCompanyModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
         return view('front_office/reservation/show', array_merge($this->viewData, [
             'title'            => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
@@ -348,6 +355,7 @@ class ReservationController extends BaseController
             'room_rates'       => $roomRates,
             'availability_map' => $availMap,
             'booking_sources'  => ReservationModel::BOOKING_SOURCES,
+            'fo_companies'     => $foCompanies,
             'can_checkout'     => $coCheck['allowed'],
             'co_block_reason'  => $coCheck['reason'],
         ]));
@@ -629,9 +637,13 @@ class ReservationController extends BaseController
             $payload['source'] = trim((string) $sourcePost);
         }
 
-        if ($this->request->getPost('company_name') !== null) {
-            $companyName             = trim((string) $this->request->getPost('company_name'));
-            $payload['company_name'] = $companyName !== '' ? $companyName : null;
+        if ($this->request->getPost('fo_company_id') !== null || $this->request->getPost('company_name') !== null) {
+            $resolvedComp             = (new \App\Models\FoCompanyModel())->resolveFromPost(
+                (int) $this->request->getPost('fo_company_id'),
+                (string) ($this->request->getPost('company_name') ?? '')
+            );
+            $payload['fo_company_id'] = $resolvedComp['fo_company_id'];
+            $payload['company_name']  = $resolvedComp['company_name'];
         }
 
         $isGroupPost = $this->request->getPost('is_group');

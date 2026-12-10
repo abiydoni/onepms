@@ -36,6 +36,7 @@ class ReservationModel extends PmsBaseModel
         'is_group',
         'group_name',
         'company_name',
+        'fo_company_id',
         'source',
         'status',
         'check_in_date',
