@@ -426,11 +426,12 @@
             <?= csrf_field() ?>
             <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?></label>
-                    <select name="source" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?> <span class="text-rose-500">*</span></label>
+                    <select name="source" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value=""><?= esc(ld('App.select_booking_source')) ?></option>
                         <?php
-                        $curSrc = (string) ($reservation['source'] ?? 'Walk-in');
-                        $srcOpts = ['Walk-in', 'Direct', 'WhatsApp', 'Traveloka', 'Agoda', 'Booking.com', 'Tiket.com', 'Trip.com', 'Corporate', 'Travel Agent', 'Website'];
+                        $curSrc  = (string) ($reservation['source'] ?? '');
+                        $srcOpts = $booking_sources ?? [];
                         if ($curSrc !== '' && ! in_array($curSrc, $srcOpts, true)) {
                             $srcOpts[] = $curSrc;
                         }

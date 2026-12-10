@@ -67,10 +67,11 @@ class ReservationController extends BaseController
         ];
 
         return view('front_office/reservation/index', array_merge($this->viewData, [
-            'title'        => $titleMap[$tab] ?? ld('App.reservations'),
-            'active_tab'   => $tab,
-            'reservations' => $reservations,
-            'filters'      => $filters,
+            'title'           => $titleMap[$tab] ?? ld('App.reservations'),
+            'active_tab'      => $tab,
+            'reservations'    => $reservations,
+            'filters'         => $filters,
+            'booking_sources' => ReservationModel::BOOKING_SOURCES,
         ]));
     }
 
@@ -105,6 +106,7 @@ class ReservationController extends BaseController
             'tax_items'        => $taxItems,
             'branches'         => $branches,
             'availability_map' => $availMap,
+            'booking_sources'  => ReservationModel::BOOKING_SOURCES,
         ]));
     }
 
@@ -114,10 +116,14 @@ class ReservationController extends BaseController
         $guestId   = (int) ($post['guest_id'] ?? 0);
         $checkIn   = trim((string) ($post['check_in_date'] ?? ''));
         $checkOut  = trim((string) ($post['check_out_date'] ?? ''));
+        $source    = trim((string) ($post['source'] ?? ''));
         $roomsPost = (array) ($post['rooms'] ?? []);
 
         if ($guestId <= 0 || $checkIn === '' || $checkOut === '' || empty($roomsPost)) {
             return redirect()->back()->withInput()->with('error', ld('App.err_res_required'));
+        }
+        if ($source === '') {
+            return redirect()->back()->withInput()->with('error', ld('App.err_res_source_required'));
         }
 
         if (strtotime($checkOut) <= strtotime($checkIn)) {
@@ -273,7 +279,7 @@ class ReservationController extends BaseController
             'is_group'         => $isGroup,
             'group_name'       => $groupName,
             'company_name'     => $companyName,
-            'source'           => trim((string) ($post['source'] ?? 'Walk-in')) ?: 'Walk-in',
+            'source'           => $source,
             'status'           => 'Reserved',
             'check_in_date'    => $checkIn,
             'check_out_date'   => $checkOut,
@@ -340,6 +346,7 @@ class ReservationController extends BaseController
             'room_types'       => $roomTypes,
             'room_rates'       => $roomRates,
             'availability_map' => $availMap,
+            'booking_sources'  => ReservationModel::BOOKING_SOURCES,
         ]));
     }
 

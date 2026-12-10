@@ -87,8 +87,8 @@
     <?php endif; ?>
     <select name="source" onchange="this.form.submit()" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
         <option value=""><?= ld('App.all_sources') ?></option>
-        <?php foreach (['Walk-in', 'Direct', 'Phone', 'WhatsApp', 'OTA', 'Corporate', 'Travel Agent', 'Website'] as $src): ?>
-            <option value="<?= $src ?>" <?= ($filters['source'] ?? '') === $src ? 'selected' : '' ?>><?= $src ?></option>
+        <?php foreach ($booking_sources ?? [] as $src): ?>
+            <option value="<?= esc($src) ?>" <?= ($filters['source'] ?? '') === $src ? 'selected' : '' ?>><?= esc($src) ?></option>
         <?php endforeach; ?>
     </select>
     <input type="date" name="date_from" value="<?= esc($filters['date_from'] ?? '') ?>"

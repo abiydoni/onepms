@@ -267,6 +267,7 @@ class CheckInController extends BaseController
                 'scope'         => $arrivalScope,
                 'assign_filter' => $assignFilter,
             ],
+            'booking_sources' => ReservationModel::BOOKING_SOURCES,
             'today'           => $today,
         ]));
     }
@@ -283,7 +284,10 @@ class CheckInController extends BaseController
         $roomId       = (int) $this->request->getPost('room_id');
         $adults        = max(1, (int) $this->request->getPost('adults'));
         $children      = max(0, (int) $this->request->getPost('children'));
-        $source        = trim((string) $this->request->getPost('source')) ?: 'Walk-in';
+        $source        = trim((string) $this->request->getPost('source'));
+        if ($source === '') {
+            return redirect()->back()->withInput()->with('error', ld('App.err_res_source_required'));
+        }
         $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
         $isGroup       = (int) $this->request->getPost('is_group') === 1 ? 1 : 0;
         $groupName     = $isGroup === 1 ? (trim((string) $this->request->getPost('group_name')) ?: null) : null;

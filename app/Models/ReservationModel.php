@@ -5,6 +5,22 @@ namespace App\Models;
 
 class ReservationModel extends PmsBaseModel
 {
+    public const BOOKING_SOURCES = [
+        'Walk-in',
+        'Direct',
+        'Phone',
+        'WhatsApp',
+        'Traveloka',
+        'Agoda',
+        'Booking.com',
+        'Tiket.com',
+        'Trip.com',
+        'Expedia',
+        'Corporate',
+        'Travel Agent',
+        'Website',
+    ];
+
     protected $table            = 'pms_reservations';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;

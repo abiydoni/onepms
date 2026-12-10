@@ -1209,4 +1209,6 @@ return [
     'all_booking_types'            => 'Semua Tipe (Personal & Group)',
     'personal_type'                => 'Personal',
     'group_type'                   => 'Group',
+    'select_booking_source'        => '-- Pilih Reservasi Lewat Mana --',
+    'err_res_source_required'      => 'Sumber booking (reservasi lewat mana) wajib dipilih untuk statistik.',
 ];

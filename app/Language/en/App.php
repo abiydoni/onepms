@@ -1193,4 +1193,6 @@ return [
     'all_booking_types'            => 'All Types (Personal & Group)',
     'personal_type'                => 'Personal',
     'group_type'                   => 'Group',
+    'select_booking_source'        => '-- Select Booking Source --',
+    'err_res_source_required'      => 'Booking source (how the reservation was made) is required for statistics.',
 ];

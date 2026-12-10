@@ -109,19 +109,13 @@
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?></label>
-                    <select name="source" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                        <option value="Walk-in">Walk-in</option>
-                        <option value="Direct">Direct / Phone</option>
-                        <option value="WhatsApp">WhatsApp</option>
-                        <option value="Traveloka">Traveloka</option>
-                        <option value="Agoda">Agoda</option>
-                        <option value="Booking.com">Booking.com</option>
-                        <option value="Tiket.com">Tiket.com</option>
-                        <option value="Trip.com">Trip.com</option>
-                        <option value="Corporate">Corporate</option>
-                        <option value="Travel Agent">Travel Agent</option>
-                        <option value="Website">Website</option>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.booking_source') ?> <span class="text-rose-500">*</span></label>
+                    <select name="source" id="res-source" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value=""><?= esc(ld('App.select_booking_source')) ?></option>
+                        <?php $oldSrc = (string) old('source', ''); ?>
+                        <?php foreach ($booking_sources ?? [] as $src): ?>
+                            <option value="<?= esc($src) ?>" <?= $oldSrc === $src ? 'selected' : '' ?>><?= esc($src) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
