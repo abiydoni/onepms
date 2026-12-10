@@ -124,20 +124,34 @@
                     </td>
                 </tr>
                 <?php else: ?>
+                <?php $todayDate = date('Y-m-d'); ?>
                 <?php foreach ($reservations as $res): ?>
                 <?php
-                    $guestName = trim(($res['guest_title'] ? $res['guest_title'] . '. ' : '') . ($res['first_name'] ?? '') . ' ' . ($res['last_name'] ?? ''));
-                    $sClass    = $statusBadge[$res['status']] ?? 'bg-slate-100 text-slate-600';
+                    $guestName   = trim(($res['guest_title'] ? $res['guest_title'] . '. ' : '') . ($res['first_name'] ?? '') . ' ' . ($res['last_name'] ?? ''));
+                    $sClass      = $statusBadge[$res['status']] ?? 'bg-slate-100 text-slate-600';
+                    $isCiToday   = ($res['status'] === 'Reserved' && $res['check_in_date'] === $todayDate);
+                    $isCiOverdue = ($res['status'] === 'Reserved' && $res['check_in_date'] < $todayDate);
+                    $isCoToday   = ($res['status'] === 'Checked-In' && $res['check_out_date'] === $todayDate);
+                    $isCoOverdue = ($res['status'] === 'Checked-In' && $res['check_out_date'] < $todayDate);
                 ?>
                 <tr class="hover:bg-slate-50/70 transition-colors">
                     <td class="py-2.5 px-3 whitespace-nowrap">
                         <a href="<?= base_url('front-office/reservation/' . $res['id']) ?>" class="font-mono font-bold text-pms-primary hover:underline">
                             <?= esc($res['booking_code']) ?>
                         </a>
-                        <div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
+                        <div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1 flex-wrap">
                             <span><?= esc($res['source']) ?></span>
                             <?php if (! empty($res['is_group'])): ?>
                                 <span class="px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 font-bold text-[9px]">GROUP</span>
+                            <?php endif; ?>
+                            <?php if ($isCiToday): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-black text-[9px]"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                            <?php elseif ($isCiOverdue): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[9px]"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                            <?php elseif ($isCoToday): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-black text-[9px]"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                            <?php elseif ($isCoOverdue): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[9px]"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
                             <?php endif; ?>
                         </div>
                     </td>

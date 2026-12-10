@@ -228,8 +228,12 @@ $tabs = [
                         <?php else: ?>
                             <?php foreach ($groups as $g): ?>
                                 <?php
-                                $allReady = ((int) $g['room_count'] > 0 && (int) $g['assigned_count'] >= (int) $g['room_count']);
-                                $bal      = (float) ($g['live_balance'] ?? 0);
+                                $allReady    = ((int) $g['room_count'] > 0 && (int) $g['assigned_count'] >= (int) $g['room_count']);
+                                $bal         = (float) ($g['live_balance'] ?? 0);
+                                $isCiToday   = ($g['status'] === 'Reserved' && $g['check_in_date'] === $today);
+                                $isCiOverdue = ($g['status'] === 'Reserved' && $g['check_in_date'] < $today);
+                                $isCoToday   = ($g['status'] === 'Checked-In' && $g['check_out_date'] === $today);
+                                $isCoOverdue = ($g['status'] === 'Checked-In' && $g['check_out_date'] < $today);
                                 ?>
                                 <tr class="hover:bg-slate-50/80">
                                     <td class="px-4 py-3 whitespace-nowrap">
@@ -237,7 +241,18 @@ $tabs = [
                                            class="font-mono font-black text-pms-primary hover:underline">
                                             <?= esc($g['booking_code']) ?>
                                         </a>
-                                        <div class="text-[10px] text-slate-400"><?= esc($g['room_type_codes'] ?: '-') ?></div>
+                                        <div class="text-[10px] text-slate-400 flex items-center gap-1 flex-wrap mt-0.5">
+                                            <span><?= esc($g['room_type_codes'] ?: '-') ?></span>
+                                            <?php if ($isCiToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                                            <?php elseif ($isCiOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                            <?php elseif ($isCoToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                                            <?php elseif ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-indigo-700"><?= esc($g['group_name'] ?: '-') ?></div>

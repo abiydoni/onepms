@@ -1157,4 +1157,8 @@ return [
     'audit_before_label'           => 'Previous Data',
     'audit_after_label'            => 'New / Updated Data',
     'audit_system_error_logs'      => 'System Error Log Files (CI4)',
+    'today_checkin_badge'          => 'TODAY • CI',
+    'today_checkout_badge'         => 'TODAY • CO',
+    'overdue_checkin_badge'        => 'OVERDUE • CI',
+    'overdue_checkout_badge'       => 'OVERDUE • CO',
 ];

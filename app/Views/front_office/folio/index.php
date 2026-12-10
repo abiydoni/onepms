@@ -91,6 +91,7 @@ $tabDefs = [
                                 <td colspan="9" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.cashier_empty_folios')) ?></td>
                             </tr>
                         <?php else: ?>
+                            <?php $todayDate = date('Y-m-d'); ?>
                             <?php foreach ($folios as $f): ?>
                                 <?php
                                 $stBadge = match ($f['status'] ?? '') {
@@ -100,7 +101,11 @@ $tabDefs = [
                                     'Cancelled'   => 'bg-rose-100 text-rose-700',
                                     default       => 'bg-slate-100 text-slate-600',
                                 };
-                                $bal = (float) ($f['live_balance'] ?? 0);
+                                $bal         = (float) ($f['live_balance'] ?? 0);
+                                $isCiToday   = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') === $todayDate);
+                                $isCiOverdue = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') < $todayDate);
+                                $isCoToday   = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') === $todayDate);
+                                $isCoOverdue = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') < $todayDate);
                                 ?>
                                 <tr class="hover:bg-slate-50/80 transition-colors">
                                     <td class="px-4 py-3 whitespace-nowrap">
@@ -108,9 +113,20 @@ $tabDefs = [
                                            class="font-mono font-black text-pms-primary hover:underline">
                                             <?= esc($f['booking_code']) ?>
                                         </a>
-                                        <?php if ((int) ($f['is_group'] ?? 0) === 1): ?>
-                                            <div class="mt-0.5"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-black">GROUP</span></div>
-                                        <?php endif; ?>
+                                        <div class="mt-0.5 flex items-center gap-1 flex-wrap">
+                                            <?php if ((int) ($f['is_group'] ?? 0) === 1): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-black">GROUP</span>
+                                            <?php endif; ?>
+                                            <?php if ($isCiToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                                            <?php elseif ($isCiOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                            <?php elseif ($isCoToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[9px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
+                                            <?php elseif ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold text-slate-800">

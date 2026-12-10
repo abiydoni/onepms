@@ -115,8 +115,10 @@ $tabDefs = [
                                 <?php
                                 $allAssigned = ((int) $r['room_count'] > 0 && (int) $r['assigned_count'] >= (int) $r['room_count']);
                                 $balance     = (float) ($r['balance_amount'] ?? 0);
-                                $isOverdue   = ($tab === 'arrival' && $r['check_in_date'] < $today);
-                                $isToday     = ($tab === 'arrival' && $r['check_in_date'] === $today);
+                                $isCiOverdue = ($tab === 'arrival' && $r['check_in_date'] < $today);
+                                $isCiToday   = ($tab === 'arrival' && $r['check_in_date'] === $today);
+                                $isCoOverdue = ($tab === 'inhouse' && $r['check_out_date'] < $today);
+                                $isCoToday   = ($tab === 'inhouse' && $r['check_out_date'] === $today);
                                 ?>
                                 <tr class="hover:bg-slate-50/80 transition-colors">
                                     <td class="px-4 py-3 whitespace-nowrap">
@@ -128,10 +130,14 @@ $tabDefs = [
                                             <?php if ((int) ($r['is_group'] ?? 0) === 1): ?>
                                                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">GROUP</span>
                                             <?php endif; ?>
-                                            <?php if ($isOverdue): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">OVERDUE</span>
-                                            <?php elseif ($isToday): ?>
-                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">TODAY</span>
+                                            <?php if ($isCiOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black"><?= esc(ld('App.overdue_checkin_badge')) ?></span>
+                                            <?php elseif ($isCiToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black"><?= esc(ld('App.today_checkin_badge')) ?></span>
+                                            <?php elseif ($isCoOverdue): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-black"><?= esc(ld('App.overdue_checkout_badge')) ?></span>
+                                            <?php elseif ($isCoToday): ?>
+                                                <span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-black"><?= esc(ld('App.today_checkout_badge')) ?></span>
                                             <?php endif; ?>
                                         </div>
                                     </td>
