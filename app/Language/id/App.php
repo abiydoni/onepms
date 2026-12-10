@@ -1211,4 +1211,12 @@ return [
     'group_type'                   => 'Group',
     'select_booking_source'        => '-- Pilih Reservasi Lewat Mana --',
     'err_res_source_required'      => 'Sumber booking (reservasi lewat mana) wajib dipilih untuk statistik.',
+    'wi_avail_board_title'         => 'Ketersediaan Kamar Siap Huni (VR)',
+    'wi_avail_board_hint'          => 'Klik nomor kamar hijau (VR) untuk langsung memilih tarif & nomor kamar.',
+    'wi_view_all_rooms'            => 'Lihat Semua Status Kamar',
+    'wi_no_vr_rooms'               => 'Belum ada kamar VR',
+    'wi_vr_ready_short'            => 'VR Siap',
+    'wi_all_status_title'          => 'Matriks Status & Ketersediaan Semua Kamar',
+    'wi_all_status_subtitle'       => 'Kamar hijau (VR) dapat langsung diklik untuk Check-In Walk-In; kamar VC/VD menunggu Housekeeping.',
+    'close'                        => 'Tutup',
 ];

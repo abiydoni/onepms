@@ -1195,4 +1195,12 @@ return [
     'group_type'                   => 'Group',
     'select_booking_source'        => '-- Select Booking Source --',
     'err_res_source_required'      => 'Booking source (how the reservation was made) is required for statistics.',
+    'wi_avail_board_title'         => 'Live Room Availability (VR Ready)',
+    'wi_avail_board_hint'          => 'Click a green room chip (VR) to auto-select its rate and room number.',
+    'wi_view_all_rooms'            => 'View All Room Statuses',
+    'wi_no_vr_rooms'               => 'No VR rooms ready',
+    'wi_vr_ready_short'            => 'VR Ready',
+    'wi_all_status_title'          => 'All Rooms Status & Availability Matrix',
+    'wi_all_status_subtitle'       => 'Green (VR) rooms can be clicked directly for Walk-In Check-In; VC/VD rooms await Housekeeping.',
+    'close'                        => 'Close',
 ];

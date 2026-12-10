@@ -94,7 +94,7 @@ class ReservationController extends BaseController
         $guestTypes  = (new GuestTypeModel())->getActiveList();
         $defaultCi   = date('Y-m-d');
         $defaultCo   = date('Y-m-d', strtotime('+1 day'));
-        $availMap    = $this->computeRoomTypeAvailability($defaultCi, $defaultCo);
+        $availMap    = $this->reservationModel->computeRoomTypeAvailability($defaultCi, $defaultCo);
 
         return view('front_office/reservation/create', array_merge($this->viewData, [
             'title'            => $isGroup ? ld('App.new_group_booking') : ld('App.new_reservation'),
@@ -334,7 +334,7 @@ class ReservationController extends BaseController
         $nights     = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
         $roomTypes  = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
         $roomRates  = array_values(array_filter($this->roomRateModel->getFilteredRates([]), static fn ($r) => ! empty($r['is_active'])));
-        $availMap   = $this->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
+        $availMap   = $this->reservationModel->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
 
         return view('front_office/reservation/show', array_merge($this->viewData, [
             'title'            => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
@@ -380,152 +380,8 @@ class ReservationController extends BaseController
             'check_in'     => $checkIn,
             'check_out'    => $checkOut,
             'is_today'     => ($checkIn <= date('Y-m-d')),
-            'availability' => $this->computeRoomTypeAvailability($checkIn, $checkOut, $excludeId),
+            'availability' => $this->reservationModel->computeRoomTypeAvailability($checkIn, $checkOut, $excludeId),
         ]);
-    }
-
-    /**
-     * Compute inventory availability per active room type for [checkIn, checkOut):
-     * - total_rooms: active physical rooms not OOO/OOI
-     * - ooo_rooms: physical rooms currently OOO/OOI
-     * - booked_rooms: overlapping active Reserved/Checked-In room lines
-     * - available: max(0, total_rooms - booked_rooms)
-     * - vr_ready: currently VR & unassigned physical rooms (important for same-day check-in)
-     */
-    private function computeRoomTypeAvailability(string $checkIn, string $checkOut, int $excludeReservationId = 0): array
-    {
-        $db        = \Config\Database::connect();
-        $roomTypes = $this->roomTypeModel->where('is_active', 1)->findAll();
-
-        $map = [];
-        foreach ($roomTypes as $rt) {
-            $tid       = (int) $rt['id'];
-            $map[$tid] = [
-                'room_type_id'   => $tid,
-                'room_type_code' => $rt['code'],
-                'room_type_name' => $rt['name'],
-                'total_rooms'    => 0,
-                'ooo_rooms'      => 0,
-                'booked_rooms'   => 0,
-                'available'      => 0,
-                'vr_ready'       => 0,
-                'vc_vd_rooms'    => 0,
-                'physical_rooms' => [],
-            ];
-        }
-
-        // 1. Physical rooms grouped by type & status
-        $rooms = $db->table('pms_rooms rm')
-            ->select('rm.id, rm.room_number, rm.floor, rm.view_type, rm.room_type_id, rs.code AS status_code, rs.name AS status_name, rs.color AS status_color')
-            ->join('pms_room_statuses rs', 'rs.id = rm.status_id', 'left')
-            ->where('rm.is_active', 1)
-            ->where('rm.deleted_at', null)
-            ->orderBy('rm.room_number', 'ASC')
-            ->get()
-            ->getResultArray();
-
-        // Physical rooms already assigned on overlapping dates (with booking code)
-        $overlapRoomQb = $db->table('pms_reservation_rooms rr')
-            ->select('rr.room_id, r.booking_code, r.status AS res_status')
-            ->join('pms_reservations r', 'r.id = rr.reservation_id')
-            ->where('rr.room_id IS NOT NULL', null, false)
-            ->where('rr.deleted_at', null)
-            ->where('r.deleted_at', null)
-            ->whereIn('r.status', ['Reserved', 'Checked-In'])
-            ->where('r.check_in_date <', $checkOut)
-            ->where('r.check_out_date >', $checkIn);
-        if ($excludeReservationId > 0) {
-            $overlapRoomQb->where('r.id !=', $excludeReservationId);
-        }
-        $overlapByRoomId = [];
-        foreach ($overlapRoomQb->get()->getResultArray() as $ov) {
-            $overlapByRoomId[(int) $ov['room_id']] = [
-                'booking_code' => $ov['booking_code'],
-                'res_status'   => $ov['res_status'],
-            ];
-        }
-
-        // Busy physical room IDs (currently assigned to any active Reserved/Checked-In for VR-now check)
-        $busySub = $db->table('pms_reservation_rooms rr')
-            ->select('rr.room_id')
-            ->join('pms_reservations r', 'r.id = rr.reservation_id')
-            ->where('rr.room_id IS NOT NULL', null, false)
-            ->where('rr.deleted_at', null)
-            ->where('r.deleted_at', null)
-            ->whereIn('r.status', ['Reserved', 'Checked-In']);
-        if ($excludeReservationId > 0) {
-            $busySub->where('r.id !=', $excludeReservationId);
-        }
-        $busyRoomIds = array_map('intval', array_column($busySub->get()->getResultArray(), 'room_id'));
-        $isSameDay   = ($checkIn <= date('Y-m-d'));
-
-        foreach ($rooms as $rm) {
-            $tid = (int) $rm['room_type_id'];
-            if (! isset($map[$tid])) {
-                continue;
-            }
-            $rid        = (int) $rm['id'];
-            $st         = (string) ($rm['status_code'] ?? '');
-            $isOoo      = in_array($st, ['OOO', 'OOI'], true);
-            $overlap    = $overlapByRoomId[$rid] ?? null;
-            $isBooked   = ($overlap !== null);
-
-            if ($isOoo) {
-                $map[$tid]['ooo_rooms']++;
-            } else {
-                $map[$tid]['total_rooms']++;
-                if ($st === 'VR' && ! in_array($rid, $busyRoomIds, true)) {
-                    $map[$tid]['vr_ready']++;
-                } elseif (in_array($st, ['VC', 'VD'], true)) {
-                    $map[$tid]['vc_vd_rooms']++;
-                }
-            }
-
-            // Selectable rule: not OOO/OOI, not overlapping another booking; if same-day check-in, must be VR
-            $canSelect = ! $isOoo && ! $isBooked && (! $isSameDay || $st === 'VR');
-
-            $map[$tid]['physical_rooms'][] = [
-                'id'           => $rid,
-                'room_number'  => (string) $rm['room_number'],
-                'floor'        => (string) ($rm['floor'] ?? ''),
-                'view_type'    => (string) ($rm['view_type'] ?? ''),
-                'status_code'  => $st,
-                'status_name'  => (string) ($rm['status_name'] ?? $st),
-                'is_ooo'       => $isOoo,
-                'is_booked'    => $isBooked,
-                'booked_code'  => $overlap['booking_code'] ?? null,
-                'can_select'   => $canSelect,
-            ];
-        }
-
-        // 2. Overlapping booked room lines for [checkIn, checkOut)
-        $bookedQb = $db->table('pms_reservation_rooms rr')
-            ->select('rr.room_type_id, COUNT(rr.id) AS cnt')
-            ->join('pms_reservations r', 'r.id = rr.reservation_id')
-            ->where('rr.deleted_at', null)
-            ->where('r.deleted_at', null)
-            ->whereIn('r.status', ['Reserved', 'Checked-In'])
-            ->where('r.check_in_date <', $checkOut)
-            ->where('r.check_out_date >', $checkIn);
-
-        if ($excludeReservationId > 0) {
-            $bookedQb->where('r.id !=', $excludeReservationId);
-        }
-
-        $bookedRows = $bookedQb->groupBy('rr.room_type_id')->get()->getResultArray();
-        foreach ($bookedRows as $br) {
-            $tid = (int) $br['room_type_id'];
-            if (isset($map[$tid])) {
-                $map[$tid]['booked_rooms'] = (int) $br['cnt'];
-            }
-        }
-
-        foreach ($map as $tid => &$entry) {
-            $entry['available'] = max(0, $entry['total_rooms'] - $entry['booked_rooms']);
-        }
-        unset($entry);
-
-        return $map;
     }
 
     private function queryAvailableRooms(int $roomTypeId, int $excludeReservationId = 0): array

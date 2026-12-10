@@ -235,12 +235,14 @@ class CheckInController extends BaseController
                 ->findAll();
 
             $availByType = $this->getAvailableRoomsGroupedByType();
+            $availMap    = $this->reservationModel->computeRoomTypeAvailability($today, date('Y-m-d', strtotime('+1 day')));
 
             $walkInData = [
-                'guest_types'   => $guestTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
-                'room_rates'    => $activeRates,
-                'payment_types' => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
-                'room_taxes'    => $roomTaxes,
+                'guest_types'      => $guestTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
+                'room_rates'       => $activeRates,
+                'payment_types'    => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
+                'room_taxes'       => $roomTaxes,
+                'availability_map' => $availMap,
             ];
         }
 

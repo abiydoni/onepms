@@ -559,12 +559,12 @@ $tabDefs = [
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_in_date')) ?> *</label>
-                        <input type="date" name="check_in_date" id="walkin-ci" value="<?= date('Y-m-d') ?>" required onchange="ciRecalcWalkIn()"
+                        <input type="date" name="check_in_date" id="walkin-ci" value="<?= date('Y-m-d') ?>" required onchange="ciOnWalkInDatesChange()"
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_out_date')) ?> *</label>
-                        <input type="date" name="check_out_date" id="walkin-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="ciRecalcWalkIn()"
+                        <input type="date" name="check_out_date" id="walkin-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="ciOnWalkInDatesChange()"
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                     </div>
                     <div>
@@ -608,6 +608,27 @@ $tabDefs = [
                     </div>
                 </div>
 
+                <!-- Live Room Availability Board (1-Click Quick Pick) -->
+                <div class="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                                <i class="cil-bed text-emerald-600"></i>
+                                <span><?= esc(ld('App.wi_avail_board_title')) ?></span>
+                                <span id="wi-avail-dates-badge" class="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700 font-mono text-[10px]">
+                                    <?= date('d/m') ?> &rarr; <?= date('d/m', strtotime('+1 day')) ?>
+                                </span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5"><?= esc(ld('App.wi_avail_board_hint')) ?></div>
+                        </div>
+                        <button type="button" onclick="ciOpenWalkInMatrixModal()"
+                                class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-pms-primary hover:text-pms-primary text-[11px] font-bold inline-flex items-center gap-1.5 shadow-sm shrink-0">
+                            <i class="cil-grid"></i> <?= esc(ld('App.wi_view_all_rooms')) ?>
+                        </button>
+                    </div>
+                    <div id="wi-avail-board" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+
                 <!-- Master Tarif Kamar + Clean Physical Room -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -615,20 +636,27 @@ $tabDefs = [
                         <select name="room_rate_id" id="walkin-rate-id" required onchange="ciOnWalkInRateChange()"
                                 class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                             <option value="">-- <?= esc(ld('App.select_room_rate')) ?> --</option>
+                            <?php $wAvailMap = $walk_in['availability_map'] ?? []; ?>
                             <?php foreach ($wRates as $rt): ?>
+                                <?php
+                                $rtTid     = (int) ($rt['room_type_id'] ?? 0);
+                                $vrCnt     = (int) ($wAvailMap[$rtTid]['vr_ready'] ?? 0);
+                                $baseLabel = '[' . $rt['code'] . '] ' . ($rt['room_type_name'] ?? $rt['name']) . ' — Rp ' . number_format((float) $rt['weekday_rate'], 0, ',', '.') . '/' . number_format((float) $rt['weekend_rate'], 0, ',', '.') . ' ' . ((int) ($rt['is_tax_inclusive'] ?? 0) === 1 ? '(Nett)' : '(++)');
+                                ?>
                                 <option value="<?= (int) $rt['id'] ?>"
-                                        data-room-type-id="<?= (int) $rt['room_type_id'] ?>"
+                                        data-room-type-id="<?= $rtTid ?>"
+                                        data-base-label="<?= esc($baseLabel) ?>"
                                         data-wd="<?= (float) $rt['weekday_rate'] ?>"
                                         data-we="<?= (float) $rt['weekend_rate'] ?>"
                                         data-nett="<?= (int) ($rt['is_tax_inclusive'] ?? 0) ?>">
-                                    [<?= esc($rt['code']) ?>] <?= esc($rt['room_type_name'] ?? $rt['name']) ?> — Rp <?= number_format((float) $rt['weekday_rate'], 0, ',', '.') ?>/<?= number_format((float) $rt['weekend_rate'], 0, ',', '.') ?> <?= (int) ($rt['is_tax_inclusive'] ?? 0) === 1 ? '(Nett)' : '(++)' ?>
+                                    <?= esc($baseLabel . ' • ' . $vrCnt . ' VR') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.ci_select_clean_room')) ?> *</label>
-                        <select name="room_id" id="walkin-room-id" required
+                        <select name="room_id" id="walkin-room-id" required onchange="ciRenderWalkInAvailBoard()"
                                 class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                             <option value=""><?= esc(ld('App.select_available_room')) ?></option>
                         </select>
@@ -814,6 +842,52 @@ $tabDefs = [
         </form>
     </div>
 </div>
+
+<!-- Modal: Full Room Status Matrix (Walk-In) -->
+<div id="modal-wi-room-matrix" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-2 overflow-hidden flex flex-col max-h-[88vh]">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+            <div>
+                <h3 class="font-black text-slate-800 text-sm flex items-center gap-2">
+                    <i class="cil-grid text-emerald-600"></i>
+                    <span><?= esc(ld('App.wi_all_status_title')) ?></span>
+                    <span id="wi-matrix-dates-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-mono font-bold"></span>
+                </h3>
+                <p class="text-[11px] text-slate-500 mt-0.5"><?= esc(ld('App.wi_all_status_subtitle')) ?></p>
+            </div>
+            <button type="button" onclick="pmsCloseModal('modal-wi-room-matrix')" class="text-slate-400 hover:text-slate-700 p-1">
+                <i class="cil-x text-base"></i>
+            </button>
+        </div>
+
+        <div class="px-5 py-2 bg-slate-50/60 border-b border-slate-100 flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-600">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> <?= esc(ld('App.res_legend_vr')) ?></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> <?= esc(ld('App.res_legend_hk')) ?></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> <?= esc(ld('App.res_legend_booked')) ?></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> <?= esc(ld('App.res_legend_ooo')) ?></span>
+        </div>
+
+        <div class="overflow-y-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+                    <tr class="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        <th class="px-4 py-2.5 w-48"><?= esc(ld('App.room_type')) ?></th>
+                        <th class="px-4 py-2.5 w-36"><?= esc(ld('App.res_col_availability')) ?></th>
+                        <th class="px-4 py-2.5"><?= esc(ld('App.res_col_room_list_status')) ?></th>
+                    </tr>
+                </thead>
+                <tbody id="wi-matrix-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+
+        <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+            <button type="button" onclick="pmsCloseModal('modal-wi-room-matrix')"
+                    class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-300">
+                <?= esc(ld('App.close')) ?>
+            </button>
+        </div>
+    </div>
+</div>
 <?php endif; ?>
 <?= $this->endSection() ?>
 
@@ -821,9 +895,15 @@ $tabDefs = [
 <script>
 (function() {
     var availByType = <?= json_encode($avail_by_type ?? []) ?>;
+    var wiAvailMap  = <?= json_encode($walk_in['availability_map'] ?? []) ?>;
     var roomTaxes   = <?= json_encode($walk_in['room_taxes'] ?? []) ?>;
     var noCleanMsg  = <?= json_encode(ld('App.ci_no_clean_room')) ?>;
     var selectMsg   = <?= json_encode(ld('App.select_available_room')) ?>;
+    var wiI18n      = {
+        vrShort: <?= json_encode(ld('App.wi_vr_ready_short')) ?>,
+        noVr: <?= json_encode(ld('App.wi_no_vr_rooms')) ?>,
+        soldOut: <?= json_encode(ld('App.avail_sold_out')) ?>
+    };
 
     function fmtRp(n) {
         return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -918,7 +998,181 @@ $tabDefs = [
             }
         }
         window.ciRecalcWalkIn();
+        if (typeof window.ciRenderWalkInAvailBoard === 'function') {
+            window.ciRenderWalkInAvailBoard();
+        }
     };
+
+    window.ciRenderWalkInAvailBoard = function() {
+        var board = document.getElementById('wi-avail-board');
+        if (!board) return;
+
+        var selectedRoomId = String(document.getElementById('walkin-room-id')?.value || '');
+        var rateSel        = document.getElementById('walkin-rate-id');
+        var selRateTypeId  = '';
+        if (rateSel && rateSel.selectedIndex >= 0) {
+            selRateTypeId = String(rateSel.options[rateSel.selectedIndex].getAttribute('data-room-type-id') || '');
+        }
+
+        var entries = Object.values(wiAvailMap || {});
+        if (!entries.length) {
+            board.innerHTML = '<div class="col-span-2 text-xs text-slate-400 py-2">-</div>';
+            return;
+        }
+
+        board.innerHTML = entries.map(function(av) {
+            var vrCnt    = parseInt(av.vr_ready || 0, 10);
+            var vcVdCnt  = parseInt(av.vc_vd_rooms || 0, 10);
+            var totalCnt = parseInt(av.total_rooms || 0, 10);
+            var isTypeActive = (selRateTypeId === String(av.room_type_id));
+
+            var badgeCls = vrCnt > 0
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                : (vcVdCnt > 0 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-rose-100 text-rose-700 border-rose-200');
+            var badgeTxt = vrCnt > 0
+                ? (vrCnt + ' ' + wiI18n.vrShort + ' / ' + totalCnt)
+                : (vcVdCnt > 0 ? ('0 VR · ' + vcVdCnt + ' VC/VD') : wiI18n.soldOut);
+
+            var vrRooms = (av.physical_rooms || []).filter(function(rm) { return !!rm.is_vr_ready; });
+            var chipsHtml = vrRooms.length
+                ? vrRooms.map(function(rm) {
+                    var isSel = (selectedRoomId === String(rm.id));
+                    var cls = isSel
+                        ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white';
+                    var tip = [rm.floor ? ('Fl ' + rm.floor) : '', rm.view_type || ''].filter(Boolean).join(' • ');
+                    return '<button type="button" onclick="ciQuickPickWalkInRoom(' + av.room_type_id + ', ' + rm.id + ')" title="' + escH(tip || rm.status_name) + '"'
+                        + ' class="px-2 py-0.5 rounded-lg border font-mono text-[11px] font-bold transition-all ' + cls + '">'
+                        + '#' + escH(rm.room_number) + '</button>';
+                }).join('')
+                : '<span class="text-[11px] italic text-slate-400">' + escH(wiI18n.noVr) + '</span>';
+
+            return '<div class="p-2.5 rounded-xl bg-white border ' + (isTypeActive ? 'border-pms-primary ring-1 ring-pms-primary/20' : 'border-slate-200') + ' space-y-1.5">'
+                + '<div class="flex items-center justify-between gap-2">'
+                + '<div class="text-[11px] font-black text-slate-800 truncate"><span class="font-mono text-pms-primary mr-1">' + escH(av.room_type_code) + '</span>' + escH(av.room_type_name) + '</div>'
+                + '<span class="px-1.5 py-0.5 rounded-md border text-[10px] font-black shrink-0 ' + badgeCls + '">' + escH(badgeTxt) + '</span>'
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-1">' + chipsHtml + '</div>'
+                + '</div>';
+        }).join('');
+    };
+
+    window.ciQuickPickWalkInRoom = function(typeId, roomId) {
+        var rateSel = document.getElementById('walkin-rate-id');
+        var roomSel = document.getElementById('walkin-room-id');
+        if (!rateSel || !roomSel) return;
+
+        var curOpt = rateSel.options[rateSel.selectedIndex];
+        var curTid = curOpt ? String(curOpt.getAttribute('data-room-type-id') || '') : '';
+        if (curTid !== String(typeId)) {
+            for (var i = 0; i < rateSel.options.length; i++) {
+                if (String(rateSel.options[i].getAttribute('data-room-type-id') || '') === String(typeId)) {
+                    rateSel.selectedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        window.ciOnWalkInRateChange();
+        roomSel.value = String(roomId);
+        window.ciRenderWalkInAvailBoard();
+
+        var m = document.getElementById('modal-wi-room-matrix');
+        if (m && !m.classList.contains('hidden')) {
+            pmsCloseModal('modal-wi-room-matrix');
+        }
+    };
+
+    window.ciOpenWalkInMatrixModal = function() {
+        var body = document.getElementById('wi-matrix-body');
+        var badge = document.getElementById('wi-matrix-dates-badge');
+        var ci = document.getElementById('walkin-ci')?.value || '';
+        var co = document.getElementById('walkin-co')?.value || '';
+        if (badge) badge.textContent = ci + ' → ' + co;
+
+        var selectedRoomId = String(document.getElementById('walkin-room-id')?.value || '');
+        if (body) {
+            body.innerHTML = Object.values(wiAvailMap || {}).map(function(av) {
+                var vrCnt    = parseInt(av.vr_ready || 0, 10);
+                var totalCnt = parseInt(av.total_rooms || 0, 10);
+                var avTxt    = vrCnt > 0 ? (vrCnt + ' ' + wiI18n.vrShort + ' / ' + totalCnt) : ('0 VR / ' + totalCnt);
+                var avCls    = vrCnt > 0 ? 'text-emerald-700' : 'text-rose-600';
+
+                var pills = (av.physical_rooms || []).map(function(rm) {
+                    if (rm.is_vr_ready) {
+                        var isSel = (selectedRoomId === String(rm.id));
+                        var cls   = isSel ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white';
+                        return '<button type="button" onclick="ciQuickPickWalkInRoom(' + av.room_type_id + ', ' + rm.id + ')" class="px-2 py-1 rounded-lg border font-mono text-[11px] font-bold transition-all ' + cls + '">#' + escH(rm.room_number) + ' <span class="text-[9px] opacity-80">VR</span></button>';
+                    }
+                    if (rm.is_ooo) {
+                        return '<span class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code) + '</span>';
+                    }
+                    if (rm.is_booked) {
+                        return '<span title="' + escH(rm.booked_code || 'Booked') + '" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code || 'BOOKED') + '</span>';
+                    }
+                    return '<span class="px-2 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-700 font-mono text-[11px]">#' + escH(rm.room_number) + ' ' + escH(rm.status_code) + '</span>';
+                }).join(' ');
+
+                return '<tr class="hover:bg-slate-50/70 align-top">'
+                    + '<td class="px-4 py-3"><div class="font-black text-slate-800">' + escH(av.room_type_name) + '</div><div class="text-[10px] font-mono text-slate-400">' + escH(av.room_type_code) + '</div></td>'
+                    + '<td class="px-4 py-3 whitespace-nowrap font-bold ' + avCls + '">' + escH(avTxt) + '</td>'
+                    + '<td class="px-4 py-3"><div class="flex flex-wrap gap-1.5">' + (pills || '<span class="text-slate-400">-</span>') + '</div></td>'
+                    + '</tr>';
+            }).join('');
+        }
+        pmsOpenModal('modal-wi-room-matrix');
+    };
+
+    window.ciOnWalkInDatesChange = async function() {
+        window.ciRecalcWalkIn();
+        var ci = document.getElementById('walkin-ci')?.value || '';
+        var co = document.getElementById('walkin-co')?.value || '';
+        if (!ci || !co) return;
+
+        var badge = document.getElementById('wi-avail-dates-badge');
+        if (badge) badge.textContent = ci + ' → ' + co;
+
+        try {
+            var url  = '<?= base_url('front-office/reservation/availability-check') ?>?check_in=' + encodeURIComponent(ci) + '&check_out=' + encodeURIComponent(co);
+            var resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            var data = await resp.json();
+            if (data && data.status === 'success' && data.availability) {
+                wiAvailMap = data.availability;
+                var nextByType = {};
+                Object.values(wiAvailMap).forEach(function(av) {
+                    nextByType[av.room_type_id] = (av.physical_rooms || []).filter(function(rm) { return !!rm.is_vr_ready; });
+                });
+                availByType = nextByType;
+
+                var rateSel = document.getElementById('walkin-rate-id');
+                if (rateSel) {
+                    Array.from(rateSel.options).forEach(function(o) {
+                        var base = o.getAttribute('data-base-label');
+                        var tid  = o.getAttribute('data-room-type-id');
+                        if (base && tid && wiAvailMap[tid]) {
+                            o.textContent = base + ' • ' + (wiAvailMap[tid].vr_ready || 0) + ' VR';
+                        }
+                    });
+                }
+
+                var prevRoom = document.getElementById('walkin-room-id')?.value || '';
+                window.ciOnWalkInRateChange();
+                if (prevRoom) {
+                    var roomSel = document.getElementById('walkin-room-id');
+                    if (roomSel && Array.from(roomSel.options).some(function(o) { return o.value === prevRoom; })) {
+                        roomSel.value = prevRoom;
+                    }
+                }
+                window.ciRenderWalkInAvailBoard();
+            }
+        } catch (err) {
+            // keep existing map if offline
+        }
+    };
+
+    if (document.getElementById('wi-avail-board')) {
+        window.ciRenderWalkInAvailBoard();
+    }
 
     window.ciRecalcWalkIn = function() {
         var ciEl = document.getElementById('walkin-ci');
