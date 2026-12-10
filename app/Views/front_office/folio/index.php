@@ -112,7 +112,7 @@ $tabDefs = [
                             </th>
                             <th class="py-1.5 px-2 border-r border-slate-200 text-right w-28">
                                 <div class="text-slate-800"><?= esc(ld('App.pms_col_balance_disc')) ?></div>
-                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.paid_amount')) ?></div>
+                                <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                             </th>
                             <th class="py-1.5 px-2 text-right w-28"><?= esc(ld('App.actions')) ?></th>
                         </tr>
@@ -144,24 +144,19 @@ $tabDefs = [
                                     'OOO' => 'bg-rose-600 text-white',
                                     default => 'bg-slate-600 text-white',
                                 };
-                                $guestName   = trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
-                                $bal         = (float) ($f['live_balance'] ?? 0);
-                                $paid        = (float) ($f['folio_credits'] ?? 0);
-                                $discAmt     = (float) ($f['discount_amount'] ?? 0);
-                                $avgRate     = (float) ($f['avg_price_per_night'] ?? 0);
-                                $isCiToday   = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') === $todayDate);
-                                $isCiOverdue = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') < $todayDate);
-                                $isCoToday   = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') === $todayDate);
-                                $isCoOverdue = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') < $todayDate);
-                                $rowStripe   = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
-                                $companyLine = ! empty($f['company_name']) ? $f['company_name'] : (! empty($f['group_name']) ? $f['group_name'] : ld('App.pms_individual_label'));
-                                $remarkParts = array_filter([
-                                    $f['special_requests'] ?? '',
-                                    ! empty($f['guest_phone']) ? 'Tel: ' . $f['guest_phone'] : '',
-                                ]);
-                                $ciRemark    = implode(' | ', $remarkParts);
-                                $cashRemark  = trim((string) ($f['guest_notes'] ?? ''));
-                                $statusLabel = (($f['status'] ?? '') === 'Checked-In') ? ld('App.pms_inhouse_label') : ($f['status'] ?? '');
+                                $guestName     = trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
+                                $bal           = (float) ($f['folio_balance'] ?? 0);
+                                $discAmt       = (float) ($f['discount_amount'] ?? 0);
+                                $rateAfterDisc = (float) ($f['rate_after_disc'] ?? 0);
+                                $isCiToday     = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') === $todayDate);
+                                $isCiOverdue   = (($f['status'] ?? '') === 'Reserved' && ($f['check_in_date'] ?? '') < $todayDate);
+                                $isCoToday     = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') === $todayDate);
+                                $isCoOverdue   = (($f['status'] ?? '') === 'Checked-In' && ($f['check_out_date'] ?? '') < $todayDate);
+                                $rowStripe     = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+                                $companyLine   = trim((string) ($f['company_name'] ?? '')) ?: (trim((string) ($f['group_name'] ?? '')) ?: '—');
+                                $ciRemark      = trim((string) ($f['checkin_remark'] ?? ''));
+                                $cashRemark    = trim((string) ($f['cashier_remark'] ?? ''));
+                                $statusLabel   = $f['status'] ?? '';
                                 ?>
                                 <tr class="<?= $rowStripe ?> hover:bg-blue-50/50 transition-colors align-top">
                                     <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
@@ -175,8 +170,8 @@ $tabDefs = [
                                             <?php if (empty($f['is_group']) && ($f['guest_type'] ?? '') !== 'VIP'): ?>
                                                 <i class="cil-user text-slate-400"></i>
                                             <?php endif; ?>
-                                            <?php if (! empty($f['special_requests'])): ?>
-                                                <i class="cil-comment-square text-sky-600" title="<?= esc($f['special_requests']) ?>"></i>
+                                            <?php if ($ciRemark !== ''): ?>
+                                                <i class="cil-comment-square text-sky-600" title="<?= esc($ciRemark) ?>"></i>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -235,7 +230,7 @@ $tabDefs = [
                                     </td>
                                     <td class="py-1.5 px-2 border-r border-slate-200 whitespace-nowrap">
                                         <div class="font-bold text-sky-700 leading-tight uppercase text-[10px]">
-                                            <?= esc($f['source'] ?: 'Direct') ?>
+                                            <?= esc(trim((string) ($f['source'] ?? '')) ?: '—') ?>
                                         </div>
                                         <a href="<?= base_url('front-office/folio/' . $f['id']) ?>" class="font-mono text-[10px] text-slate-500 hover:text-pms-primary hover:underline block leading-tight mt-0.5">
                                             <?= esc($f['booking_code']) ?>
@@ -262,18 +257,24 @@ $tabDefs = [
                                     </td>
                                     <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap">
                                         <div class="font-bold text-slate-800 leading-tight uppercase">
-                                            <?= esc($f['rate_codes'] ?: '—') ?>
+                                            <?= esc(trim((string) ($f['rate_codes'] ?? '')) ?: '—') ?>
                                         </div>
                                         <div class="text-[10px] text-slate-500 font-mono leading-tight mt-0.5">
-                                            <?= $avgRate > 0 ? number_format($avgRate, 0, ',', '.') : '—' ?>
+                                            <?= $rateAfterDisc > 0 ? number_format($rateAfterDisc, 0, ',', '.') : '—' ?>
                                         </div>
                                     </td>
                                     <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap font-mono">
-                                        <div class="font-black leading-tight <?= $bal > 0 ? 'text-rose-600' : ($bal < 0 ? 'text-sky-700' : 'text-emerald-600') ?>">
-                                            <?= $bal != 0 ? number_format($bal, 0, ',', '.') : '-' ?>
+                                        <div class="font-black leading-tight <?= $bal > 0 ? 'text-rose-600' : ($bal < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
+                                            <?php if ($bal > 0): ?>
+                                                +<?= number_format($bal, 0, ',', '.') ?>
+                                            <?php elseif ($bal < 0): ?>
+                                                -<?= number_format(abs($bal), 0, ',', '.') ?>
+                                            <?php else: ?>
+                                                0
+                                            <?php endif; ?>
                                         </div>
                                         <div class="text-[10px] text-slate-500 leading-tight mt-0.5">
-                                            <?= $paid > 0 ? 'Paid ' . number_format($paid, 0, ',', '.') : ($discAmt > 0 ? 'Disc ' . number_format($discAmt, 0, ',', '.') : ((float) ($f['folio_debits'] ?? 0) <= 0 ? 'Est. ' . number_format((float) ($f['total_amount'] ?? 0), 0, ',', '.') : '-')) ?>
+                                            <?= $discAmt > 0 ? number_format($discAmt, 0, ',', '.') : '0' ?>
                                         </div>
                                     </td>
                                     <td class="py-1.5 px-2 text-right whitespace-nowrap">

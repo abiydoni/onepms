@@ -279,6 +279,8 @@ class ReservationController extends BaseController
             'adults'           => $totalAdults,
             'children'         => $totalChildren,
             'special_requests' => trim((string) ($post['special_requests'] ?? '')) ?: null,
+            'checkin_remark'   => trim((string) ($post['checkin_remark'] ?? '')) ?: null,
+            'cashier_remark'   => trim((string) ($post['cashier_remark'] ?? '')) ?: null,
             'tax_rate'         => $effectiveTaxRate,
             'tax_amount'       => $taxAmount,
             'discount_amount'  => $discount,
@@ -735,6 +737,27 @@ class ReservationController extends BaseController
         }
 
         return redirect()->to('front-office/reservation/' . $resId)->with('success', ld('App.res_room_updated_ok'));
+    }
+
+    public function updateRemarks($id)
+    {
+        $id          = (int) $id;
+        $reservation = $this->reservationModel->find($id);
+        if (! $reservation) {
+            return redirect()->to('front-office/reservation')->with('error', ld('App.no_data'));
+        }
+
+        $specialReq = trim((string) $this->request->getPost('special_requests'));
+        $checkinRem = trim((string) $this->request->getPost('checkin_remark'));
+        $cashierRem = trim((string) $this->request->getPost('cashier_remark'));
+
+        $this->reservationModel->update($id, [
+            'special_requests' => $specialReq !== '' ? $specialReq : null,
+            'checkin_remark'   => $checkinRem !== '' ? $checkinRem : null,
+            'cashier_remark'   => $cashierRem !== '' ? $cashierRem : null,
+        ]);
+
+        return redirect()->to('front-office/reservation/' . $id)->with('success', ld('App.res_remarks_saved_ok'));
     }
 
     public function checkIn($id)

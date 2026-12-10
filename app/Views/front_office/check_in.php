@@ -125,7 +125,7 @@ $tabDefs = [
                             </th>
                             <th class="px-2.5 py-2 border-r border-slate-200 text-right w-28">
                                 <div><?= esc(ld('App.pms_col_balance_disc')) ?></div>
-                                <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.total_amount')) ?></div>
+                                <div class="text-[9px] font-medium text-slate-400"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                             </th>
                             <th class="px-2.5 py-2 text-right w-32"><?= esc(ld('App.actions')) ?></th>
                         </tr>
@@ -145,9 +145,9 @@ $tabDefs = [
                             <?php foreach ($rows as $r): ?>
                                 <?php
                                 $allAssigned = ((int) $r['room_count'] > 0 && (int) $r['assigned_count'] >= (int) $r['room_count']);
-                                $balance     = (float) ($r['balance_amount'] ?? 0);
+                                $balance     = (float) ($r['folio_balance'] ?? 0);
                                 $discount    = (float) ($r['discount_amount'] ?? 0);
-                                $rateNight   = (float) ($r['avg_price_per_night'] ?? 0);
+                                $rateNight   = (float) ($r['rate_after_disc'] ?? 0);
                                 $isCiOverdue = ($tab === 'arrival' && $r['check_in_date'] < $today);
                                 $isCiToday   = ($tab === 'arrival' && $r['check_in_date'] === $today);
                                 $isCoOverdue = ($tab === 'inhouse' && $r['check_out_date'] < $today);
@@ -164,9 +164,9 @@ $tabDefs = [
                                     'OOO'   => 'bg-rose-600 text-white',
                                     default => 'bg-slate-600 text-white',
                                 };
-                                $companyDisplay = $r['company_name'] ?: ($r['group_name'] ?: ld('App.pms_individual_label'));
-                                $remarkLine     = trim(($r['special_requests'] ?? '') ?: ($r['guest_notes'] ?? ''));
-                                $cashierSummary = (int) $r['nights'] . 'N / ' . ($r['room_type_codes'] ?: '-') . ($rateNight > 0 ? ' / ' . number_format($rateNight, 0, ',', '.') : '') . ' / ' . ($r['source'] ?: 'Direct');
+                                $companyDisplay = trim((string) ($r['company_name'] ?? '')) ?: (trim((string) ($r['group_name'] ?? '')) ?: '—');
+                                $checkinRemark  = trim((string) ($r['checkin_remark'] ?? ''));
+                                $cashierRemark  = trim((string) ($r['cashier_remark'] ?? ''));
                                 ?>
                                 <tr class="odd:bg-white even:bg-slate-50/50 hover:bg-blue-50/40 transition-colors">
                                     <!-- 1. Legend Icons -->
@@ -181,10 +181,10 @@ $tabDefs = [
                                             <?php if ((int) ($r['is_group'] ?? 0) === 1): ?>
                                                 <i class="cil-people text-indigo-600" title="Group"></i>
                                             <?php endif; ?>
-                                            <?php if ($remarkLine !== ''): ?>
-                                                <i class="cil-notes text-sky-600" title="<?= esc($remarkLine) ?>"></i>
+                                            <?php if ($checkinRemark !== ''): ?>
+                                                <i class="cil-notes text-sky-600" title="<?= esc($checkinRemark) ?>"></i>
                                             <?php endif; ?>
-                                            <?php if ((int) ($r['is_vip'] ?? 0) === 0 && empty($r['is_blacklisted']) && (int) ($r['is_group'] ?? 0) === 0 && $remarkLine === ''): ?>
+                                            <?php if ((int) ($r['is_vip'] ?? 0) === 0 && empty($r['is_blacklisted']) && (int) ($r['is_group'] ?? 0) === 0 && $checkinRemark === ''): ?>
                                                 <i class="cil-user text-slate-400"></i>
                                             <?php endif; ?>
                                         </div>
@@ -195,8 +195,8 @@ $tabDefs = [
                                         <div class="font-bold text-slate-900 leading-tight truncate max-w-[230px]">
                                             <?= esc($fullName) ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-400 italic leading-tight truncate max-w-[230px]">
-                                            <?= esc($remarkLine !== '' ? $remarkLine : ($r['guest_phone'] ?: '—')) ?>
+                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[230px]" title="<?= esc($checkinRemark) ?>">
+                                            <?= esc($checkinRemark !== '' ? $checkinRemark : '—') ?>
                                         </div>
                                     </td>
 
@@ -255,7 +255,7 @@ $tabDefs = [
 
                                     <!-- 7. Reservasi Via (Source) -->
                                     <td class="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
-                                        <div class="font-bold text-slate-800 leading-tight"><?= esc($r['source'] ?: 'Direct') ?></div>
+                                        <div class="font-bold text-slate-800 leading-tight"><?= esc(trim((string) ($r['source'] ?? '')) ?: '—') ?></div>
                                         <div class="text-[10px] font-mono text-pms-primary leading-tight">
                                             <a href="<?= base_url('front-office/reservation/' . $r['id']) ?>" class="hover:underline"><?= esc($r['booking_code']) ?></a>
                                         </div>
@@ -263,11 +263,11 @@ $tabDefs = [
 
                                     <!-- 8. Company / Group Name & Cashier Remark -->
                                     <td class="px-3 py-1.5 border-r border-slate-100">
-                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[220px]">
+                                        <div class="font-bold text-slate-900 uppercase leading-tight truncate max-w-[220px]" title="<?= esc($companyDisplay) ?>">
                                             <?= esc($companyDisplay) ?>
                                         </div>
-                                        <div class="text-[10px] text-slate-400 leading-tight truncate max-w-[220px]">
-                                            <?= esc($cashierSummary) ?>
+                                        <div class="text-[10px] text-slate-500 leading-tight truncate max-w-[220px]" title="<?= esc($cashierRemark) ?>">
+                                            <?= esc($cashierRemark !== '' ? $cashierRemark : '—') ?>
                                         </div>
                                     </td>
 
@@ -277,29 +277,29 @@ $tabDefs = [
                                             <a href="<?= base_url('front-office/folio/' . $r['id']) ?>" class="text-pms-primary hover:underline">#<?= (int) $r['id'] ?></a>
                                         </div>
                                         <div class="text-[10px] font-bold text-slate-600 leading-tight">
-                                            <?= esc($r['status'] === 'Checked-In' ? ld('App.pms_inhouse_label') : $r['status']) ?>
+                                            <?= esc($r['status']) ?>
                                         </div>
                                     </td>
 
-                                    <!-- 10. Rate Code / Rate Night -->
+                                    <!-- 10. Rate Code / Rate Night (After Disc.) -->
                                     <td class="px-2.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
-                                        <div class="font-bold text-slate-800 leading-tight"><?= esc($r['rate_codes'] ?: 'STD') ?></div>
-                                        <div class="text-[10px] text-slate-500 leading-tight"><?= number_format($rateNight, 0, ',', '.') ?></div>
+                                        <div class="font-bold text-slate-800 leading-tight"><?= esc(trim((string) ($r['rate_codes'] ?? '')) ?: '—') ?></div>
+                                        <div class="text-[10px] text-slate-500 leading-tight"><?= $rateNight > 0 ? number_format($rateNight, 0, ',', '.') : '—' ?></div>
                                     </td>
 
-                                    <!-- 11. Balance / Total -->
+                                    <!-- 11. Folio Balance (+/-) / Discount -->
                                     <td class="px-2.5 py-1.5 border-r border-slate-100 text-right whitespace-nowrap font-mono">
-                                        <div class="font-black leading-tight <?= $balance > 0 ? 'text-rose-600' : ($balance < 0 ? 'text-amber-700' : 'text-slate-400') ?>">
-                                            <?php if ($balance < 0): ?>
-                                                (<?= number_format(abs($balance), 0, ',', '.') ?>)
-                                            <?php elseif ($balance > 0): ?>
-                                                <?= number_format($balance, 0, ',', '.') ?>
+                                        <div class="font-black leading-tight <?= $balance > 0 ? 'text-rose-600' : ($balance < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
+                                            <?php if ($balance > 0): ?>
+                                                +<?= number_format($balance, 0, ',', '.') ?>
+                                            <?php elseif ($balance < 0): ?>
+                                                -<?= number_format(abs($balance), 0, ',', '.') ?>
                                             <?php else: ?>
-                                                -
+                                                0
                                             <?php endif; ?>
                                         </div>
                                         <div class="text-[10px] text-slate-500 leading-tight">
-                                            <?= $discount > 0 ? 'Disc ' . number_format($discount, 0, ',', '.') : number_format((float) $r['total_amount'], 0, ',', '.') ?>
+                                            <?= $discount > 0 ? number_format($discount, 0, ',', '.') : '0' ?>
                                         </div>
                                     </td>
 
@@ -630,6 +630,17 @@ $tabDefs = [
                             <input type="text" name="payment_ref" placeholder="Ref / Approval Code"
                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs">
                         </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.checkin_remark_label')) ?></label>
+                        <input type="text" name="checkin_remark" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.cashier_remark_label')) ?></label>
+                        <input type="text" name="cashier_remark" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
                     </div>
                 </div>
 

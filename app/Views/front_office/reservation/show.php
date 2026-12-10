@@ -156,6 +156,22 @@
             <b><?= ld('App.special_requests') ?>:</b> <?= esc($reservation['special_requests']) ?>
         </div>
         <?php endif; ?>
+        <?php if (! empty($reservation['checkin_remark'])): ?>
+        <div class="pt-1 border-t border-slate-100 text-[11px] text-sky-700">
+            <b><?= ld('App.checkin_remark_label') ?>:</b> <?= esc($reservation['checkin_remark']) ?>
+        </div>
+        <?php endif; ?>
+        <?php if (! empty($reservation['cashier_remark'])): ?>
+        <div class="pt-1 border-t border-slate-100 text-[11px] text-indigo-700">
+            <b><?= ld('App.cashier_remark_label') ?>:</b> <?= esc($reservation['cashier_remark']) ?>
+        </div>
+        <?php endif; ?>
+        <div class="pt-1">
+            <button type="button" onclick="pmsOpenModal('modal-res-remarks')"
+                    class="text-[11px] font-bold text-pms-primary hover:underline inline-flex items-center gap-1">
+                <i class="cil-pencil"></i> <?= ld('App.res_edit_remarks') ?>
+            </button>
+        </div>
     </div>
 
     <!-- Financial Summary -->
@@ -387,6 +403,35 @@
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="pmsCloseModal('modal-edit-res-room')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold"><?= ld('App.cancel') ?></button>
                 <button type="submit" class="px-5 py-2 rounded-xl pms-gradient text-white font-bold shadow hover:opacity-95"><?= ld('App.save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Remarks -->
+<div id="modal-res-remarks" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+            <h3 class="font-bold text-slate-800 text-sm"><i class="cil-notes mr-1.5 text-pms-primary"></i><?= ld('App.res_edit_remarks') ?></h3>
+            <button type="button" onclick="pmsCloseModal('modal-res-remarks')" class="text-slate-400 hover:text-slate-700"><i class="cil-x"></i></button>
+        </div>
+        <form method="post" action="<?= base_url('front-office/reservation/update-remarks/' . $reservation['id']) ?>" class="p-5 space-y-3 text-xs">
+            <?= csrf_field() ?>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.checkin_remark_label') ?></label>
+                <textarea name="checkin_remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl"><?= esc($reservation['checkin_remark'] ?? '') ?></textarea>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.cashier_remark_label') ?></label>
+                <textarea name="cashier_remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl"><?= esc($reservation['cashier_remark'] ?? '') ?></textarea>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.special_requests') ?></label>
+                <textarea name="special_requests" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl"><?= esc($reservation['special_requests'] ?? '') ?></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-res-remarks')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold"><?= ld('App.cancel') ?></button>
+                <button type="submit" class="px-5 py-2 rounded-xl pms-gradient text-white font-bold shadow"><?= ld('App.save') ?></button>
             </div>
         </form>
     </div>

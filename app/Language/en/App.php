@@ -1181,7 +1181,12 @@ return [
     'pms_col_folio'                => 'Folio',
     'pms_col_rate_code'            => 'Rate Code',
     'pms_col_rate_night'           => 'Rate / Night',
-    'pms_col_balance_disc'         => 'Balance / Disc.',
+    'pms_col_balance_disc'         => 'Folio Balance',
+    'pms_col_disc_short'           => 'Disc.',
     'pms_individual_label'         => 'WALK IN GUEST / INDIVIDUAL',
     'pms_inhouse_label'            => 'In House',
+    'checkin_remark_label'         => 'Check In Remark',
+    'cashier_remark_label'         => 'Cashier Remark',
+    'res_edit_remarks'             => 'Edit Remarks',
+    'res_remarks_saved_ok'         => 'Reservation remarks updated.',
 ];

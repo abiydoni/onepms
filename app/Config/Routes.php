@@ -114,6 +114,7 @@ $routes->group('front-office', function ($routes) {
     $routes->get('reservation/availability-check',     'FrontOffice\ReservationController::availabilityCheck');
     $routes->post('reservation/assign-room', 'FrontOffice\ReservationController::assignRoom');
     $routes->post('reservation/update-room/(:num)', 'FrontOffice\ReservationController::updateRoom/$1');
+    $routes->post('reservation/update-remarks/(:num)', 'FrontOffice\ReservationController::updateRemarks/$1');
     $routes->post('reservation/check-in/(:num)', 'FrontOffice\ReservationController::checkIn/$1');
     $routes->post('reservation/check-out/(:num)', 'FrontOffice\ReservationController::checkOut/$1');
     $routes->post('reservation/cancel/(:num)', 'FrontOffice\ReservationController::cancel/$1');

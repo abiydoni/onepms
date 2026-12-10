@@ -29,6 +29,8 @@ class ReservationModel extends PmsBaseModel
         'adults',
         'children',
         'special_requests',
+        'checkin_remark',
+        'cashier_remark',
         'cancel_reason',
         'cancelled_at',
         'promo_id',
@@ -96,7 +98,8 @@ class ReservationModel extends PmsBaseModel
             return [];
         }
 
-        $resIds   = array_column($rows, 'id');
+        $resIds    = array_map('intval', array_column($rows, 'id'));
+        $ledgerMap = (new FolioModel())->getLedgerTotalsByReservations($resIds);
         $roomRows = $this->db->table('pms_reservation_rooms rr')
             ->select('rr.reservation_id, rr.room_id, rr.price_per_night, rm.room_number, rs.code AS room_status_code, rs.color AS room_status_color, rt.code AS rt_code, rt.name AS rt_name, rate.code AS rate_code')
             ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
@@ -150,6 +153,16 @@ class ReservationModel extends PmsBaseModel
             $ci = strtotime($r['check_in_date']);
             $co = strtotime($r['check_out_date']);
             $r['nights'] = max(1, (int) round(($co - $ci) / 86400));
+
+            $r['folio_debits']  = (float) ($ledgerMap[$id]['debits'] ?? 0.0);
+            $r['folio_credits'] = (float) ($ledgerMap[$id]['credits'] ?? 0.0);
+            $r['folio_balance'] = round($r['folio_debits'] - $r['folio_credits'], 2);
+
+            $totalRoomNights = max(1, $r['nights'] * max(1, (int) $r['room_count']));
+            $discPerNight    = ((float) ($r['discount_amount'] ?? 0)) / $totalRoomNights;
+            $r['rate_after_disc'] = $r['avg_price_per_night'] > 0
+                ? max(0.0, round($r['avg_price_per_night'] - $discPerNight, 2))
+                : 0.0;
         }
         unset($r);
 

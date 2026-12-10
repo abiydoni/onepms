@@ -136,11 +136,23 @@ class CheckInController extends BaseController
                 $qb->orderBy('r.check_in_date', 'ASC')->orderBy('r.id', 'DESC');
             }
 
-            $rows = $qb->get()->getResultArray();
+            $rows      = $qb->get()->getResultArray();
+            $resIds    = array_map('intval', array_column($rows, 'id'));
+            $ledgerMap = (new FolioModel())->getLedgerTotalsByReservations($resIds);
 
             foreach ($rows as &$r) {
-                $r['is_vip'] = stripos((string) ($r['guest_type'] ?? ''), 'vip') !== false ? 1 : 0;
-                $r['nights'] = max(1, (int) round((strtotime($r['check_out_date']) - strtotime($r['check_in_date'])) / 86400));
+                $rid               = (int) $r['id'];
+                $r['is_vip']       = stripos((string) ($r['guest_type'] ?? ''), 'vip') !== false ? 1 : 0;
+                $r['nights']       = max(1, (int) round((strtotime($r['check_out_date']) - strtotime($r['check_in_date'])) / 86400));
+                $r['folio_debits'] = (float) ($ledgerMap[$rid]['debits'] ?? 0.0);
+                $r['folio_credits']= (float) ($ledgerMap[$rid]['credits'] ?? 0.0);
+                $r['folio_balance']= round($r['folio_debits'] - $r['folio_credits'], 2);
+
+                $avgPrice         = (float) ($r['avg_price_per_night'] ?? 0);
+                $totalRoomNights  = max(1, $r['nights'] * max(1, (int) ($r['room_count'] ?? 1)));
+                $discPerNight     = ((float) ($r['discount_amount'] ?? 0)) / $totalRoomNights;
+                $r['rate_after_disc'] = $avgPrice > 0 ? max(0.0, round($avgPrice - $discPerNight, 2)) : 0.0;
+
                 $footerStats['total_pax'] += ((int) ($r['adults'] ?? 0) + (int) ($r['children'] ?? 0));
                 if (! empty($r['room_status_code'])) {
                     $sc = $r['room_status_code'];
@@ -260,6 +272,8 @@ class CheckInController extends BaseController
         $source        = trim((string) $this->request->getPost('source')) ?: 'Walk-in';
         $companyName   = trim((string) $this->request->getPost('company_name')) ?: null;
         $specialReq    = trim((string) $this->request->getPost('special_requests'));
+        $checkinRem    = trim((string) $this->request->getPost('checkin_remark'));
+        $cashierRem    = trim((string) $this->request->getPost('cashier_remark'));
         $postRoomChg  = (int) $this->request->getPost('post_room_charge') === 1;
         $depositAmt   = max(0.0, (float) $this->request->getPost('deposit_amount'));
         $paymentTypeId = (int) $this->request->getPost('payment_type_id');
@@ -342,6 +356,8 @@ class CheckInController extends BaseController
             'adults'           => $adults,
             'children'         => $children,
             'special_requests' => $specialReq !== '' ? $specialReq : null,
+            'checkin_remark'   => $checkinRem !== '' ? $checkinRem : null,
+            'cashier_remark'   => $cashierRem !== '' ? $cashierRem : null,
             'tax_rate'         => $taxRatePct,
             'tax_amount'       => round($taxAmount, 2),
             'discount_amount'  => 0,

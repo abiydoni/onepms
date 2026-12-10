@@ -162,10 +162,20 @@
 
             <div id="res-rooms-container" class="space-y-3"></div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.discount_amount') ?></label>
                     <input type="number" name="discount_amount" id="res-discount" min="0" step="5000" value="0" oninput="recalcReservation()"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.checkin_remark_label') ?></label>
+                    <input type="text" name="checkin_remark" placeholder="Early CI, Extra Pillow, VIP handling..."
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.cashier_remark_label') ?></label>
+                    <input type="text" name="cashier_remark" placeholder="Pay by Company, Deposit transfer..."
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>

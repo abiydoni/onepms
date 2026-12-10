@@ -140,7 +140,7 @@
                     </th>
                     <th class="py-1.5 px-2 border-r border-slate-200 text-right w-28">
                         <div class="text-slate-800"><?= esc(ld('App.pms_col_balance_disc')) ?></div>
-                        <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.total_amount')) ?></div>
+                        <div class="text-[9px] font-normal text-slate-500 normal-case"><?= esc(ld('App.pms_col_disc_short')) ?></div>
                     </th>
                     <th class="py-1.5 px-2 text-right w-24"><?= esc(ld('App.actions')) ?></th>
                 </tr>
@@ -174,21 +174,16 @@
                         'OOO' => 'bg-rose-600 text-white',
                         default => 'bg-slate-600 text-white',
                     };
-                    $rowStripe   = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
-                    $companyLine = ! empty($res['company_name']) ? $res['company_name'] : (! empty($res['group_name']) ? $res['group_name'] : ld('App.pms_individual_label'));
-                    $remarkParts = array_filter([
-                        $res['special_requests'] ?? '',
-                        ! empty($res['phone']) ? 'Tel: ' . $res['phone'] : '',
-                    ]);
-                    $ciRemark    = implode(' | ', $remarkParts);
-                    $cashRemark  = trim((string) ($res['guest_notes'] ?? ''));
-                    $roomListStr = ! empty($res['room_numbers']) ? implode(', ', $res['room_numbers']) : '';
-                    $typeDisplay = ! empty($res['room_type_codes']) ? $res['room_type_codes'] : ($res['room_types_summary'] ?? '');
-                    $balAmt      = (float) ($res['balance_amount'] ?? 0);
-                    $discAmt     = (float) ($res['discount_amount'] ?? 0);
-                    $totAmt      = (float) ($res['total_amount'] ?? 0);
-                    $avgRate     = (float) ($res['avg_price_per_night'] ?? 0);
-                    $statusLabel = ($res['status'] === 'Checked-In') ? ld('App.pms_inhouse_label') : ($res['status'] ?? '');
+                    $rowStripe     = $idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+                    $companyLine   = trim((string) ($res['company_name'] ?? '')) ?: (trim((string) ($res['group_name'] ?? '')) ?: '—');
+                    $ciRemark      = trim((string) ($res['checkin_remark'] ?? ''));
+                    $cashRemark    = trim((string) ($res['cashier_remark'] ?? ''));
+                    $roomListStr   = ! empty($res['room_numbers']) ? implode(', ', $res['room_numbers']) : '';
+                    $typeDisplay   = ! empty($res['room_type_codes']) ? $res['room_type_codes'] : ($res['room_types_summary'] ?? '');
+                    $balAmt        = (float) ($res['folio_balance'] ?? 0);
+                    $discAmt       = (float) ($res['discount_amount'] ?? 0);
+                    $rateAfterDisc = (float) ($res['rate_after_disc'] ?? 0);
+                    $statusLabel   = $res['status'] ?? '';
                 ?>
                 <tr class="<?= $rowStripe ?> hover:bg-blue-50/50 transition-colors align-top">
                     <td class="py-1.5 px-2 border-r border-slate-200 text-center whitespace-nowrap">
@@ -205,8 +200,8 @@
                             <?php if (empty($res['is_blacklisted']) && empty($res['is_group']) && ($res['guest_type'] ?? '') !== 'VIP'): ?>
                                 <i class="cil-user text-slate-400"></i>
                             <?php endif; ?>
-                            <?php if (! empty($res['special_requests'])): ?>
-                                <i class="cil-comment-square text-sky-600" title="<?= esc($res['special_requests']) ?>"></i>
+                            <?php if ($ciRemark !== ''): ?>
+                                <i class="cil-comment-square text-sky-600" title="<?= esc($ciRemark) ?>"></i>
                             <?php endif; ?>
                         </div>
                     </td>
@@ -271,7 +266,7 @@
                     </td>
                     <td class="py-1.5 px-2 border-r border-slate-200 whitespace-nowrap">
                         <div class="font-bold text-sky-700 leading-tight uppercase text-[10px]">
-                            <?= esc($res['source'] ?: 'Direct') ?>
+                            <?= esc(trim((string) ($res['source'] ?? '')) ?: '—') ?>
                         </div>
                         <a href="<?= base_url('front-office/reservation/' . $res['id']) ?>" class="font-mono text-[10px] text-slate-500 hover:text-pms-primary hover:underline block leading-tight mt-0.5">
                             <?= esc($res['booking_code']) ?>
@@ -304,18 +299,24 @@
                     </td>
                     <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap">
                         <div class="font-bold text-slate-800 leading-tight uppercase">
-                            <?= esc($res['rate_codes'] ?: '—') ?>
+                            <?= esc(trim((string) ($res['rate_codes'] ?? '')) ?: '—') ?>
                         </div>
                         <div class="text-[10px] text-slate-500 font-mono leading-tight mt-0.5">
-                            <?= $avgRate > 0 ? number_format($avgRate, 0, ',', '.') : '—' ?>
+                            <?= $rateAfterDisc > 0 ? number_format($rateAfterDisc, 0, ',', '.') : '—' ?>
                         </div>
                     </td>
                     <td class="py-1.5 px-2 border-r border-slate-200 text-right whitespace-nowrap font-mono">
-                        <div class="font-bold leading-tight <?= $balAmt > 0 ? 'text-rose-600' : ($balAmt < 0 ? 'text-sky-700' : 'text-slate-700') ?>">
-                            <?= $balAmt != 0 ? number_format($balAmt, 0, ',', '.') : '-' ?>
+                        <div class="font-black leading-tight <?= $balAmt > 0 ? 'text-rose-600' : ($balAmt < 0 ? 'text-emerald-600' : 'text-slate-400') ?>">
+                            <?php if ($balAmt > 0): ?>
+                                +<?= number_format($balAmt, 0, ',', '.') ?>
+                            <?php elseif ($balAmt < 0): ?>
+                                -<?= number_format(abs($balAmt), 0, ',', '.') ?>
+                            <?php else: ?>
+                                0
+                            <?php endif; ?>
                         </div>
                         <div class="text-[10px] text-slate-500 leading-tight mt-0.5">
-                            <?= $discAmt > 0 ? 'Disc ' . number_format($discAmt, 0, ',', '.') : 'Rp ' . number_format($totAmt, 0, ',', '.') ?>
+                            <?= $discAmt > 0 ? number_format($discAmt, 0, ',', '.') : '0' ?>
                         </div>
                     </td>
                     <td class="py-1.5 px-2 whitespace-nowrap">

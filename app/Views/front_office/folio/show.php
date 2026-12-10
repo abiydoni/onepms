@@ -115,9 +115,11 @@ $stBadge = match ($reservation['status']) {
         </div>
 
         <?php
-        $resNote   = trim((string) ($reservation['special_requests'] ?? ''));
-        $guestNote = trim((string) ($masterGuest['notes'] ?? ''));
-        $isBlk     = ! empty($masterGuest['is_blacklisted']);
+        $resNote    = trim((string) ($reservation['special_requests'] ?? ''));
+        $ciNote     = trim((string) ($reservation['checkin_remark'] ?? ''));
+        $cashNote   = trim((string) ($reservation['cashier_remark'] ?? ''));
+        $guestNote  = trim((string) ($masterGuest['notes'] ?? ''));
+        $isBlk      = ! empty($masterGuest['is_blacklisted']);
         ?>
         <?php if ($isBlk): ?>
             <div class="mt-3 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
@@ -135,6 +137,20 @@ $stBadge = match ($reservation['status']) {
             <div class="space-y-1 flex-1 min-w-[220px]">
                 <div class="flex items-start gap-2">
                     <i class="cil-notes text-pms-primary mt-0.5"></i>
+                    <div>
+                        <strong class="text-slate-800"><?= esc(ld('App.checkin_remark_label')) ?>:</strong>
+                        <span><?= $ciNote !== '' ? esc($ciNote) : '<em class="text-slate-400">' . esc(ld('App.folio_no_notes_yet')) . '</em>' ?></span>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <i class="cil-wallet text-pms-primary mt-0.5"></i>
+                    <div>
+                        <strong class="text-slate-800"><?= esc(ld('App.cashier_remark_label')) ?>:</strong>
+                        <span><?= $cashNote !== '' ? esc($cashNote) : '<em class="text-slate-400">' . esc(ld('App.folio_no_notes_yet')) . '</em>' ?></span>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <i class="cil-info text-pms-primary mt-0.5"></i>
                     <div>
                         <strong class="text-slate-800"><?= esc(ld('App.special_requests')) ?>:</strong>
                         <span><?= $resNote !== '' ? esc($resNote) : '<em class="text-slate-400">' . esc(ld('App.folio_no_notes_yet')) . '</em>' ?></span>
@@ -303,6 +319,14 @@ $stBadge = match ($reservation['status']) {
         </div>
         <form method="post" action="<?= base_url('front-office/folio/save-notes/' . $reservation['id']) ?>" class="p-5 space-y-3.5 text-xs">
             <?= csrf_field() ?>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.checkin_remark_label')) ?></label>
+                <textarea name="checkin_remark" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"><?= esc($reservation['checkin_remark'] ?? '') ?></textarea>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.cashier_remark_label')) ?></label>
+                <textarea name="cashier_remark" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"><?= esc($reservation['cashier_remark'] ?? '') ?></textarea>
+            </div>
             <div>
                 <label class="block font-bold text-slate-700 mb-1"><?= esc(ld('App.special_requests')) ?></label>
                 <textarea name="special_requests" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"><?= esc($reservation['special_requests'] ?? '') ?></textarea>

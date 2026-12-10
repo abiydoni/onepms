@@ -130,9 +130,17 @@ class FolioController extends BaseController
                 $f['folio_debits']  = $ledgerMap[$rid]['debits'] ?? 0.0;
                 $f['folio_credits'] = $ledgerMap[$rid]['credits'] ?? 0.0;
                 $f['tx_count']      = $ledgerMap[$rid]['tx_count'] ?? 0;
-                $f['live_balance']  = $f['folio_debits'] > 0
-                    ? round($f['folio_debits'] - $f['folio_credits'], 2)
-                    : round((float) $f['total_amount'] - $f['folio_credits'], 2);
+                $f['folio_balance'] = round($f['folio_debits'] - $f['folio_credits'], 2);
+                $f['live_balance']  = $f['folio_balance'];
+
+                $ci = strtotime($f['check_in_date']);
+                $co = strtotime($f['check_out_date']);
+                $f['nights'] = max(1, (int) round(($co - $ci) / 86400));
+
+                $avgPrice        = (float) ($f['avg_price_per_night'] ?? 0);
+                $totalRoomNights = max(1, $f['nights'] * max(1, (int) ($f['room_count'] ?? 1)));
+                $discPerNight    = ((float) ($f['discount_amount'] ?? 0)) / $totalRoomNights;
+                $f['rate_after_disc'] = $avgPrice > 0 ? max(0.0, round($avgPrice - $discPerNight, 2)) : 0.0;
             }
             unset($f);
         } elseif ($tab === 'billing') {
@@ -625,10 +633,14 @@ class FolioController extends BaseController
         }
 
         $specialReq = trim((string) $this->request->getPost('special_requests'));
+        $checkinRem = trim((string) $this->request->getPost('checkin_remark'));
+        $cashierRem = trim((string) $this->request->getPost('cashier_remark'));
         $guestNotes = trim((string) $this->request->getPost('guest_notes'));
 
         $this->reservationModel->update($reservationId, [
             'special_requests' => $specialReq !== '' ? $specialReq : null,
+            'checkin_remark'   => $checkinRem !== '' ? $checkinRem : null,
+            'cashier_remark'   => $cashierRem !== '' ? $cashierRem : null,
         ]);
 
         if (! empty($reservation['guest_id'])) {

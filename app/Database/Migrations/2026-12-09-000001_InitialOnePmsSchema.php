@@ -490,6 +490,8 @@ class InitialOnePmsSchema extends Migration
             'adults'           => ['type' => 'INT', 'constraint' => 11, 'default' => 1],
             'children'         => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
             'special_requests' => ['type' => 'TEXT', 'null' => true],
+            'checkin_remark'   => ['type' => 'TEXT', 'null' => true],
+            'cashier_remark'   => ['type' => 'TEXT', 'null' => true],
             'cancel_reason'    => ['type' => 'TEXT', 'null' => true],
             'cancelled_at'     => ['type' => 'DATETIME', 'null' => true],
             'promo_id'         => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
