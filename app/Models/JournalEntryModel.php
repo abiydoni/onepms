@@ -2,16 +2,15 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class JournalEntryModel extends Model
+class JournalEntryModel extends PmsBaseModel
 {
     protected $table            = 'pms_journal_entries';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
-    protected $useTimestamps    = false;
+    protected $useTimestamps    = true;
     protected $protectFields    = true;
     protected $skipValidation   = true;
 

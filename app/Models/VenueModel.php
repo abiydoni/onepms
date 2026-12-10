@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class VenueModel extends Model
+class VenueModel extends PmsBaseModel
 {
     protected $table            = 'pms_venues';
     protected $primaryKey       = 'id';

@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class DepartmentModel extends Model
+class DepartmentModel extends PmsBaseModel
 {
     protected $table            = 'pms_departments';
     protected $primaryKey       = 'id';

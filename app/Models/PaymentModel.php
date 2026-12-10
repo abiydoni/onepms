@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class PaymentModel extends Model
+class PaymentModel extends PmsBaseModel
 {
     protected $table            = 'pms_payments';
     protected $primaryKey       = 'id';

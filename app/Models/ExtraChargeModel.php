@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class ExtraChargeModel extends Model
+class ExtraChargeModel extends PmsBaseModel
 {
     protected $table            = 'pms_extra_charges';
     protected $primaryKey       = 'id';

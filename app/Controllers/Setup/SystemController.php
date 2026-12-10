@@ -39,6 +39,42 @@ class SystemController extends BaseController
             $data['langs'] = $this->getLanguageStats();
         } elseif ($tab === 'logs') {
             $data['logs'] = $this->getRecentLogs();
+
+            $db           = \Config\Database::connect();
+            $actSearch    = trim((string) $this->request->getGet('aq'));
+            $actAction    = trim((string) $this->request->getGet('action'));
+            $actTable     = trim((string) $this->request->getGet('table'));
+            $actUserId    = (int) ($this->request->getGet('user_id') ?: 0);
+
+            $aqb = $db->table('pms_activity_logs')->orderBy('id', 'DESC');
+            if ($actAction !== '') {
+                $aqb->where('action', $actAction);
+            }
+            if ($actTable !== '') {
+                $aqb->where('table_name', $actTable);
+            }
+            if ($actUserId > 0) {
+                $aqb->where('user_id', $actUserId);
+            }
+            if ($actSearch !== '') {
+                $aqb->groupStart()
+                    ->like('username', $actSearch)
+                    ->orLike('summary', $actSearch)
+                    ->orLike('table_name', $actSearch)
+                    ->orLike('record_id', $actSearch)
+                    ->orLike('new_data', $actSearch)
+                ->groupEnd();
+            }
+
+            $data['activity_logs']    = $aqb->limit(100)->get()->getResultArray();
+            $data['activity_tables']  = array_column($db->table('pms_activity_logs')->select('table_name')->distinct()->orderBy('table_name', 'ASC')->get()->getResultArray(), 'table_name');
+            $data['activity_users']   = $db->table('pms_users')->select('id, username, full_name')->where('deleted_at', null)->orderBy('full_name', 'ASC')->get()->getResultArray();
+            $data['activity_filters'] = [
+                'aq'      => $actSearch,
+                'action'  => $actAction,
+                'table'   => $actTable,
+                'user_id' => $actUserId,
+            ];
         } elseif ($tab === 'backup') {
             $data['backups'] = $this->getBackups();
             $data['storage_used'] = array_reduce($data['backups'], fn($c, $i) => $c + $i['raw_size'], 0);

@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class TransactionTypeModel extends Model
+class TransactionTypeModel extends PmsBaseModel
 {
     protected $table            = 'pms_transaction_types';
     protected $primaryKey       = 'id';

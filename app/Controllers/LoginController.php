@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\ActivityLogModel;
 use App\Models\PmsUserModel;
 
 class LoginController extends BaseController
@@ -30,6 +31,8 @@ class LoginController extends BaseController
             session()->set('pms_user_name', $user['full_name']);
             session()->set('pms_user_role', !empty($userDetails['roles']) ? $userDetails['roles'][0]['name'] : 'Guest');
             session()->set('logged_in', true);
+
+            ActivityLogModel::record('LOGIN', 'pms_users', $user['id'], 'Login: ' . $user['username']);
             
             // Pastikan session tersimpan ke disk/database
             session_write_close();
@@ -42,6 +45,10 @@ class LoginController extends BaseController
 
     public function logout()
     {
+        $uid = session('pms_user_id');
+        if ($uid) {
+            ActivityLogModel::record('LOGOUT', 'pms_users', $uid, 'Logout user #' . $uid);
+        }
         service('session')->destroy();
         return redirect()->to('/');
     }

@@ -168,19 +168,129 @@
                 </div>
 
             <?php elseif ($tab == 'logs'): ?>
-                <!-- System Logs UI -->
-                <div class="flex items-center justify-between mb-6">
-                    <h2 class="text-lg font-bold text-slate-800"><?= ld('App.system_logs') ?></h2>
-                    <div class="flex gap-2">
-                        <select class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl text-sm outline-none">
-                            <option><?= ld('App.all_levels') ?></option>
-                            <option>Error</option>
-                            <option>Warning</option>
-                            <option>Info</option>
+                <!-- 1. User Activity Audit Trail (Database) -->
+                <div class="mb-8 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i class="cil-history text-pms-primary"></i>
+                                <?= esc(ld('App.audit_trail_title')) ?>
+                            </h2>
+                            <p class="text-xs text-slate-500"><?= esc(ld('App.audit_trail_subtitle')) ?></p>
+                        </div>
+                    </div>
+
+                    <!-- Filter Bar -->
+                    <form method="get" action="<?= base_url('setup/system') ?>" class="bg-slate-50/80 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center gap-2.5 text-xs">
+                        <input type="hidden" name="tab" value="logs">
+                        <input type="text" name="aq" value="<?= esc($activity_filters['aq'] ?? '') ?>"
+                               placeholder="<?= esc(ld('App.audit_search_placeholder')) ?>"
+                               class="flex-1 min-w-[200px] px-3 py-2 bg-white border border-slate-200 rounded-xl">
+
+                        <select name="user_id" class="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold">
+                            <option value="0"><?= esc(ld('App.audit_all_users')) ?></option>
+                            <?php foreach ($activity_users ?? [] as $au): ?>
+                                <option value="<?= (int) $au['id'] ?>" <?= (int) ($activity_filters['user_id'] ?? 0) === (int) $au['id'] ? 'selected' : '' ?>>
+                                    <?= esc(($au['full_name'] ?: $au['username']) . ' (' . $au['username'] . ')') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
+
+                        <select name="action" class="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold">
+                            <option value=""><?= esc(ld('App.audit_all_actions')) ?></option>
+                            <?php foreach (['CREATE', 'UPDATE', 'DELETE', 'PURGE', 'LOGIN', 'LOGOUT'] as $act): ?>
+                                <option value="<?= $act ?>" <?= ($activity_filters['action'] ?? '') === $act ? 'selected' : '' ?>><?= $act ?></option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <select name="table" class="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold">
+                            <option value=""><?= esc(ld('App.audit_all_tables')) ?></option>
+                            <?php foreach ($activity_tables ?? [] as $at): ?>
+                                <option value="<?= esc($at) ?>" <?= ($activity_filters['table'] ?? '') === $at ? 'selected' : '' ?>><?= esc($at) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold hover:bg-slate-900">
+                            <i class="cil-filter mr-1"></i> <?= esc(ld('App.search')) ?>
+                        </button>
+                        <a href="<?= base_url('setup/system?tab=logs') ?>" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold hover:bg-slate-100">
+                            <?= esc(ld('App.reset')) ?>
+                        </a>
+                    </form>
+
+                    <!-- Audit Trail Row Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500 text-[10px] font-black uppercase tracking-wider border-b border-slate-200">
+                                        <th class="px-4 py-3">Timestamp</th>
+                                        <th class="px-4 py-3">User / IP</th>
+                                        <th class="px-4 py-3 w-24">Action</th>
+                                        <th class="px-4 py-3"><?= esc(ld('App.audit_table_col')) ?></th>
+                                        <th class="px-4 py-3"><?= esc(ld('App.audit_changes_col')) ?></th>
+                                        <th class="px-4 py-3 w-24 text-right"><?= esc(ld('App.actions')) ?></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <?php if (empty($activity_logs)): ?>
+                                        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400"><?= ld('App.no_data') ?></td></tr>
+                                    <?php else: ?>
+                                        <?php foreach ($activity_logs as $al): ?>
+                                            <?php
+                                            $actBadge = match ($al['action']) {
+                                                'CREATE' => 'bg-emerald-100 text-emerald-700',
+                                                'UPDATE' => 'bg-amber-100 text-amber-800',
+                                                'DELETE', 'PURGE' => 'bg-rose-100 text-rose-700',
+                                                'LOGIN', 'LOGOUT' => 'bg-sky-100 text-sky-700',
+                                                default => 'bg-slate-100 text-slate-700',
+                                            };
+                                            ?>
+                                            <tr class="hover:bg-slate-50/70">
+                                                <td class="px-4 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                                                    <?= esc($al['created_at']) ?>
+                                                </td>
+                                                <td class="px-4 py-2.5 whitespace-nowrap">
+                                                    <div class="font-bold text-slate-800"><?= esc($al['username'] ?: 'System') ?></div>
+                                                    <div class="text-[10px] font-mono text-slate-400">
+                                                        <?= ! empty($al['user_id']) ? 'UID #' . (int) $al['user_id'] : '' ?>
+                                                        <?= ! empty($al['ip_address']) ? ' • ' . esc($al['ip_address']) : '' ?>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2.5 whitespace-nowrap">
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black <?= $actBadge ?>"><?= esc($al['action']) ?></span>
+                                                </td>
+                                                <td class="px-4 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-700">
+                                                    <?= esc($al['table_name']) ?><?= ! empty($al['record_id']) ? ' #' . esc($al['record_id']) : '' ?>
+                                                </td>
+                                                <td class="px-4 py-2.5 text-slate-700"><?= esc($al['summary']) ?></td>
+                                                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                                    <?php if (! empty($al['old_data']) || ! empty($al['new_data'])): ?>
+                                                        <button type="button"
+                                                                onclick="openAuditDetailModal(<?= htmlspecialchars(json_encode($al), ENT_QUOTES, 'UTF-8') ?>)"
+                                                                class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-pms-primary hover:text-white font-bold text-[11px] transition-colors">
+                                                            <i class="cil-zoom-in mr-0.5"></i> <?= esc(ld('App.audit_view_diff')) ?>
+                                                        </button>
+                                                    <?php else: ?>
+                                                        <span class="text-slate-300">—</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. System Error Logs UI (CI4 writable/logs) -->
+                <div class="flex items-center justify-between mb-4 pt-4 border-t border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-700"><?= esc(ld('App.audit_system_error_logs')) ?></h3>
+                    <div class="flex gap-2">
                         <form method="post" action="<?= base_url('setup/system/logs/clear') ?>" onsubmit="return confirm('<?= ld('App.clear_logs_confirm') ?>')">
                             <?= csrf_field() ?>
-                            <button type="submit" class="bg-rose-50 text-rose-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-rose-100 transition-colors flex items-center gap-2">
+                            <button type="submit" class="bg-rose-50 text-rose-600 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-rose-100 transition-colors flex items-center gap-2">
                                 <i class="cil-trash"></i> <?= ld('App.clear_logs') ?>
                             </button>
                         </form>
@@ -562,6 +672,36 @@
         </div>
     <?php endif; ?>
 
+    <!-- Audit Detail Modal -->
+    <div id="modal-audit-detail" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+                <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                    <i class="cil-history text-pms-primary"></i>
+                    <span id="aud-title">Audit Detail</span>
+                </h3>
+                <button type="button" onclick="window.closeModal('modal-audit-detail')" class="text-slate-400 hover:text-slate-700 p-1"><i class="cil-x"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap gap-4">
+                    <div><span class="text-slate-400">User:</span> <strong id="aud-user"></strong></div>
+                    <div><span class="text-slate-400">Time:</span> <strong class="font-mono" id="aud-time"></strong></div>
+                    <div><span class="text-slate-400">IP:</span> <strong class="font-mono" id="aud-ip"></strong></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="label-xs mb-1 text-rose-600"><?= esc(ld('App.audit_before_label')) ?></div>
+                        <pre id="aud-old" class="p-3 rounded-xl bg-rose-50/50 border border-rose-200 text-[11px] font-mono text-slate-700 overflow-x-auto whitespace-pre-wrap max-h-72"></pre>
+                    </div>
+                    <div>
+                        <div class="label-xs mb-1 text-emerald-700"><?= esc(ld('App.audit_after_label')) ?></div>
+                        <pre id="aud-new" class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-[11px] font-mono text-slate-700 overflow-x-auto whitespace-pre-wrap max-h-72"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <style>
     .label-xs { display:block; font-size:10px; font-weight:900; color:#475569; margin-bottom:4px; text-transform: uppercase; }
     .input-sm  { width:100%; padding:6px 10px; font-size:12px; border:1px solid #e2e8f0; border-radius:10px; outline:none; }
@@ -654,6 +794,21 @@
                 return;
             }
             if (confirm(message || '<?= esc(ld('App.confirm_delete_text'), 'js') ?>')) form.submit();
+        };
+
+        window.openAuditDetailModal = (al) => {
+            var prettyJson = (raw) => {
+                if (!raw) return '—';
+                try { return JSON.stringify(typeof raw === 'string' ? JSON.parse(raw) : raw, null, 2); }
+                catch (e) { return String(raw); }
+            };
+            document.getElementById('aud-title').textContent = (al.action || '') + ' • ' + (al.table_name || '') + (al.record_id ? ' #' + al.record_id : '');
+            document.getElementById('aud-user').textContent  = (al.username || 'System') + (al.user_id ? ' (UID #' + al.user_id + ')' : '');
+            document.getElementById('aud-time').textContent  = al.created_at || '-';
+            document.getElementById('aud-ip').textContent    = al.ip_address || '-';
+            document.getElementById('aud-old').textContent   = prettyJson(al.old_data);
+            document.getElementById('aud-new').textContent   = prettyJson(al.new_data);
+            window.openModal('modal-audit-detail');
         };
 
         document.querySelectorAll('[id^="modal-"]').forEach(m => {

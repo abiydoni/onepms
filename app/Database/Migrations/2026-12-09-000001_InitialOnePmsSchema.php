@@ -1017,11 +1017,71 @@ class InitialOnePmsSchema extends Migration
         $this->forge->addKey('id', true);
         $this->forge->addKey('business_date');
         $this->forge->createTable('pms_night_audit_logs', true);
+
+        // -----------------------------------------------------------------
+        // 38. pms_activity_logs (Audit Trail Aktivitas User)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'         => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'auto_increment' => true],
+            'user_id'    => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'username'   => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'action'     => ['type' => 'VARCHAR', 'constraint' => 20], // CREATE, UPDATE, DELETE, PURGE, ACTION
+            'table_name' => ['type' => 'VARCHAR', 'constraint' => 64],
+            'record_id'  => ['type' => 'VARCHAR', 'constraint' => 64, 'null' => true],
+            'summary'    => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+            'old_data'   => ['type' => 'LONGTEXT', 'null' => true],
+            'new_data'   => ['type' => 'LONGTEXT', 'null' => true],
+            'ip_address' => ['type' => 'VARCHAR', 'constraint' => 45, 'null' => true],
+            'user_agent' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+            'created_at' => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey('user_id');
+        $this->forge->addKey('table_name');
+        $this->forge->addKey('created_at');
+        $this->forge->createTable('pms_activity_logs', true);
+
+        // Ensure ALL pms_* operational/master tables track created_by, updated_by, deleted_by (+ updated_at)
+        $tablesToAudit = [
+            'pms_bank_accounts', 'pms_banquet_packages', 'pms_bed_types', 'pms_branches',
+            'pms_coa', 'pms_companies', 'pms_departments', 'pms_extra_charges',
+            'pms_floors_wings', 'pms_folios', 'pms_guest_types', 'pms_guests',
+            'pms_hk_tasks', 'pms_invoice_templates', 'pms_journal_entries', 'pms_menu_items',
+            'pms_modules', 'pms_night_audit_logs', 'pms_payment_types', 'pms_payments',
+            'pms_permissions', 'pms_promos', 'pms_property_settings', 'pms_rate_plan_breakdowns',
+            'pms_rate_plans', 'pms_reservation_addons', 'pms_reservation_rooms', 'pms_reservations',
+            'pms_roles', 'pms_room_features', 'pms_room_rates', 'pms_room_statuses',
+            'pms_room_type_features', 'pms_room_types', 'pms_rooms', 'pms_sub_menus',
+            'pms_tax_services', 'pms_transaction_types', 'pms_user_roles', 'pms_users',
+            'pms_venues', 'pms_work_shifts',
+        ];
+        foreach ($tablesToAudit as $tbl) {
+            if (! $this->db->tableExists($tbl)) {
+                continue;
+            }
+            $fieldsToAdd = [];
+            if (! $this->db->fieldExists('updated_at', $tbl)) {
+                $fieldsToAdd['updated_at'] = ['type' => 'DATETIME', 'null' => true];
+            }
+            if (! $this->db->fieldExists('created_by', $tbl)) {
+                $fieldsToAdd['created_by'] = ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true];
+            }
+            if (! $this->db->fieldExists('updated_by', $tbl)) {
+                $fieldsToAdd['updated_by'] = ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true];
+            }
+            if (! $this->db->fieldExists('deleted_by', $tbl)) {
+                $fieldsToAdd['deleted_by'] = ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true];
+            }
+            if (! empty($fieldsToAdd)) {
+                $this->forge->addColumn($tbl, $fieldsToAdd);
+            }
+        }
     }
 
     public function down()
     {
         $tables = [
+            'pms_activity_logs',
             'pms_night_audit_logs',
             'pms_bank_accounts',
             'pms_extra_charges',

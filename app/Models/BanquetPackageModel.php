@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class BanquetPackageModel extends Model
+class BanquetPackageModel extends PmsBaseModel
 {
     protected $table            = 'pms_banquet_packages';
     protected $primaryKey       = 'id';

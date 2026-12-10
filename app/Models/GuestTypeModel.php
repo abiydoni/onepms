@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class GuestTypeModel extends Model
+class GuestTypeModel extends PmsBaseModel
 {
     protected $table            = 'pms_guest_types';
     protected $primaryKey       = 'id';

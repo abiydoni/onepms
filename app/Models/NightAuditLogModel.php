@@ -2,16 +2,15 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class NightAuditLogModel extends Model
+class NightAuditLogModel extends PmsBaseModel
 {
     protected $table            = 'pms_night_audit_logs';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
-    protected $useTimestamps    = false;
+    protected $useTimestamps    = true;
     protected $protectFields    = true;
     protected $skipValidation   = true;
 

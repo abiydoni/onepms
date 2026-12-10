@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class ReservationModel extends Model
+class ReservationModel extends PmsBaseModel
 {
     protected $table            = 'pms_reservations';
     protected $primaryKey       = 'id';

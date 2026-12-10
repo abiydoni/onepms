@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
 class PmsModuleModel extends PmsBaseModel
 {

@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class BedTypeModel extends Model
+class BedTypeModel extends PmsBaseModel
 {
     protected $table            = 'pms_bed_types';
     protected $primaryKey       = 'id';

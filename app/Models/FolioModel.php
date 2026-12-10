@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class FolioModel extends Model
+class FolioModel extends PmsBaseModel
 {
     protected $table            = 'pms_folios';
     protected $primaryKey       = 'id';

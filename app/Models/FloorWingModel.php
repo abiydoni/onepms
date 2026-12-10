@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class FloorWingModel extends Model
+class FloorWingModel extends PmsBaseModel
 {
     protected $table            = 'pms_floors_wings';
     protected $primaryKey       = 'id';

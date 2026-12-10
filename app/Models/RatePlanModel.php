@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class RatePlanModel extends Model
+class RatePlanModel extends PmsBaseModel
 {
     protected $table            = 'pms_rate_plans';
     protected $primaryKey       = 'id';

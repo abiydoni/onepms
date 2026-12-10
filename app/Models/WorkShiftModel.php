@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class WorkShiftModel extends Model
+class WorkShiftModel extends PmsBaseModel
 {
     protected $table            = 'pms_work_shifts';
     protected $primaryKey       = 'id';

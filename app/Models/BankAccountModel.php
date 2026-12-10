@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
 
-class BankAccountModel extends Model
+class BankAccountModel extends PmsBaseModel
 {
     protected $table            = 'pms_bank_accounts';
     protected $primaryKey       = 'id';
