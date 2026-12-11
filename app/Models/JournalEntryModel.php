@@ -13,6 +13,10 @@ class JournalEntryModel extends PmsBaseModel
     protected $protectFields    = true;
     protected $skipValidation   = true;
 
+    public const STATUS_DRAFT  = 'DRAFT';  // Jurnal Sementara (belum Running Sistem / Night Audit)
+    public const STATUS_POSTED = 'POSTED'; // Jurnal Resmi (sudah diakui setelah Running Sistem / Night Audit)
+    public const STATUS_VOIDED = 'VOIDED'; // Jurnal Sementara yang dibatalkan sebelum Running Sistem
+
     protected $allowedFields = [
         'audit_date',
         'coa_id',
@@ -21,6 +25,9 @@ class JournalEntryModel extends PmsBaseModel
         'description',
         'debit',
         'credit',
+        'status',
+        'posted_at',
+        'posted_by',
         'created_at',
         'updated_at',
         'created_by',
@@ -57,20 +64,23 @@ class JournalEntryModel extends PmsBaseModel
 
     /**
      * Automatically post balanced double-entry journals for a Folio charge/credit.
-     * Idempotent: will never duplicate if reference_type='FOLIO' & reference_id=$folioId already exists.
+     * Defaults to STATUS_DRAFT (Jurnal Sementara) until Running Sistem / Night Audit finalizes revenue.
+     * Idempotent: will never duplicate if an active (non-VOIDED) reference_type='FOLIO' & reference_id=$folioId exists.
      */
-    public static function postForFolio(int $folioId, ?int $overrideCoaId = null, ?string $auditDate = null): int
+    public static function postForFolio(int $folioId, ?int $overrideCoaId = null, ?string $auditDate = null, string $status = self::STATUS_DRAFT): int
     {
         if ($folioId <= 0) {
             return 0;
         }
 
-        $db = \Config\Database::connect();
+        $db     = \Config\Database::connect();
+        $status = in_array($status, [self::STATUS_DRAFT, self::STATUS_POSTED], true) ? $status : self::STATUS_DRAFT;
 
-        // Idempotency guard
+        // Idempotency guard (ignore VOIDED rows)
         $exists = $db->table('pms_journal_entries')
             ->where('reference_type', 'FOLIO')
             ->where('reference_id', $folioId)
+            ->where('status !=', self::STATUS_VOIDED)
             ->countAllResults();
         if ($exists > 0) {
             return 0;
@@ -149,6 +159,8 @@ class JournalEntryModel extends PmsBaseModel
         $postDate = $auditDate ?: self::getActiveBusinessDate();
         $now      = date('Y-m-d H:i:s');
         $userId   = (int) (session('pms_user_id') ?? ($folio['created_by'] ?? 0)) ?: null;
+        $postedAt = ($status === self::STATUS_POSTED) ? $now : null;
+        $postedBy = ($status === self::STATUS_POSTED) ? $userId : null;
         $refTag   = trim(($folio['booking_code'] ?? ('RES#' . $folio['reservation_id']))
             . (! empty($folio['room_number']) ? ' RM ' . $folio['room_number'] : ''));
         $descBase = trim((string) ($folio['description'] ?? $folio['tx_name'] ?? 'Folio Charge'));
@@ -166,6 +178,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'Allowance/Discount: ' . $descBase . ' (' . $refTag . ')',
                 'debit'          => $total,
                 'credit'         => 0,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -177,6 +192,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'AR Guest Ledger Credit: ' . $refTag,
                 'debit'          => 0,
                 'credit'         => $total,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -197,6 +215,9 @@ class JournalEntryModel extends PmsBaseModel
             'description'    => 'AR Guest Ledger: ' . $refTag . ' — ' . $descBase,
             'debit'          => $total,
             'credit'         => 0,
+            'status'         => $status,
+            'posted_at'      => $postedAt,
+            'posted_by'      => $postedBy,
             'created_at'     => $now,
             'created_by'     => $userId,
         ]);
@@ -212,6 +233,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => $descBase . ' (' . $refTag . ')',
                 'debit'          => 0,
                 'credit'         => $netRev,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -234,6 +258,9 @@ class JournalEntryModel extends PmsBaseModel
                     'description'    => $sp['label'] . ': ' . $refTag,
                     'debit'          => 0,
                     'credit'         => round($sp['amount'], 2),
+                    'status'         => $status,
+                    'posted_at'      => $postedAt,
+                    'posted_by'      => $postedBy,
                     'created_at'     => $now,
                     'created_by'     => $userId,
                 ]);
@@ -246,19 +273,22 @@ class JournalEntryModel extends PmsBaseModel
 
     /**
      * Automatically post balanced double-entry journals for a Cashier / Deposit Payment.
-     * Idempotent: will never duplicate if reference_type='PAYMENT' & reference_id=$paymentId already exists.
+     * Defaults to STATUS_DRAFT (Jurnal Sementara) until Running Sistem / Night Audit finalizes.
+     * Idempotent: will never duplicate if an active reference_type='PAYMENT' & reference_id=$paymentId exists.
      */
-    public static function postForPayment(int $paymentId, ?string $auditDate = null): int
+    public static function postForPayment(int $paymentId, ?string $auditDate = null, string $status = self::STATUS_DRAFT): int
     {
         if ($paymentId <= 0) {
             return 0;
         }
 
-        $db = \Config\Database::connect();
+        $db     = \Config\Database::connect();
+        $status = in_array($status, [self::STATUS_DRAFT, self::STATUS_POSTED], true) ? $status : self::STATUS_DRAFT;
 
         $exists = $db->table('pms_journal_entries')
             ->where('reference_type', 'PAYMENT')
             ->where('reference_id', $paymentId)
+            ->where('status !=', self::STATUS_VOIDED)
             ->countAllResults();
         if ($exists > 0) {
             return 0;
@@ -298,6 +328,8 @@ class JournalEntryModel extends PmsBaseModel
         $postDate = $auditDate ?: self::getActiveBusinessDate();
         $now      = date('Y-m-d H:i:s');
         $userId   = (int) (session('pms_user_id') ?? ($pay['created_by'] ?? 0)) ?: null;
+        $postedAt = ($status === self::STATUS_POSTED) ? $now : null;
+        $postedBy = ($status === self::STATUS_POSTED) ? $userId : null;
         $refTag   = trim(($pay['booking_code'] ?? ('RES#' . $pay['reservation_id']))
             . (! empty($pay['ref_number']) ? ' [' . $pay['ref_number'] . ']' : ''));
         $ptName   = (string) ($pay['pt_name'] ?? 'Cashier Payment');
@@ -314,6 +346,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'Payment Received (' . $ptName . '): ' . $refTag,
                 'debit'          => $absAmt,
                 'credit'         => 0,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -325,6 +360,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'AR Guest Ledger Settlement (' . $ptName . '): ' . $refTag,
                 'debit'          => 0,
                 'credit'         => $absAmt,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -338,6 +376,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'Refund / Paid-Out (' . $ptName . '): ' . $refTag,
                 'debit'          => $absAmt,
                 'credit'         => 0,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -349,6 +390,9 @@ class JournalEntryModel extends PmsBaseModel
                 'description'    => 'Refund Disbursement (' . $ptName . '): ' . $refTag,
                 'debit'          => 0,
                 'credit'         => $absAmt,
+                'status'         => $status,
+                'posted_at'      => $postedAt,
+                'posted_by'      => $postedBy,
                 'created_at'     => $now,
                 'created_by'     => $userId,
             ]);
@@ -358,8 +402,9 @@ class JournalEntryModel extends PmsBaseModel
     }
 
     /**
-     * Reverse all journal entries linked to a voided Folio item (and any linked Payment).
-     * Idempotent: never reverses the same folio/payment twice.
+     * Reverse or cancel journal entries linked to a voided Folio item (and any linked Payment).
+     * - If entries are still DRAFT (Jurnal Sementara before Running Sistem): mark them VOIDED cleanly.
+     * - If entries are already POSTED (after Running Sistem): keep originals immutable and post formal reversing entries (DRAFT).
      */
     public static function reverseForFolio(int $folioId, ?string $reason = null, ?string $auditDate = null): int
     {
@@ -372,39 +417,67 @@ class JournalEntryModel extends PmsBaseModel
         $now      = date('Y-m-d H:i:s');
         $userId   = (int) (session('pms_user_id') ?? 0) ?: null;
         $model    = new self();
-        $created  = 0;
+        $affected = 0;
         $prefix   = 'VOID' . ($reason ? ' (' . $reason . ')' : '') . ': ';
 
-        // 1. Reverse FOLIO entries if not already reversed
-        $alreadyVoided = $db->table('pms_journal_entries')
-            ->where('reference_type', 'FOLIO_VOID')
+        // 1. Handle FOLIO entries
+        $origEntries = $db->table('pms_journal_entries')
+            ->where('reference_type', 'FOLIO')
             ->where('reference_id', $folioId)
-            ->countAllResults();
+            ->where('status !=', self::STATUS_VOIDED)
+            ->get()
+            ->getResultArray();
 
-        if ($alreadyVoided === 0) {
-            $origEntries = $db->table('pms_journal_entries')
-                ->where('reference_type', 'FOLIO')
-                ->where('reference_id', $folioId)
-                ->get()
-                ->getResultArray();
-
-            foreach ($origEntries as $orig) {
-                $model->insert([
-                    'audit_date'     => $postDate,
-                    'coa_id'         => (int) $orig['coa_id'],
-                    'reference_id'   => $folioId,
-                    'reference_type' => 'FOLIO_VOID',
-                    'description'    => $prefix . ($orig['description'] ?? ''),
-                    'debit'          => (float) ($orig['credit'] ?? 0),
-                    'credit'         => (float) ($orig['debit'] ?? 0),
-                    'created_at'     => $now,
-                    'created_by'     => $userId,
-                ]);
-                $created++;
+        $draftIds      = [];
+        $postedEntries = [];
+        foreach ($origEntries as $orig) {
+            if (($orig['status'] ?? self::STATUS_DRAFT) === self::STATUS_DRAFT) {
+                $draftIds[] = (int) $orig['id'];
+            } else {
+                $postedEntries[] = $orig;
             }
         }
 
-        // 2. Reverse any linked PAYMENT journal entries
+        // Cancel DRAFT temporary journals directly
+        if (! empty($draftIds)) {
+            $db->table('pms_journal_entries')
+                ->whereIn('id', $draftIds)
+                ->update([
+                    'status'     => self::STATUS_VOIDED,
+                    'updated_at' => $now,
+                    'updated_by' => $userId,
+                ]);
+            $affected += count($draftIds);
+        }
+
+        // For already-POSTED official journals, insert formal reversing entries (idempotent)
+        if (! empty($postedEntries)) {
+            $alreadyVoided = $db->table('pms_journal_entries')
+                ->where('reference_type', 'FOLIO_VOID')
+                ->where('reference_id', $folioId)
+                ->where('status !=', self::STATUS_VOIDED)
+                ->countAllResults();
+
+            if ($alreadyVoided === 0) {
+                foreach ($postedEntries as $orig) {
+                    $model->insert([
+                        'audit_date'     => $postDate,
+                        'coa_id'         => (int) $orig['coa_id'],
+                        'reference_id'   => $folioId,
+                        'reference_type' => 'FOLIO_VOID',
+                        'description'    => $prefix . ($orig['description'] ?? ''),
+                        'debit'          => (float) ($orig['credit'] ?? 0),
+                        'credit'         => (float) ($orig['debit'] ?? 0),
+                        'status'         => self::STATUS_DRAFT,
+                        'created_at'     => $now,
+                        'created_by'     => $userId,
+                    ]);
+                    $affected++;
+                }
+            }
+        }
+
+        // 2. Handle linked PAYMENT journal entries
         $linkedPayments = $db->table('pms_payments')
             ->select('id')
             ->where('folio_id', $folioId)
@@ -413,37 +486,101 @@ class JournalEntryModel extends PmsBaseModel
 
         foreach ($linkedPayments as $lp) {
             $pid = (int) $lp['id'];
-            $payVoided = $db->table('pms_journal_entries')
-                ->where('reference_type', 'PAYMENT_VOID')
-                ->where('reference_id', $pid)
-                ->countAllResults();
-            if ($payVoided > 0) {
-                continue;
-            }
-
             $origPayEntries = $db->table('pms_journal_entries')
                 ->where('reference_type', 'PAYMENT')
                 ->where('reference_id', $pid)
+                ->where('status !=', self::STATUS_VOIDED)
                 ->get()
                 ->getResultArray();
 
+            $payDraftIds = [];
+            $payPosted   = [];
             foreach ($origPayEntries as $orig) {
-                $model->insert([
-                    'audit_date'     => $postDate,
-                    'coa_id'         => (int) $orig['coa_id'],
-                    'reference_id'   => $pid,
-                    'reference_type' => 'PAYMENT_VOID',
-                    'description'    => $prefix . ($orig['description'] ?? ''),
-                    'debit'          => (float) ($orig['credit'] ?? 0),
-                    'credit'         => (float) ($orig['debit'] ?? 0),
-                    'created_at'     => $now,
-                    'created_by'     => $userId,
-                ]);
-                $created++;
+                if (($orig['status'] ?? self::STATUS_DRAFT) === self::STATUS_DRAFT) {
+                    $payDraftIds[] = (int) $orig['id'];
+                } else {
+                    $payPosted[] = $orig;
+                }
+            }
+
+            if (! empty($payDraftIds)) {
+                $db->table('pms_journal_entries')
+                    ->whereIn('id', $payDraftIds)
+                    ->update([
+                        'status'     => self::STATUS_VOIDED,
+                        'updated_at' => $now,
+                        'updated_by' => $userId,
+                    ]);
+                $affected += count($payDraftIds);
+            }
+
+            if (! empty($payPosted)) {
+                $payVoided = $db->table('pms_journal_entries')
+                    ->where('reference_type', 'PAYMENT_VOID')
+                    ->where('reference_id', $pid)
+                    ->where('status !=', self::STATUS_VOIDED)
+                    ->countAllResults();
+                if ($payVoided > 0) {
+                    continue;
+                }
+
+                foreach ($payPosted as $orig) {
+                    $model->insert([
+                        'audit_date'     => $postDate,
+                        'coa_id'         => (int) $orig['coa_id'],
+                        'reference_id'   => $pid,
+                        'reference_type' => 'PAYMENT_VOID',
+                        'description'    => $prefix . ($orig['description'] ?? ''),
+                        'debit'          => (float) ($orig['credit'] ?? 0),
+                        'credit'         => (float) ($orig['debit'] ?? 0),
+                        'status'         => self::STATUS_DRAFT,
+                        'created_at'     => $now,
+                        'created_by'     => $userId,
+                    ]);
+                    $affected++;
+                }
             }
         }
 
-        return $created;
+        return $affected;
+    }
+
+    /**
+     * Running Sistem / Night Audit Finalization:
+     * Officially posts all DRAFT (Jurnal Sementara) entries up to $auditDate into POSTED GL
+     * so revenue, liabilities, and settlements are formally recognized in General Ledger & DRR.
+     */
+    public static function finalizeDraftJournals(string $auditDate, ?int $userId = null): array
+    {
+        $db  = \Config\Database::connect();
+        $now = date('Y-m-d H:i:s');
+
+        $summary = $db->table('pms_journal_entries')
+            ->select('COUNT(*) AS cnt, COALESCE(SUM(debit), 0) AS tot_debit, COALESCE(SUM(credit), 0) AS tot_credit')
+            ->where('status', self::STATUS_DRAFT)
+            ->where('audit_date <=', $auditDate)
+            ->get()
+            ->getRowArray();
+
+        $cnt = (int) ($summary['cnt'] ?? 0);
+        if ($cnt > 0) {
+            $db->table('pms_journal_entries')
+                ->where('status', self::STATUS_DRAFT)
+                ->where('audit_date <=', $auditDate)
+                ->update([
+                    'status'     => self::STATUS_POSTED,
+                    'posted_at'  => $now,
+                    'posted_by'  => $userId,
+                    'updated_at' => $now,
+                    'updated_by' => $userId,
+                ]);
+        }
+
+        return [
+            'posted_count' => $cnt,
+            'total_debit'  => round((float) ($summary['tot_debit'] ?? 0), 2),
+            'total_credit' => round((float) ($summary['tot_credit'] ?? 0), 2),
+        ];
     }
 
     /**

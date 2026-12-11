@@ -263,13 +263,22 @@
                             </div>
                         </td>
                         <td class="py-2 px-3 text-right font-mono whitespace-nowrap">
+                            <?php
+                                $draftBal = (float) ($acc['draft_balance'] ?? 0);
+                                $draftTx  = (int) ($acc['draft_tx_count'] ?? 0);
+                            ?>
                             <?php if ($glTx > 0): ?>
                                 <div class="font-bold <?= $glBal < 0 ? 'text-rose-600' : 'text-slate-900' ?>">
                                     Rp <?= $fmtRp($glBal) ?>
                                 </div>
-                                <div class="text-[9.5px] text-slate-400"><?= $glTx ?> jurnal</div>
-                            <?php else: ?>
+                                <div class="text-[9.5px] text-emerald-600 font-semibold"><?= $glTx ?> posted</div>
+                            <?php elseif ($draftTx === 0): ?>
                                 <span class="text-slate-300">0</span>
+                            <?php endif; ?>
+                            <?php if ($draftTx > 0): ?>
+                                <div class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded inline-block mt-0.5" title="<?= esc(ld('App.je_status_draft')) ?>">
+                                    <?= esc(ld('App.je_draft_short')) ?>: Rp <?= $fmtRp($draftBal) ?> (<?= $draftTx ?>)
+                                </div>
                             <?php endif; ?>
                         </td>
                         <td class="py-2 px-3 whitespace-nowrap">

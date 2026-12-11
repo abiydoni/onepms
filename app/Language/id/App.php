@@ -1409,4 +1409,18 @@ return [
     'coa_group_deleted'            => 'Kelompok akun USALI berhasil dihapus.',
     'coa_group_confirm_delete'     => 'Hapus Kelompok Akun Ini?',
     'coa_group_err_in_use'         => 'Kelompok akun tidak dapat dihapus karena masih memiliki akun COA di dalamnya.',
+
+    // Temporary Journals (DRAFT) & Running Sistem Finalization (POSTED)
+    'je_status_draft'              => 'Sementara (Draft)',
+    'je_status_posted'             => 'Resmi (Posted)',
+    'je_draft_short'               => 'Sementara',
+    'je_lines_unit'                => 'baris jurnal',
+    'na_draft_journals_pending'    => 'Jurnal Sementara (Pending)',
+    'na_draft_finalize_hint'       => 'Menjalankan Night Audit (Running Sistem) akan memposting tagihan kamar harian dan mengesahkan seluruh Jurnal Sementara (Draft) menjadi Jurnal Resmi (Posted) agar revenue diakui di GL & DRR.',
+    'je_draft_preview_title'       => 'Preview Jurnal Sementara (Menunggu Running Sistem)',
+    'je_no_drafts'                 => 'Tidak ada jurnal sementara yang menunggu pengesahan pada tanggal ini.',
+    'drr_mode_posted'              => 'Resmi (Posted)',
+    'drr_mode_live'                => 'Live (+ Sementara)',
+    'drr_draft_banner_posted'      => 'Mode Resmi: Menampilkan revenue yang sudah disahkan (Posted). Terdapat {count} baris Jurnal Sementara yang menunggu Running Sistem (Night Audit).',
+    'drr_draft_banner_live'        => 'Mode Live Preview: Menyertakan {count} baris Jurnal Sementara (Draft) yang belum disahkan oleh Running Sistem (Night Audit).',
 ];

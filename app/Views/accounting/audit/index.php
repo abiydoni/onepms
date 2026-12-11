@@ -49,10 +49,18 @@
                     <span class="text-slate-500"><?= esc(ld('App.na_unposted_rooms')) ?></span>
                     <strong class="text-amber-700"><?= (int) $unpostedCount ?></strong>
                 </div>
-                <div class="flex justify-between py-2">
+                <div class="flex justify-between py-2 border-b border-slate-100">
                     <span class="text-slate-500"><?= esc(ld('App.na_pending_amount')) ?></span>
                     <strong class="font-mono text-pms-primary">Rp <?= number_format((float) $estRevenue, 0, ',', '.') ?></strong>
                 </div>
+                <div class="flex justify-between py-2">
+                    <span class="text-slate-500"><?= esc(ld('App.na_draft_journals_pending')) ?></span>
+                    <strong class="font-mono text-amber-700"><?= (int) ($draftCount ?? 0) ?> <?= esc(ld('App.je_lines_unit')) ?></strong>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                <i class="cil-info mr-1"></i> <?= esc(ld('App.na_draft_finalize_hint')) ?>
             </div>
 
             <div>
@@ -107,6 +115,61 @@
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black <?= $it['is_posted'] ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' ?>">
                                         <?= esc($it['is_posted'] ? ld('App.na_posted_badge') : ld('App.na_unposted_badge')) ?>
                                     </span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Pending Temporary Journals (Jurnal Sementara — DRAFT) Preview -->
+    <div class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
+        <div class="px-4 py-3 bg-amber-50/70 border-b border-amber-200 flex flex-wrap justify-between items-center gap-2 text-xs">
+            <span class="font-black text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="cil-clock"></i> <?= esc(ld('App.je_draft_preview_title')) ?> (<?= (int) ($draftCount ?? 0) ?>)
+            </span>
+            <span class="font-mono font-bold text-amber-900">
+                DR: Rp <?= number_format((float) ($draftDebit ?? 0), 0, ',', '.') ?> | CR: Rp <?= number_format((float) ($draftCredit ?? 0), 0, ',', '.') ?>
+            </span>
+        </div>
+        <div class="overflow-x-auto max-h-80">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase sticky top-0">
+                    <tr>
+                        <th class="px-4 py-2"><?= esc(ld('App.date')) ?></th>
+                        <th class="px-4 py-2">COA</th>
+                        <th class="px-4 py-2">Ref</th>
+                        <th class="px-4 py-2"><?= esc(ld('App.folio_description')) ?></th>
+                        <th class="px-4 py-2 text-center"><?= esc(ld('App.status')) ?></th>
+                        <th class="px-4 py-2 text-right"><?= esc(ld('App.folio_debit')) ?></th>
+                        <th class="px-4 py-2 text-right"><?= esc(ld('App.folio_credit')) ?></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php if (empty($draftJournals)): ?>
+                        <tr>
+                            <td colspan="7" class="px-4 py-6 text-center text-slate-400"><?= esc(ld('App.je_no_drafts')) ?></td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($draftJournals as $dj): ?>
+                            <tr class="hover:bg-amber-50/30">
+                                <td class="px-4 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap"><?= esc($dj['audit_date']) ?></td>
+                                <td class="px-4 py-2 whitespace-nowrap">
+                                    <span class="font-mono font-bold text-slate-800"><?= esc($dj['coa_code'] ?? '-') ?></span>
+                                    <span class="text-slate-500 ml-1"><?= esc(\App\Models\COAModel::localizedName($dj, 'coa_')) ?></span>
+                                </td>
+                                <td class="px-4 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap"><?= esc(($dj['reference_type'] ?? '') . ' #' . ($dj['reference_id'] ?? '')) ?></td>
+                                <td class="px-4 py-2 text-slate-700"><?= esc($dj['description']) ?></td>
+                                <td class="px-4 py-2 text-center whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800"><?= esc(ld('App.je_status_draft')) ?></span>
+                                </td>
+                                <td class="px-4 py-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                                    <?= (float) $dj['debit'] > 0 ? 'Rp ' . number_format((float) $dj['debit'], 0, ',', '.') : '' ?>
+                                </td>
+                                <td class="px-4 py-2 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                                    <?= (float) $dj['credit'] > 0 ? 'Rp ' . number_format((float) $dj['credit'], 0, ',', '.') : '' ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

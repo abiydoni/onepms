@@ -37,26 +37,42 @@ class ReportController extends BaseController
         $nextDate  = date('Y-m-d', strtotime($date . ' +1 day'));
         $todayDate = $this->resolveBusinessDate(null);
 
+        $mode = strtolower(trim((string) ($this->request->getGet('mode') ?? 'posted')));
+        if (! in_array($mode, ['posted', 'live'], true)) {
+            $mode = 'posted';
+        }
+        $includeDraft = ($mode === 'live');
+
+        $db = \Config\Database::connect();
+        $draftJournalCount = $db->table('pms_journal_entries')
+            ->where('status', 'DRAFT')
+            ->where('audit_date <=', $date)
+            ->countAllResults();
+
         $drrModel = new DrrItemModel();
         $drrModel->ensureDefaultTemplate((int) (session('pms_user_id') ?? 0) ?: null);
 
-        $evaluatedRows = $this->evaluateDrrRows($date, true);
+        $evaluatedRows = $this->evaluateDrrRows($date, true, $includeDraft);
 
         return view('reports/daily_flash', array_merge($this->viewData, [
-            'title'      => ld('App.rpt_drr_title'),
-            'date'       => $date,
-            'today_date' => $todayDate,
-            'prev_date'  => $prevDate,
-            'next_date'  => $nextDate,
-            'drr_rows'   => $evaluatedRows,
+            'title'               => ld('App.rpt_drr_title'),
+            'date'                => $date,
+            'today_date'          => $todayDate,
+            'prev_date'           => $prevDate,
+            'next_date'           => $nextDate,
+            'drr_rows'            => $evaluatedRows,
+            'drr_mode'            => $mode,
+            'draft_journal_count' => $draftJournalCount,
         ]));
     }
 
     /**
      * Evaluasi seluruh baris konfigurasi DRR (pms_drr_items) terhadap data live DB
      * termasuk formula bertingkat (SUM, +, -, *, /) untuk Actual, Budget, dan Forecast.
+     *
+     * @param bool $includeDraft false = hanya jurnal POSTED resmi (setelah Running Sistem), true = termasuk DRAFT Jurnal Sementara
      */
-    private function evaluateDrrRows(string $date, bool $activeOnly = true): array
+    private function evaluateDrrRows(string $date, bool $activeOnly = true, bool $includeDraft = false): array
     {
         $mtdStart = date('Y-m-01', strtotime($date));
         $ytdStart = date('Y-01-01', strtotime($date));
@@ -101,12 +117,18 @@ class ReportController extends BaseController
             ->getResultArray();
 
         // Load YTD Auto-Journal GL entries grouped by COA code (credit - debit works uniformly for Revenue, Liabilities & Credit Settlements)
-        $journalRows = $db->table('pms_journal_entries j')
+        // Strict hotel accounting: POSTED only after Running Sistem, unless $includeDraft=true (Live Flash Preview)
+        $jeQb = $db->table('pms_journal_entries j')
             ->select('j.audit_date, c.code AS coa_code, SUM(j.credit - j.debit) AS net_val')
             ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
             ->where('j.audit_date >=', $ytdStart)
-            ->where('j.audit_date <=', $date)
-            ->groupBy('j.audit_date, c.code')
+            ->where('j.audit_date <=', $date);
+        if ($includeDraft) {
+            $jeQb->whereIn('j.status', ['POSTED', 'DRAFT']);
+        } else {
+            $jeQb->where('j.status', 'POSTED');
+        }
+        $journalRows = $jeQb->groupBy('j.audit_date, c.code')
             ->get()
             ->getResultArray();
 
@@ -396,7 +418,7 @@ class ReportController extends BaseController
         $drrModel->ensureDefaultTemplate((int) (session('pms_user_id') ?? 0) ?: null);
 
         $todayDate = $this->resolveBusinessDate(null);
-        $items     = $this->evaluateDrrRows($todayDate, false);
+        $items     = $this->evaluateDrrRows($todayDate, false, true);
 
         $db      = \Config\Database::connect();
         $txTypes = $db->table('pms_transaction_types')
@@ -568,7 +590,7 @@ class ReportController extends BaseController
     {
         $expr      = trim((string) ($this->request->getPost('formula') ?? ''));
         $todayDate = $this->resolveBusinessDate(null);
-        $rows      = $this->evaluateDrrRows($todayDate, false);
+        $rows      = $this->evaluateDrrRows($todayDate, false, true);
 
         $todayMap = [];
         $mtdMap   = [];

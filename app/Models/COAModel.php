@@ -77,12 +77,16 @@ class COAModel extends PmsBaseModel
             ->select('c.*,
                 g.code AS group_code, g.name AS group_name, g.name_id AS group_name_id, g.name_en AS group_name_en, g.usali_schedule AS group_schedule,
                 p.code AS parent_code, p.name AS parent_name, p.name_id AS parent_name_id, p.name_en AS parent_name_en,
-                COALESCE(j.total_debit, 0) AS gl_debit,
-                COALESCE(j.total_credit, 0) AS gl_credit,
-                COALESCE(j.tx_count, 0) AS gl_tx_count')
+                COALESCE(jp.total_debit, 0) AS gl_debit,
+                COALESCE(jp.total_credit, 0) AS gl_credit,
+                COALESCE(jp.tx_count, 0) AS gl_tx_count,
+                COALESCE(jd.total_debit, 0) AS draft_debit,
+                COALESCE(jd.total_credit, 0) AS draft_credit,
+                COALESCE(jd.tx_count, 0) AS draft_tx_count')
             ->join('pms_coa_groups g', 'g.id = c.group_id AND g.deleted_at IS NULL', 'left')
             ->join('pms_coa p', 'p.id = c.parent_id AND p.deleted_at IS NULL', 'left')
-            ->join('(SELECT coa_id, SUM(debit) AS total_debit, SUM(credit) AS total_credit, COUNT(*) AS tx_count FROM pms_journal_entries GROUP BY coa_id) j', 'j.coa_id = c.id', 'left')
+            ->join("(SELECT coa_id, SUM(debit) AS total_debit, SUM(credit) AS total_credit, COUNT(*) AS tx_count FROM pms_journal_entries WHERE status = 'POSTED' GROUP BY coa_id) jp", 'jp.coa_id = c.id', 'left')
+            ->join("(SELECT coa_id, SUM(debit) AS total_debit, SUM(credit) AS total_credit, COUNT(*) AS tx_count FROM pms_journal_entries WHERE status = 'DRAFT' GROUP BY coa_id) jd", 'jd.coa_id = c.id', 'left')
             ->where('c.deleted_at', null);
 
         if (! empty($filters['category'])) {
@@ -126,11 +130,13 @@ class COAModel extends PmsBaseModel
             ->getResultArray();
 
         foreach ($rows as &$r) {
-            $d = (float) ($r['gl_debit'] ?? 0);
-            $c = (float) ($r['gl_credit'] ?? 0);
-            $r['gl_balance'] = (($r['normal_balance'] ?? 'DEBIT') === 'CREDIT')
-                ? round($c - $d, 2)
-                : round($d - $c, 2);
+            $d  = (float) ($r['gl_debit'] ?? 0);
+            $c  = (float) ($r['gl_credit'] ?? 0);
+            $dd = (float) ($r['draft_debit'] ?? 0);
+            $dc = (float) ($r['draft_credit'] ?? 0);
+            $isCredit = (($r['normal_balance'] ?? 'DEBIT') === 'CREDIT');
+            $r['gl_balance']    = $isCredit ? round($c - $d, 2) : round($d - $c, 2);
+            $r['draft_balance'] = $isCredit ? round($dc - $dd, 2) : round($dd - $dc, 2);
         }
         unset($r);
 

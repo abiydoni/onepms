@@ -202,18 +202,27 @@ class NightAuditController extends BaseController
         $selectedDate = trim((string) ($this->request->getGet('audit_date') ?: ($logs[0]['business_date'] ?? $businessDate)));
 
         $journals = $db->table('pms_journal_entries j')
-            ->select('j.*, c.code AS coa_code, c.name AS coa_name, c.category AS coa_category')
+            ->select('j.*, c.code AS coa_code, c.name AS coa_name, c.name_id AS coa_name_id, c.name_en AS coa_name_en, c.category AS coa_category')
             ->join('pms_coa c', 'c.id = j.coa_id', 'left')
             ->where('j.audit_date', $selectedDate)
+            ->where('j.status !=', JournalEntryModel::STATUS_VOIDED)
+            ->orderBy('j.status', 'DESC')
             ->orderBy('j.id', 'ASC')
             ->get()
             ->getResultArray();
 
-        $totalDebit  = 0.0;
-        $totalCredit = 0.0;
+        $totalDebit   = 0.0;
+        $totalCredit  = 0.0;
+        $draftCount   = 0;
+        $postedCount  = 0;
         foreach ($journals as $jn) {
             $totalDebit  += (float) ($jn['debit'] ?? 0);
             $totalCredit += (float) ($jn['credit'] ?? 0);
+            if (($jn['status'] ?? 'DRAFT') === JournalEntryModel::STATUS_POSTED) {
+                $postedCount++;
+            } else {
+                $draftCount++;
+            }
         }
 
         $selectedLog = $logModel->where('business_date', $selectedDate)->orderBy('id', 'DESC')->first();
@@ -227,6 +236,8 @@ class NightAuditController extends BaseController
             'journals'      => $journals,
             'total_debit'   => round($totalDebit, 2),
             'total_credit'  => round($totalCredit, 2),
+            'draft_count'   => $draftCount,
+            'posted_count'  => $postedCount,
         ]));
     }
 

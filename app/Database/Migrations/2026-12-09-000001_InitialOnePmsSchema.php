@@ -708,9 +708,13 @@ class InitialOnePmsSchema extends Migration
             'description'    => ['type' => 'VARCHAR', 'constraint' => 255],
             'debit'          => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
             'credit'         => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'status'         => ['type' => 'ENUM', 'constraint' => ['DRAFT', 'POSTED', 'VOIDED'], 'default' => 'DRAFT'],
+            'posted_at'      => ['type' => 'DATETIME', 'null' => true],
+            'posted_by'      => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
             'created_at'     => ['type' => 'DATETIME', 'null' => true],
         ]);
         $this->forge->addKey('id', true);
+        $this->forge->addKey(['status', 'audit_date']);
         $this->forge->addForeignKey('coa_id', 'pms_coa', 'id', 'CASCADE', 'RESTRICT');
         $this->forge->createTable('pms_journal_entries', true);
 

@@ -66,6 +66,7 @@ $hlBgMap = [
     </div>
 
     <form method="get" action="<?= base_url('reports/daily-flash') ?>" class="flex items-center gap-1.5">
+        <input type="hidden" name="mode" value="<?= esc($drr_mode ?? 'posted') ?>">
         <label class="font-bold text-slate-500 text-[11px] uppercase"><?= ld('App.date') ?>:</label>
         <input type="date" name="date" value="<?= esc($date) ?>" onchange="this.form.submit()"
                class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 bg-white">
@@ -75,16 +76,31 @@ $hlBgMap = [
     </form>
 
     <div class="flex items-center gap-1 border-l border-slate-200 pl-2">
-        <a href="<?= base_url('reports/daily-flash?date=' . esc($prev_date)) ?>"
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($prev_date) . '&mode=' . esc($drr_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">&lsaquo; Prior</a>
-        <a href="<?= base_url('reports/daily-flash?date=' . esc($today_date)) ?>"
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($today_date) . '&mode=' . esc($drr_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-bold hover:bg-blue-100"><?= ld('App.today') ?></a>
-        <a href="<?= base_url('reports/daily-flash?date=' . esc($next_date)) ?>"
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($next_date) . '&mode=' . esc($drr_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">Next &rsaquo;</a>
     </div>
 
+    <!-- Revenue Recognition Mode Toggle: Posted (Official) vs Live (+ Draft Temporary Journals) -->
+    <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($date) . '&mode=posted') ?>"
+           class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors <?= ($drr_mode ?? 'posted') === 'posted' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' ?>">
+            <?= esc(ld('App.drr_mode_posted')) ?>
+        </a>
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($date) . '&mode=live') ?>"
+           class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors <?= ($drr_mode ?? 'posted') === 'live' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' ?>">
+            <?= esc(ld('App.drr_mode_live')) ?>
+            <?php if (! empty($draft_journal_count)): ?>
+                <span class="ml-1 px-1.5 py-0.2 rounded-full text-[9.5px] <?= ($drr_mode ?? 'posted') === 'live' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800' ?>"><?= (int) $draft_journal_count ?></span>
+            <?php endif; ?>
+        </a>
+    </div>
+
     <div class="flex items-center gap-1.5 ml-auto">
-        <a href="<?= base_url('reports/daily-flash?date=' . esc($date)) ?>"
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($date) . '&mode=' . esc($drr_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 flex items-center gap-1">
             <i class="cil-reload"></i> Refresh
         </a>
@@ -96,6 +112,22 @@ $hlBgMap = [
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (! empty($draft_journal_count)): ?>
+<div class="mb-3 px-3.5 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 print:hidden <?= ($drr_mode ?? 'posted') === 'live' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-blue-50 border-blue-200 text-blue-900' ?>">
+    <span class="font-semibold">
+        <i class="cil-info mr-1"></i>
+        <?= ($drr_mode ?? 'posted') === 'live'
+            ? esc(str_replace('{count}', (string) $draft_journal_count, ld('App.drr_draft_banner_live')))
+            : esc(str_replace('{count}', (string) $draft_journal_count, ld('App.drr_draft_banner_posted'))) ?>
+    </span>
+    <?php if (! empty($is_superadmin) || ! empty($authorized_routes['accounting/audit'])): ?>
+        <a href="<?= base_url('accounting/audit') ?>" class="font-extrabold underline whitespace-nowrap">
+            <?= esc(ld('App.na_run_title')) ?> &rarr;
+        </a>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <!-- Print Title Header -->
 <div class="hidden print:block mb-3 border-b border-slate-400 pb-2">

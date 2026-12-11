@@ -63,10 +63,22 @@
 
     <!-- Daily Journal Entries Table -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs">
-            <span class="font-black text-slate-800 uppercase tracking-wider">
-                <?= esc(ld('App.na_journal_preview')) ?>: <span class="font-mono text-pms-primary"><?= esc($selected_date) ?></span>
-            </span>
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 text-xs">
+            <div class="flex items-center gap-2">
+                <span class="font-black text-slate-800 uppercase tracking-wider">
+                    <?= esc(ld('App.na_journal_preview')) ?>: <span class="font-mono text-pms-primary"><?= esc($selected_date) ?></span>
+                </span>
+                <?php if (! empty($posted_count)): ?>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">
+                        <?= (int) $posted_count ?> <?= esc(ld('App.je_status_posted')) ?>
+                    </span>
+                <?php endif; ?>
+                <?php if (! empty($draft_count)): ?>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                        <?= (int) $draft_count ?> <?= esc(ld('App.je_status_draft')) ?>
+                    </span>
+                <?php endif; ?>
+            </div>
             <span class="font-mono font-bold text-slate-600">
                 D: Rp <?= number_format((float) $total_debit, 0, ',', '.') ?> | C: Rp <?= number_format((float) $total_credit, 0, ',', '.') ?>
             </span>
@@ -78,6 +90,7 @@
                         <th class="px-4 py-2.5">COA</th>
                         <th class="px-4 py-2.5">Ref</th>
                         <th class="px-4 py-2.5"><?= esc(ld('App.folio_description')) ?></th>
+                        <th class="px-4 py-2.5 text-center"><?= esc(ld('App.status')) ?></th>
                         <th class="px-4 py-2.5 text-right"><?= esc(ld('App.folio_debit')) ?></th>
                         <th class="px-4 py-2.5 text-right"><?= esc(ld('App.folio_credit')) ?></th>
                     </tr>
@@ -85,19 +98,24 @@
                 <tbody class="divide-y divide-slate-100">
                     <?php if (empty($journals)): ?>
                         <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-slate-400"><?= esc(ld('App.na_no_journals')) ?></td>
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-400"><?= esc(ld('App.na_no_journals')) ?></td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($journals as $jn): ?>
-                            <tr>
+                        <?php foreach ($journals as $jn): $isPosted = (($jn['status'] ?? 'DRAFT') === 'POSTED'); ?>
+                            <tr class="<?= $isPosted ? '' : 'bg-amber-50/30' ?>">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
                                     <span class="font-mono font-bold text-slate-800"><?= esc($jn['coa_code'] ?? '-') ?></span>
-                                    <span class="text-slate-500 ml-1"><?= esc($jn['coa_name'] ?? '') ?></span>
+                                    <span class="text-slate-500 ml-1"><?= esc(\App\Models\COAModel::localizedName($jn, 'coa_')) ?></span>
                                 </td>
                                 <td class="px-4 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500">
                                     <?= esc(($jn['reference_type'] ?? '') . ' #' . ($jn['reference_id'] ?? '')) ?>
                                 </td>
                                 <td class="px-4 py-2.5 text-slate-700"><?= esc($jn['description']) ?></td>
+                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isPosted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>">
+                                        <?= esc($isPosted ? ld('App.je_status_posted') : ld('App.je_status_draft')) ?>
+                                    </span>
+                                </td>
                                 <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-800">
                                     <?= (float) $jn['debit'] > 0 ? 'Rp ' . number_format((float) $jn['debit'], 0, ',', '.') : '' ?>
                                 </td>

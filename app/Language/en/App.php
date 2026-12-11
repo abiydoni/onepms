@@ -1393,4 +1393,18 @@ return [
     'coa_group_deleted'            => 'USALI account group deleted successfully.',
     'coa_group_confirm_delete'     => 'Delete This Account Group?',
     'coa_group_err_in_use'         => 'Cannot delete account group while COA accounts are assigned to it.',
+
+    // Temporary Journals (DRAFT) & Running Sistem Finalization (POSTED)
+    'je_status_draft'              => 'Temporary (Draft)',
+    'je_status_posted'             => 'Official (Posted)',
+    'je_draft_short'               => 'Draft',
+    'je_lines_unit'                => 'journal lines',
+    'na_draft_journals_pending'    => 'Pending Temporary Journals',
+    'na_draft_finalize_hint'       => 'Running Night Audit (End-of-Day) will post daily room charges and finalize all Temporary (Draft) journals into Official (Posted) GL entries for formal revenue recognition.',
+    'je_draft_preview_title'       => 'Pending Temporary Journals (Awaiting Night Audit)',
+    'je_no_drafts'                 => 'No pending temporary journals awaiting finalization for this business date.',
+    'drr_mode_posted'              => 'Official (Posted)',
+    'drr_mode_live'                => 'Live (+ Draft)',
+    'drr_draft_banner_posted'      => 'Official Mode: Showing finalized (Posted) revenue only. There are {count} Temporary (Draft) journal lines awaiting Night Audit.',
+    'drr_draft_banner_live'        => 'Live Preview Mode: Including {count} Temporary (Draft) journal lines not yet finalized by Night Audit.',
 ];

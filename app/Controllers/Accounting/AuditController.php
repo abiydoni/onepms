@@ -37,6 +37,24 @@ class AuditController extends BaseController
             }
         }
 
+        $db            = \Config\Database::connect();
+        $draftJournals = $db->table('pms_journal_entries j')
+            ->select('j.*, c.code AS coa_code, c.name AS coa_name, c.name_id AS coa_name_id, c.name_en AS coa_name_en')
+            ->join('pms_coa c', 'c.id = j.coa_id', 'left')
+            ->where('j.status', JournalEntryModel::STATUS_DRAFT)
+            ->where('j.audit_date <=', $auditDate)
+            ->orderBy('j.audit_date', 'ASC')
+            ->orderBy('j.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $draftDebit  = 0.0;
+        $draftCredit = 0.0;
+        foreach ($draftJournals as $dj) {
+            $draftDebit  += (float) ($dj['debit'] ?? 0);
+            $draftCredit += (float) ($dj['credit'] ?? 0);
+        }
+
         return view('accounting/audit/index', array_merge($this->viewData, [
             'title'          => ld('App.na_run_title'),
             'auditDate'      => $auditDate,
@@ -45,6 +63,10 @@ class AuditController extends BaseController
             'unpostedCount'  => $unpostedCount,
             'estRevenue'     => round($estRevenue, 2),
             'existingLog'    => $existingLog,
+            'draftJournals'  => $draftJournals,
+            'draftCount'     => count($draftJournals),
+            'draftDebit'     => round($draftDebit, 2),
+            'draftCredit'    => round($draftCredit, 2),
         ]));
     }
 
@@ -123,9 +145,13 @@ class AuditController extends BaseController
             $folioModel->recalculateReservationFinancials((int) $resId);
         }
 
-        // 2. Safety sweep: journalize any remaining un-journalized folios & payments on $auditDate (idempotent)
+        // 2. Safety sweep: journalize any remaining un-journalized folios & payments on $auditDate (as DRAFT first)
         $sweep = JournalEntryModel::backfillMissingJournals($auditDate);
         $journalsCreated += (int) ($sweep['total_journals'] ?? 0);
+
+        // 2b. Official Revenue Recognition (Running Sistem): finalize all DRAFT temporary journals <= $auditDate into POSTED GL
+        $finalized = JournalEntryModel::finalizeDraftJournals($auditDate, $userId);
+        $journalsPostedTotal = max($journalsCreated, (int) ($finalized['posted_count'] ?? 0));
 
         $paySumRow = $db->table('pms_payments')
             ->selectSum('amount')
@@ -168,7 +194,7 @@ class AuditController extends BaseController
             'room_revenue'         => round($roomRevenue, 2),
             'tax_posted'           => round($taxPosted, 2),
             'payments_journalized' => round($paymentsJournalized, 2),
-            'journals_created'     => $journalsCreated,
+            'journals_created'     => $journalsPostedTotal,
             'notes'                => trim((string) $this->request->getPost('notes')) ?: null,
             'run_by'               => $userId,
             'created_at'           => $now,
