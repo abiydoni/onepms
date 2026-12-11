@@ -1365,6 +1365,8 @@ return [
     'coa_all_reports'              => 'All Statements',
     'coa_all_schedules'            => 'All USALI Schedules',
     'coa_account_name'             => 'COA Account Name',
+    'coa_name_id'                  => 'Name (Indonesian / ID)',
+    'coa_name_en'                  => 'Name (English / EN)',
     'coa_usali_schedule'           => 'USALI Schedule',
     'coa_normal_bal'               => 'Normal Balance',
     'coa_gl_balance'               => 'Live GL Balance',

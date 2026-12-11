@@ -103,7 +103,7 @@
         <option value=""><?= ld('App.coa_all_groups') ?></option>
         <?php foreach ($groups as $g): ?>
             <option value="<?= (int) $g['id'] ?>" <?= (int) ($filters['group_id'] ?? 0) === (int) $g['id'] ? 'selected' : '' ?>>
-                <?= esc($g['code'] . ' — ' . $g['name']) ?>
+                <?= esc($g['code'] . ' — ' . \App\Models\COAModel::localizedName($g)) ?>
             </option>
         <?php endforeach; ?>
     </select>
@@ -180,7 +180,7 @@
                                         <?= esc($acc['group_code'] ?: '—') ?>
                                     </span>
                                     <span class="font-extrabold text-slate-800 text-[11.5px]">
-                                        <?= esc($acc['group_name'] ?: $acc['category']) ?>
+                                        <?= esc(\App\Models\COAModel::localizedName($acc, 'group_') ?: $acc['category']) ?>
                                     </span>
                                     <?php if (! empty($acc['group_schedule'])): ?>
                                         <span class="text-[10px] text-slate-500 font-semibold">• <?= esc($acc['group_schedule']) ?></span>
@@ -199,6 +199,8 @@
                         $glBal   = (float) ($acc['gl_balance'] ?? 0);
                         $glTx    = (int) ($acc['gl_tx_count'] ?? 0);
                         $normBal = strtoupper((string) ($acc['normal_balance'] ?? 'DEBIT'));
+                        $dispNm  = \App\Models\COAModel::localizedName($acc);
+                        $altNm   = ($dispNm === ($acc['name_id'] ?? '')) ? ($acc['name_en'] ?? '') : ($acc['name_id'] ?? '');
                     ?>
                     <tr class="hover:bg-slate-50/80 transition-colors <?= $isHdr ? 'bg-blue-50/30' : '' ?>">
                         <td class="py-2 px-3 whitespace-nowrap">
@@ -210,12 +212,15 @@
                             <div class="<?= $hasPar ? 'pl-4 border-l-2 border-slate-200' : '' ?>">
                                 <div class="flex items-center gap-1.5">
                                     <span class="<?= $isHdr ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-800' ?>">
-                                        <?= esc($acc['name']) ?>
+                                        <?= esc($dispNm) ?>
                                     </span>
                                     <?php if (! empty($acc['parent_code'])): ?>
                                         <span class="text-[9.5px] font-mono text-slate-400">&larr; <?= esc($acc['parent_code']) ?></span>
                                     <?php endif; ?>
                                 </div>
+                                <?php if ($altNm !== '' && $altNm !== $dispNm): ?>
+                                    <div class="text-[10px] text-indigo-500/80 italic"><?= esc($altNm) ?></div>
+                                <?php endif; ?>
                                 <?php if (! empty($acc['description'])): ?>
                                     <div class="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1" title="<?= esc($acc['description']) ?>">
                                         <?= esc($acc['description']) ?>
@@ -342,12 +347,17 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.code') ?> <span class="text-rose-500">*</span></label>
-                    <input type="text" name="code" id="coa-code" required maxlength="20" placeholder="41016"
+                    <input type="text" name="code" id="coa-code" required maxlength="20" placeholder="52108"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono uppercase font-bold">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_account_name') ?> <span class="text-rose-500">*</span></label>
-                    <input type="text" name="name" id="coa-name" required maxlength="100" placeholder="Corporate Negotiated Room Revenue"
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_name_id') ?> <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name_id" id="coa-name-id" required maxlength="120" placeholder="FO - Tunjangan Lembur"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_name_en') ?> <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name_en" id="coa-name-en" required maxlength="120" placeholder="FO - Overtime Allowance"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
@@ -364,7 +374,7 @@
                                     data-report="<?= esc($g['report_type']) ?>"
                                     data-schedule="<?= esc($g['usali_schedule'] ?? '') ?>"
                                     data-dept="<?= esc($g['department_code'] ?? '') ?>">
-                                [<?= esc($g['code']) ?>] <?= esc($g['name']) ?>
+                                [<?= esc($g['code']) ?>] <?= esc(\App\Models\COAModel::localizedName($g)) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -374,7 +384,7 @@
                     <select name="parent_id" id="coa-parent" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <option value="">— <?= ld('App.coa_no_parent') ?> —</option>
                         <?php foreach ($parents as $pr): ?>
-                            <option value="<?= (int) $pr['id'] ?>">[<?= esc($pr['code']) ?>] <?= esc($pr['name']) ?></option>
+                            <option value="<?= (int) $pr['id'] ?>">[<?= esc($pr['code']) ?>] <?= esc(\App\Models\COAModel::localizedName($pr)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -488,7 +498,8 @@ function openCoaModal(acc) {
         form.action = '<?= base_url('accounting/coa-list/update') ?>/' + acc.id;
         document.getElementById('coa-modal-title').innerHTML = '<i class="cil-pencil mr-1.5"></i><?= esc(ld('App.coa_edit_account'), 'js') ?>';
         document.getElementById('coa-code').value     = acc.code || '';
-        document.getElementById('coa-name').value     = acc.name || '';
+        document.getElementById('coa-name-id').value  = acc.name_id || acc.name || '';
+        document.getElementById('coa-name-en').value  = acc.name_en || acc.name || '';
         document.getElementById('coa-group').value    = acc.group_id || '';
         document.getElementById('coa-parent').value   = acc.parent_id || '';
         document.getElementById('coa-cat').value      = acc.category || 'ASSET';

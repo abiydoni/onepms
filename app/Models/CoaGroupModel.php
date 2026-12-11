@@ -15,6 +15,8 @@ class CoaGroupModel extends PmsBaseModel
     protected $allowedFields = [
         'code',
         'name',
+        'name_id',
+        'name_en',
         'category',
         'normal_balance',
         'usali_schedule',

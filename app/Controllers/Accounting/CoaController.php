@@ -65,8 +65,10 @@ class CoaController extends BaseController
 
     public function store()
     {
-        $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $name = trim((string) $this->request->getPost('name'));
+        $code   = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        $nameEn = trim((string) $this->request->getPost('name_en'));
+        $name   = $nameEn !== '' ? $nameEn : ($nameId !== '' ? $nameId : trim((string) $this->request->getPost('name')));
 
         if ($code === '' || $name === '') {
             return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
@@ -77,7 +79,7 @@ class CoaController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $payload = $this->buildAccountPayload($code, $name);
+        $payload = $this->buildAccountPayload($code, $name, null, $nameId ?: $name, $nameEn ?: $name);
         $payload['created_by'] = (int) (session('pms_user_id') ?? 0) ?: null;
 
         if ($exists && ! empty($exists['deleted_at'])) {
@@ -97,8 +99,10 @@ class CoaController extends BaseController
             return redirect()->to('accounting/coa-list')->with('error', ld('App.no_data'));
         }
 
-        $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $name = trim((string) $this->request->getPost('name'));
+        $code   = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        $nameEn = trim((string) $this->request->getPost('name_en'));
+        $name   = $nameEn !== '' ? $nameEn : ($nameId !== '' ? $nameId : trim((string) $this->request->getPost('name')));
 
         if ($code === '' || $name === '') {
             return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
@@ -109,7 +113,7 @@ class CoaController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $payload = $this->buildAccountPayload($code, $name, $existing);
+        $payload = $this->buildAccountPayload($code, $name, $existing, $nameId ?: $name, $nameEn ?: $name);
         if ((int) ($payload['parent_id'] ?? 0) === $id) {
             $payload['parent_id'] = null;
         }
@@ -180,15 +184,16 @@ class CoaController extends BaseController
         $accounts = $this->coaModel->getDetailedList($filters);
 
         $lines   = [];
-        $lines[] = ['Code', 'Account Name', 'Category', 'Group Code', 'Group Name', 'USALI Schedule', 'Department', 'Report Type', 'Normal Balance', 'Type', 'Cash Flow', 'GL Debit', 'GL Credit', 'GL Balance', 'Status', 'Description'];
+        $lines[] = ['Code', 'Name (EN)', 'Name (ID)', 'Category', 'Group Code', 'Group Name', 'USALI Schedule', 'Department', 'Report Type', 'Normal Balance', 'Type', 'Cash Flow', 'GL Debit', 'GL Credit', 'GL Balance', 'Status', 'Description'];
 
         foreach ($accounts as $a) {
             $lines[] = [
                 $a['code'],
-                $a['name'],
+                $a['name_en'] ?: $a['name'],
+                $a['name_id'] ?: $a['name'],
                 $a['category'],
                 $a['group_code'] ?? '',
-                $a['group_name'] ?? '',
+                COAModel::localizedName($a, 'group_'),
                 $a['usali_schedule'] ?? ($a['group_schedule'] ?? ''),
                 $a['department_code'] ?? '',
                 $a['report_type'] ?? '',
@@ -217,7 +222,7 @@ class CoaController extends BaseController
             ->setBody("\xEF\xBB\xBF" . $csv);
     }
 
-    private function buildAccountPayload(string $code, string $name, ?array $existing = null): array
+    private function buildAccountPayload(string $code, string $name, ?array $existing = null, ?string $nameId = null, ?string $nameEn = null): array
     {
         $groupId = (int) ($this->request->getPost('group_id') ?: 0);
         $group   = $groupId > 0 ? $this->groupModel->find($groupId) : null;
@@ -257,7 +262,9 @@ class CoaController extends BaseController
             'group_id'        => $groupId > 0 ? $groupId : null,
             'parent_id'       => $parentId > 0 ? $parentId : null,
             'code'            => substr($code, 0, 20),
-            'name'            => substr($name, 0, 100),
+            'name'            => substr($name, 0, 120),
+            'name_id'         => substr($nameId ?: $name, 0, 120),
+            'name_en'         => substr($nameEn ?: $name, 0, 120),
             'category'        => $category,
             'account_level'   => $level,
             'is_header'       => $isHeader,
@@ -295,8 +302,10 @@ class CoaController extends BaseController
 
     public function storeGroup()
     {
-        $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $name = trim((string) $this->request->getPost('name'));
+        $code   = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        $nameEn = trim((string) $this->request->getPost('name_en'));
+        $name   = $nameEn !== '' ? $nameEn : ($nameId !== '' ? $nameId : trim((string) $this->request->getPost('name')));
 
         if ($code === '' || $name === '') {
             return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
@@ -307,7 +316,7 @@ class CoaController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $payload = $this->buildGroupPayload($code, $name);
+        $payload = $this->buildGroupPayload($code, $name, null, $nameId ?: $name, $nameEn ?: $name);
         $payload['created_by'] = (int) (session('pms_user_id') ?? 0) ?: null;
 
         if ($exists && ! empty($exists['deleted_at'])) {
@@ -327,8 +336,10 @@ class CoaController extends BaseController
             return redirect()->to('accounting/coa-groups')->with('error', ld('App.no_data'));
         }
 
-        $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $name = trim((string) $this->request->getPost('name'));
+        $code   = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        $nameEn = trim((string) $this->request->getPost('name_en'));
+        $name   = $nameEn !== '' ? $nameEn : ($nameId !== '' ? $nameId : trim((string) $this->request->getPost('name')));
 
         if ($code === '' || $name === '') {
             return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
@@ -339,7 +350,7 @@ class CoaController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $payload = $this->buildGroupPayload($code, $name, $existing);
+        $payload = $this->buildGroupPayload($code, $name, $existing, $nameId ?: $name, $nameEn ?: $name);
         $payload['updated_by'] = (int) (session('pms_user_id') ?? 0) ?: null;
 
         $this->groupModel->update($id, $payload);
@@ -380,7 +391,7 @@ class CoaController extends BaseController
         return redirect()->to('accounting/coa-groups')->with('success', ld('App.coa_group_deleted'));
     }
 
-    private function buildGroupPayload(string $code, string $name, ?array $existing = null): array
+    private function buildGroupPayload(string $code, string $name, ?array $existing = null, ?string $nameId = null, ?string $nameEn = null): array
     {
         $category = strtoupper(trim((string) ($this->request->getPost('category') ?: 'ASSET')));
         if (! in_array($category, COAModel::CATEGORIES, true)) {
@@ -402,6 +413,8 @@ class CoaController extends BaseController
         return [
             'code'            => substr($code, 0, 20),
             'name'            => substr($name, 0, 120),
+            'name_id'         => substr($nameId ?: $name, 0, 120),
+            'name_en'         => substr($nameEn ?: $name, 0, 120),
             'category'        => $category,
             'normal_balance'  => $normalBal,
             'usali_schedule'  => trim((string) ($this->request->getPost('usali_schedule') ?? '')) ?: null,

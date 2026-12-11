@@ -1381,6 +1381,8 @@ return [
     'coa_all_reports'              => 'Semua Laporan',
     'coa_all_schedules'            => 'Semua Schedule USALI',
     'coa_account_name'             => 'Nama Akun COA',
+    'coa_name_id'                  => 'Nama (Indonesia)',
+    'coa_name_en'                  => 'Nama (Inggris / EN)',
     'coa_usali_schedule'           => 'Schedule USALI',
     'coa_normal_bal'               => 'Saldo Normal',
     'coa_gl_balance'               => 'Saldo GL Live',

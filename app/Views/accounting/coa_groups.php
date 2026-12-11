@@ -77,8 +77,10 @@
                     <tr><td colspan="9" class="text-center py-10 text-slate-400"><?= ld('App.no_data') ?></td></tr>
                 <?php else: ?>
                     <?php foreach ($groups as $g):
-                        $cm = $catMeta[$g['category']] ?? ['badge' => 'bg-slate-100 text-slate-700 border-slate-200', 'label' => $g['category']];
-                        $nb = strtoupper((string) ($g['normal_balance'] ?? 'DEBIT'));
+                        $cm     = $catMeta[$g['category']] ?? ['badge' => 'bg-slate-100 text-slate-700 border-slate-200', 'label' => $g['category']];
+                        $nb     = strtoupper((string) ($g['normal_balance'] ?? 'DEBIT'));
+                        $dispGn = \App\Models\COAModel::localizedName($g);
+                        $altGn  = ($dispGn === ($g['name_id'] ?? '')) ? ($g['name_en'] ?? '') : ($g['name_id'] ?? '');
                     ?>
                     <tr class="hover:bg-slate-50/70 transition-colors">
                         <td class="py-2.5 px-3 text-center font-mono text-slate-400"><?= (int) $g['sort_order'] ?></td>
@@ -86,7 +88,10 @@
                             <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white font-mono text-[11px] font-bold"><?= esc($g['code']) ?></span>
                         </td>
                         <td class="py-2.5 px-3">
-                            <div class="font-bold text-slate-800"><?= esc($g['name']) ?></div>
+                            <div class="font-bold text-slate-800"><?= esc($dispGn) ?></div>
+                            <?php if ($altGn !== '' && $altGn !== $dispGn): ?>
+                                <div class="text-[10px] text-indigo-500/80 italic"><?= esc($altGn) ?></div>
+                            <?php endif; ?>
                             <?php if (! empty($g['description'])): ?>
                                 <div class="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1" title="<?= esc($g['description']) ?>"><?= esc($g['description']) ?></div>
                             <?php endif; ?>
@@ -166,15 +171,20 @@
         <form id="cg-form" method="post" action="<?= base_url('accounting/coa-groups/store') ?>" class="p-5 overflow-y-auto space-y-3.5 text-xs">
             <?= csrf_field() ?>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.code') ?> <span class="text-rose-500">*</span></label>
                     <input type="text" name="code" id="cg-code" required maxlength="20" placeholder="45000"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono uppercase font-bold">
                 </div>
-                <div class="col-span-2">
-                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_group_label') ?> <span class="text-rose-500">*</span></label>
-                    <input type="text" name="name" id="cg-name" required maxlength="120" placeholder="Golf & Recreation Revenue"
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_name_id') ?> <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name_id" id="cg-name-id" required maxlength="120" placeholder="Pendapatan Rekreasi"
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_name_en') ?> <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name_en" id="cg-name-en" required maxlength="120" placeholder="Recreation Revenue"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
@@ -268,7 +278,8 @@ function openCoaGroupModal(g) {
         form.action = '<?= base_url('accounting/coa-groups/update') ?>/' + g.id;
         document.getElementById('cg-modal-title').innerHTML = '<i class="cil-pencil mr-1.5"></i><?= esc(ld('App.coa_edit_group'), 'js') ?>';
         document.getElementById('cg-code').value     = g.code || '';
-        document.getElementById('cg-name').value     = g.name || '';
+        document.getElementById('cg-name-id').value  = g.name_id || g.name || '';
+        document.getElementById('cg-name-en').value  = g.name_en || g.name || '';
         document.getElementById('cg-cat').value      = g.category || 'ASSET';
         document.getElementById('cg-normal').value   = g.normal_balance || 'DEBIT';
         document.getElementById('cg-report').value   = g.report_type || 'BALANCE_SHEET';

@@ -17,6 +17,8 @@ class COAModel extends PmsBaseModel
         'parent_id',
         'code',
         'name',
+        'name_id',
+        'name_en',
         'category',
         'account_level',
         'is_header',
@@ -37,18 +39,33 @@ class COAModel extends PmsBaseModel
 
     public const USALI_DEPARTMENTS = [
         'BS'    => 'Balance Sheet / General',
-        'ROOMS' => 'Schedule 1 — Rooms',
-        'FNB'   => 'Schedule 2 — Food & Beverage',
-        'OOD'   => 'Schedule 3 — Other Operated Dept',
-        'MISC'  => 'Schedule 4 — Miscellaneous Income',
-        'AG'    => 'Schedule 5 — Admin & General (A&G)',
-        'IT'    => 'Schedule 6 — Information & Telecom (IT)',
-        'SM'    => 'Schedule 7 — Sales & Marketing (S&M)',
-        'POM'   => 'Schedule 8 — Property Ops & Maint (POM)',
-        'UTIL'  => 'Schedule 9 — Utilities',
-        'MGMT'  => 'Schedule 10 — Management Fees',
-        'FIXED' => 'Schedule 11 — Non-Operating / Fixed Charges',
+        'FO'    => 'FO — Front Office',
+        'HK'    => 'HK — Housekeeping',
+        'FBS'   => 'FBS — F&B Service',
+        'FBP'   => 'FBP — F&B Product (Kitchen)',
+        'OOD'   => 'OOD — Other Operated Dept',
+        'AG'    => 'AG — Admin & General (A&G)',
+        'IT'    => 'IT — Information & Telecom',
+        'SM'    => 'SM — Sales & Marketing',
+        'POMEC' => 'POMEC — Property Ops, Maint & Energy',
     ];
+
+    /**
+     * Resolve localized account/group name based on active session language (id / en).
+     */
+    public static function localizedName(array $row, string $prefix = ''): string
+    {
+        $lang   = (string) (session('pms_lang') ?: service('request')->getLocale() ?: 'id');
+        $keyId  = $prefix . 'name_id';
+        $keyEn  = $prefix . 'name_en';
+        $keyDef = $prefix . 'name';
+
+        if (str_starts_with(strtolower($lang), 'en')) {
+            return (string) ($row[$keyEn] ?: ($row[$keyDef] ?: ($row[$keyId] ?? '')));
+        }
+
+        return (string) ($row[$keyId] ?: ($row[$keyDef] ?: ($row[$keyEn] ?? '')));
+    }
 
     /**
      * Daftar lengkap COA beserta grup USALI, parent akun, dan saldo live dari jurnal umum.
@@ -58,8 +75,8 @@ class COAModel extends PmsBaseModel
         $db = \Config\Database::connect();
         $qb = $db->table('pms_coa c')
             ->select('c.*,
-                g.code AS group_code, g.name AS group_name, g.usali_schedule AS group_schedule,
-                p.code AS parent_code, p.name AS parent_name,
+                g.code AS group_code, g.name AS group_name, g.name_id AS group_name_id, g.name_en AS group_name_en, g.usali_schedule AS group_schedule,
+                p.code AS parent_code, p.name AS parent_name, p.name_id AS parent_name_id, p.name_en AS parent_name_en,
                 COALESCE(j.total_debit, 0) AS gl_debit,
                 COALESCE(j.total_credit, 0) AS gl_credit,
                 COALESCE(j.tx_count, 0) AS gl_tx_count')
@@ -92,9 +109,13 @@ class COAModel extends PmsBaseModel
             $qb->groupStart()
                 ->like('c.code', $q)
                 ->orLike('c.name', $q)
+                ->orLike('c.name_id', $q)
+                ->orLike('c.name_en', $q)
                 ->orLike('c.usali_schedule', $q)
                 ->orLike('c.department_code', $q)
                 ->orLike('g.name', $q)
+                ->orLike('g.name_id', $q)
+                ->orLike('g.name_en', $q)
                 ->groupEnd();
         }
 
