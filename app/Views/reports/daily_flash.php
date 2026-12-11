@@ -10,32 +10,12 @@ $fmtDrr = static function (float $val): string {
     return $val < 0 ? '(' . $abs . ')' : $abs;
 };
 
-$renderRow = static function (string $label, array $v, string $rowClass = '', int $indent = 0, bool $bold = false, bool $highlight = false) use ($fmtDrr): string {
-    $pad   = $indent === 1 ? 'pl-6' : ($indent === 2 ? 'pl-10' : 'pl-3');
-    $fw    = $bold ? 'font-bold text-slate-900' : 'text-slate-700';
-    $bg    = $highlight ? 'bg-yellow-200/90' : $rowClass;
-    $tCls  = $v['today'] < 0 ? 'text-rose-700' : '';
-    $mCls  = $v['mtd'] < 0 ? 'text-rose-700' : '';
-    $yCls  = $v['ytd'] < 0 ? 'text-rose-700' : '';
-
-    return '<tr class="drr-row border-b border-slate-200/80 hover:bg-blue-50/40 ' . $bg . ' ' . $fw . '" data-label="' . esc(strtolower($label)) . '">'
-        . '<td class="py-1 pr-3 ' . $pad . ' whitespace-nowrap">' . esc($label) . '</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono whitespace-nowrap ' . ($highlight ? 'bg-yellow-300 font-black text-slate-900 ' : $tCls) . '">' . $fmtDrr((float) $v['today']) . '</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono whitespace-nowrap ' . $mCls . '">' . $fmtDrr((float) $v['mtd']) . '</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono whitespace-nowrap ' . $yCls . '">' . $fmtDrr((float) $v['ytd']) . '</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono text-slate-400 whitespace-nowrap">0</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono text-slate-400 whitespace-nowrap">0</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono text-slate-400 whitespace-nowrap">0</td>'
-        . '<td class="py-1 px-2.5 text-right font-mono text-slate-400 whitespace-nowrap">0</td>'
-        . '</tr>';
-};
-
-$renderHeader = static function (string $label, int $indent = 0, string $bg = 'bg-slate-50/80'): string {
-    $pad = $indent === 1 ? 'pl-6' : 'pl-3';
-    return '<tr class="border-b border-slate-200 ' . $bg . '">'
-        . '<td colspan="8" class="py-1.5 ' . $pad . ' font-extrabold text-slate-800 text-[11px] tracking-tight">' . esc($label) . '</td>'
-        . '</tr>';
-};
+$hlBgMap = [
+    'slate'  => 'bg-slate-50/90',
+    'blue'   => 'bg-blue-50/60 border-t border-slate-300',
+    'indigo' => 'bg-indigo-50/70 border-t-2 border-slate-300',
+    'yellow' => 'bg-yellow-200/90',
+];
 ?>
 
 <?= $this->section('title') ?><?= esc($title) ?><?= $this->endSection() ?>
@@ -43,7 +23,11 @@ $renderHeader = static function (string $label, int $indent = 0, string $bg = 'b
 
 <?= $this->section('header_actions') ?>
     <div class="flex items-center gap-1.5 print:hidden">
-        <a href="<?= base_url('reports/manager-daily?date=' . esc($date)) ?>"
+        <a href="<?= base_url('reports/manager-daily') ?>"
+           class="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-amber-100 flex items-center gap-1">
+            <i class="cil-functions"></i> <?= ld('App.drr_setup_short') ?>
+        </a>
+        <a href="<?= base_url('dashboard/room-statistics?date=' . esc($date)) ?>"
            class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-slate-50">
             <i class="cil-chart mr-1"></i> <?= ld('App.rpt_room_stat_short') ?>
         </a>
@@ -119,7 +103,7 @@ $renderHeader = static function (string $label, int $indent = 0, string $bg = 'b
     <p class="text-xs text-slate-600">Date: <?= date('D, d M Y', strtotime($date)) ?></p>
 </div>
 
-<!-- DRR Table -->
+<!-- Dynamic DRR Table Driven by pms_drr_items -->
 <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
     <table id="drr-table" class="rpt-grid w-full text-left border-collapse min-w-[960px]">
         <thead class="sticky top-0 z-10">
@@ -141,98 +125,53 @@ $renderHeader = static function (string $label, int $indent = 0, string $bg = 'b
             </tr>
         </thead>
         <tbody>
-            <!-- REVENUE -->
-            <?= $renderHeader('Revenue', 0, 'bg-slate-100') ?>
-            <?= $renderHeader('Room Revenue', 0, 'bg-white') ?>
-            <?= $renderRow('Transient Room Revenue', $rev['room_transient'], '', 1) ?>
-            <?= $renderRow('Group Room Revenue', $rev['room_group'], '', 1) ?>
-            <?= $renderRow('Contract Room', $rev['room_contract'], '', 1) ?>
-            <?= $renderRow('Other Room Revenue', $rev['room_other'], '', 1) ?>
-            <?= $renderRow('Room Share', $rev['room_share'], '', 1) ?>
-            <?= $renderRow('Total Room Revenue', $totals['room'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderHeader('Food Revenue', 0, 'bg-white') ?>
-            <?= $renderRow('Restaurant', $rev['food_restaurant'], '', 1) ?>
-            <?= $renderRow('Lounge', $rev['food_lounge'], '', 1) ?>
-            <?= $renderRow('Room Service', $rev['food_rs'], '', 1) ?>
-            <?= $renderRow('Banquet', $rev['food_banquet'], '', 1) ?>
-            <?= $renderRow('Minibar Food', $rev['food_minibar'], '', 1) ?>
-            <?= $renderRow('Total Food Revenue', $totals['food'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderHeader('Beverage Revenue', 0, 'bg-white') ?>
-            <?= $renderRow('Restaurant', $rev['bev_restaurant'], '', 1) ?>
-            <?= $renderRow('Lounge', $rev['bev_lounge'], '', 1) ?>
-            <?= $renderRow('Room Service', $rev['bev_rs'], '', 1) ?>
-            <?= $renderRow('Banquet', $rev['bev_banquet'], '', 1) ?>
-            <?= $renderRow('Minibar Beverage', $rev['bev_minibar'], '', 1) ?>
-            <?= $renderRow('Total Beverage Revenue', $totals['beverage'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderHeader('F & B Other Revenue', 0, 'bg-white') ?>
-            <?= $renderRow('Audiovisual', $rev['fb_av'], '', 1) ?>
-            <?= $renderRow('Function Room Charge', $rev['fb_function'], '', 1) ?>
-            <?= $renderRow('Cover Charge', $rev['fb_cover'], '', 1) ?>
-            <?= $renderRow('F&B Misc Other', $rev['fb_misc'], '', 1) ?>
-            <?= $renderRow('Total Miscellaneous FB', $totals['fb_misc'], 'bg-slate-50/90', 0, true) ?>
-            <?= $renderRow('Total F & B Revenue', $totals['fb'], 'bg-blue-50/40', 0, true) ?>
-
-            <?= $renderHeader('Other Operated Department', 0, 'bg-white') ?>
-            <?= $renderHeader('MOD - Laundry', 1, 'bg-white') ?>
-            <?= $renderRow('In House Laundry', $rev['ood_laundry_in'], '', 2) ?>
-            <?= $renderRow('Outside Laundry', $rev['ood_laundry_out'], '', 2) ?>
-            <?= $renderRow('MOD - Tobacco', $rev['ood_tobacco'], '', 1) ?>
-            <?= $renderRow('MOD - Drugstore', $rev['ood_drugstore'], '', 1) ?>
-            <?= $renderRow('Total OOD', $totals['ood'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderHeader('Miscellaneous Income', 0, 'bg-white') ?>
-            <?= $renderRow('Spa & Massage', $rev['misc_spa'], '', 1) ?>
-            <?= $renderRow('Business Center', $rev['misc_bc'], '', 1) ?>
-            <?= $renderRow('Space Rental & Concessions', $rev['misc_rental'], '', 1) ?>
-            <?= $renderRow('Telephone / Internet', $rev['misc_tel'], '', 1) ?>
-            <?= $renderRow('Miscellaneous Revenue', $rev['misc_other'], '', 1) ?>
-            <?= $renderRow('Total Miscellaneous Income', $totals['misc'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderRow('Total Hotel Revenue', $totals['hotel_rev'], 'bg-blue-50/70 border-t-2 border-slate-300', 0, true) ?>
-
-            <!-- LIABILITIES & PAYABLE SHARE -->
-            <?= $renderHeader('Liabilities & Payable Share', 0, 'bg-slate-100') ?>
-            <?= $renderRow('Rooms Service Charge', $liab['svc_room'], '', 1) ?>
-            <?= $renderRow('FB Service Charge', $liab['svc_fb'], '', 1) ?>
-            <?= $renderRow('MOD Service Charge', $liab['svc_ood'], '', 1) ?>
-            <?= $renderRow('Miscellaneous Service Charge', $liab['svc_misc'], '', 1) ?>
-            <?= $renderRow('Service Collection', $totals['service'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderRow('Room Tax', $liab['tax_room'], '', 1) ?>
-            <?= $renderRow('FB Tax', $liab['tax_fb'], '', 1) ?>
-            <?= $renderRow('MOD Tax', $liab['tax_ood'], '', 1) ?>
-            <?= $renderRow('Miscellaneous Tax', $liab['tax_misc'], '', 1) ?>
-            <?= $renderRow('Tax Collection', $totals['tax'], 'bg-slate-50/90', 0, true) ?>
-            <?= $renderRow('Total Liabilities', $totals['liabilities'], 'bg-slate-100/80', 0, true) ?>
-            <?= $renderRow('Total Revenue & Liabilities', $totals['rev_liab'], 'bg-indigo-50/70 border-t-2 border-slate-300', 0, true) ?>
-
-            <!-- CREDIT / SETTLEMENTS -->
-            <?= $renderHeader('Credit', 0, 'bg-slate-100') ?>
-            <?= $renderHeader('Cash Payment', 0, 'bg-white') ?>
-            <?= $renderRow('Cash FO', $cash_credits['cash_fo'], '', 1) ?>
-            <?= $renderRow('Cash Outlet', $cash_credits['cash_outlet'], '', 1) ?>
-            <?= $renderRow('Advance Payment', $cash_credits['advance_pay'], '', 1) ?>
-            <?= $renderRow('Paid Out / Refund Deposit', $cash_credits['paid_out'], '', 1) ?>
-            <?= $renderRow('Total Cash Payment', $totals['cash'], 'bg-slate-50/90', 0, true) ?>
-
-            <?= $renderHeader('Credit Card / City Ledger', 0, 'bg-white') ?>
-            <?php foreach ($non_cash_map as $nc): ?>
-                <?= $renderRow($nc['name'], $nc['values'], '', 1) ?>
+            <?php foreach ($drr_rows as $row):
+                $indent = (int) ($row['indent_level'] ?? 0);
+                $pad    = $indent === 2 ? 'pl-10' : ($indent === 1 ? 'pl-6' : 'pl-3');
+                $hl     = (string) ($row['highlight_color'] ?? '');
+                $bgCls  = $hlBgMap[$hl] ?? '';
+                $isYel  = ($hl === 'yellow');
+                $fwCls  = ! empty($row['is_bold']) ? 'font-bold text-slate-900' : 'text-slate-700';
+                $c      = $row['calc'] ?? [];
+                $tip    = ! empty($row['formula']) ? ('Formula: = ' . $row['formula']) : (! empty($row['source_codes']) ? ($row['source_type'] . ': ' . $row['source_codes']) : '');
+            ?>
+                <?php if ($row['row_type'] === 'HEADER'): ?>
+                    <tr class="border-b border-slate-200 <?= $bgCls ?: 'bg-white' ?>">
+                        <td colspan="8" class="py-1.5 <?= $pad ?> font-extrabold text-slate-800 text-[11px] tracking-tight">
+                            <?= esc($row['name']) ?>
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <tr class="drr-row border-b border-slate-200/80 hover:bg-blue-50/40 <?= $bgCls ?> <?= $fwCls ?>"
+                        data-label="<?= esc(strtolower($row['name'] . ' ' . $row['code'])) ?>"
+                        title="<?= esc($tip) ?>">
+                        <td class="py-1 pr-3 <?= $pad ?> whitespace-nowrap">
+                            <?= esc($row['name']) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= $isYel ? 'bg-yellow-300 font-black text-slate-900' : (((float) ($c['today'] ?? 0)) < 0 ? 'text-rose-700' : '') ?>">
+                            <?= $fmtDrr((float) ($c['today'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= ((float) ($c['mtd'] ?? 0)) < 0 ? 'text-rose-700' : '' ?>">
+                            <?= $fmtDrr((float) ($c['mtd'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= ((float) ($c['ytd'] ?? 0)) < 0 ? 'text-rose-700' : '' ?>">
+                            <?= $fmtDrr((float) ($c['ytd'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= abs((float) ($c['budget_mtd'] ?? 0)) < 0.005 ? 'text-slate-400' : 'text-slate-700' ?>">
+                            <?= $fmtDrr((float) ($c['budget_mtd'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= abs((float) ($c['budget_ytd'] ?? 0)) < 0.005 ? 'text-slate-400' : 'text-slate-700' ?>">
+                            <?= $fmtDrr((float) ($c['budget_ytd'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= abs((float) ($c['forecast_mtd'] ?? 0)) < 0.005 ? 'text-slate-400' : 'text-slate-700' ?>">
+                            <?= $fmtDrr((float) ($c['forecast_mtd'] ?? 0)) ?>
+                        </td>
+                        <td class="py-1 px-2.5 text-right font-mono whitespace-nowrap <?= abs((float) ($c['forecast_ytd'] ?? 0)) < 0.005 ? 'text-slate-400' : 'text-slate-700' ?>">
+                            <?= $fmtDrr((float) ($c['forecast_ytd'] ?? 0)) ?>
+                        </td>
+                    </tr>
+                <?php endif; ?>
             <?php endforeach; ?>
-            <?php if (abs($non_cash_disc['today']) > 0 || abs($non_cash_disc['mtd']) > 0 || abs($non_cash_disc['ytd']) > 0): ?>
-                <?= $renderRow('Discount / Rebate Credit', $non_cash_disc, '', 1) ?>
-            <?php endif; ?>
-            <?= $renderRow('Total Credit Card / City Ledger', $totals['non_cash'], 'bg-slate-50/90', 0, true) ?>
-            <?= $renderRow('Total Cash & Credit Card', $totals['all_credits'], 'bg-slate-100/90', 0, true) ?>
-
-            <!-- RECONCILIATION BALANCE -->
-            <?= $renderRow('Net Today', $totals['net_today'], 'bg-blue-50/40 border-t-2 border-slate-300', 0, true) ?>
-            <?= $renderRow('Yesterday Balance', $totals['yesterday_bal'], 'bg-white', 0, true) ?>
-            <?= $renderRow('Net Today', $totals['net_today'], 'bg-white', 0, false) ?>
-            <?= $renderRow('Today Balance', $totals['today_bal'], '', 0, true, true) ?>
         </tbody>
     </table>
 </div>

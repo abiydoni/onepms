@@ -49,9 +49,13 @@ $fmtSeg = static function ($val, int $dec = 0): string {
            class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-slate-50">
             <i class="cil-spreadsheet mr-1"></i> Daily Flash (DRR)
         </a>
-        <a href="<?= base_url('reports/manager-daily') ?>"
+        <a href="<?= base_url('dashboard/room-statistics') ?>"
            class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-slate-50">
             <i class="cil-chart mr-1"></i> <?= ld('App.rpt_room_stat_short') ?>
+        </a>
+        <a href="<?= base_url('reports/manager-daily') ?>"
+           class="bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-amber-100">
+            <i class="cil-functions mr-1"></i> <?= ld('App.drr_setup_short') ?>
         </a>
         <button type="button" onclick="window.print()"
                 class="bg-pms-primary text-white px-3.5 py-1.5 rounded-xl font-bold text-xs hover:opacity-90 flex items-center gap-1">

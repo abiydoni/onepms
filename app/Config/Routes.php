@@ -350,12 +350,20 @@ $routes->group('setup', function ($routes) {
 });
 
 // ---------------------------------------------------------------
-// Reports (DRR / Daily Flash, Room Statistic, Statistic by Segment)
+// Reports (DRR / Daily Flash, DRR Formula Builder, Room Statistic, Segment)
 // ---------------------------------------------------------------
 $routes->group('reports', function ($routes) {
-    $routes->get('daily-flash',        'Reports\ReportController::dailyFlash');
-    $routes->get('manager-daily',      'Reports\ReportController::roomStatistics');
-    $routes->get('segment-production', 'Reports\ReportController::segmentProduction');
+    $routes->get('daily-flash',                        'Reports\ReportController::dailyFlash');
+    $routes->get('manager-daily',                      'Reports\ReportController::drrSetup');
+    $routes->post('manager-daily/store',               'Reports\ReportController::storeDrrItem');
+    $routes->post('manager-daily/update/(:num)',       'Reports\ReportController::updateDrrItem/$1');
+    $routes->post('manager-daily/toggle/(:num)',       'Reports\ReportController::toggleDrrItem/$1');
+    $routes->post('manager-daily/delete/(:num)',       'Reports\ReportController::deleteDrrItem/$1');
+    $routes->post('manager-daily/move/(:num)/(:alpha)','Reports\ReportController::moveDrrItem/$1/$2');
+    $routes->post('manager-daily/reset-default',       'Reports\ReportController::resetDrrDefault');
+    $routes->post('manager-daily/test-formula',        'Reports\ReportController::testDrrFormulaAjax');
+    $routes->get('room-statistics',                    'Reports\ReportController::roomStatistics');
+    $routes->get('segment-production',                 'Reports\ReportController::segmentProduction');
 });
 
 // --- Generated Placeholders ---

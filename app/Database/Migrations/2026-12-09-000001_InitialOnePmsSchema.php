@@ -1120,10 +1120,39 @@ class InitialOnePmsSchema extends Migration
         $this->forge->addForeignKey('room_id', 'pms_rooms', 'id', 'CASCADE', 'CASCADE');
         $this->forge->createTable('pms_room_blocks', true);
 
+        // -----------------------------------------------------------------
+        // 43. pms_drr_items (Reports -> DRR Setup & Formula Builder)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'              => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
+            'code'            => ['type' => 'VARCHAR', 'constraint' => 40, 'unique' => true],
+            'name'            => ['type' => 'VARCHAR', 'constraint' => 150],
+            'section'         => ['type' => 'ENUM', 'constraint' => ['REVENUE', 'LIABILITIES', 'CREDIT', 'BALANCE'], 'default' => 'REVENUE'],
+            'row_type'        => ['type' => 'ENUM', 'constraint' => ['HEADER', 'LINE', 'SUBTOTAL', 'FORMULA'], 'default' => 'LINE'],
+            'source_type'     => ['type' => 'VARCHAR', 'constraint' => 30, 'default' => 'NONE'],
+            'source_codes'    => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+            'formula'         => ['type' => 'TEXT', 'null' => true],
+            'indent_level'    => ['type' => 'TINYINT', 'constraint' => 2, 'default' => 0],
+            'is_bold'         => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
+            'highlight_color' => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
+            'budget_mtd'      => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'budget_ytd'      => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'forecast_mtd'    => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'forecast_ytd'    => ['type' => 'DECIMAL', 'constraint' => '15,2', 'default' => 0.00],
+            'sort_order'      => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
+            'is_active'       => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
+            'created_at'      => ['type' => 'DATETIME', 'null' => true],
+            'updated_at'      => ['type' => 'DATETIME', 'null' => true],
+            'deleted_at'      => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey(['section', 'sort_order']);
+        $this->forge->createTable('pms_drr_items', true);
+
         // Ensure ALL pms_* operational/master tables track created_by, updated_by, deleted_by (+ updated_at)
         $tablesToAudit = [
             'pms_bank_accounts', 'pms_banquet_packages', 'pms_bed_types', 'pms_branches',
-            'pms_coa', 'pms_companies', 'pms_departments', 'pms_extra_charges',
+            'pms_coa', 'pms_companies', 'pms_departments', 'pms_drr_items', 'pms_extra_charges',
             'pms_floors_wings', 'pms_fo_companies', 'pms_folios', 'pms_guest_types', 'pms_guests',
             'pms_hk_tasks', 'pms_invoice_templates', 'pms_journal_entries', 'pms_menu_items',
             'pms_modules', 'pms_night_audit_logs', 'pms_payment_types', 'pms_payments',
@@ -1160,6 +1189,7 @@ class InitialOnePmsSchema extends Migration
     public function down()
     {
         $tables = [
+            'pms_drr_items',
             'pms_room_blocks',
             'pms_room_status_logs',
             'pms_fo_companies',

@@ -1344,5 +1344,8 @@ class OnePmsSeeder extends Seeder
                 ]));
             }
         }
+
+        // 12. Default Standard DRR Rows & Formulas (Reports -> Pengaturan DRR)
+        (new \App\Models\DrrItemModel())->ensureDefaultTemplate();
     }
 }

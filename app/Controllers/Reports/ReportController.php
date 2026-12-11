@@ -3,6 +3,7 @@
 namespace App\Controllers\Reports;
 
 use App\Controllers\BaseController;
+use App\Models\DrrItemModel;
 
 class ReportController extends BaseController
 {
@@ -26,21 +27,45 @@ class ReportController extends BaseController
     }
 
     // =========================================================================
-    // 1. DAILY FLASH REPORT / DRR (reports/daily-flash)
+    // 1. DAILY FLASH REPORT / DRR (reports/daily-flash) — Dynamic Engine
     // =========================================================================
 
     public function dailyFlash(): string
     {
         $date      = $this->resolveBusinessDate($this->request->getGet('date'));
-        $mtdStart  = date('Y-m-01', strtotime($date));
-        $ytdStart  = date('Y-01-01', strtotime($date));
         $prevDate  = date('Y-m-d', strtotime($date . ' -1 day'));
         $nextDate  = date('Y-m-d', strtotime($date . ' +1 day'));
         $todayDate = $this->resolveBusinessDate(null);
 
-        $db = \Config\Database::connect();
+        $drrModel = new DrrItemModel();
+        $drrModel->ensureDefaultTemplate((int) (session('pms_user_id') ?? 0) ?: null);
 
-        // Active Tax vs Service ratio from pms_tax_services for splitting folio tax_amount accurately
+        $evaluatedRows = $this->evaluateDrrRows($date, true);
+
+        return view('reports/daily_flash', array_merge($this->viewData, [
+            'title'      => ld('App.rpt_drr_title'),
+            'date'       => $date,
+            'today_date' => $todayDate,
+            'prev_date'  => $prevDate,
+            'next_date'  => $nextDate,
+            'drr_rows'   => $evaluatedRows,
+        ]));
+    }
+
+    /**
+     * Evaluasi seluruh baris konfigurasi DRR (pms_drr_items) terhadap data live DB
+     * termasuk formula bertingkat (SUM, +, -, *, /) untuk Actual, Budget, dan Forecast.
+     */
+    private function evaluateDrrRows(string $date, bool $activeOnly = true): array
+    {
+        $mtdStart = date('Y-m-01', strtotime($date));
+        $ytdStart = date('Y-01-01', strtotime($date));
+
+        $db       = \Config\Database::connect();
+        $drrModel = new DrrItemModel();
+        $items    = $drrModel->getOrderedItems($activeOnly);
+
+        // Active Tax vs Service ratio from pms_tax_services
         $taxRules = $db->table('pms_tax_services')
             ->where('deleted_at', null)
             ->where('is_active', 1)
@@ -61,12 +86,11 @@ class ReportController extends BaseController
         }
         $totalPctRatio = $svcRateSum + $taxRateSum;
         $svcShare      = $totalPctRatio > 0 ? ($svcRateSum / $totalPctRatio) : 0.0;
-        $taxShare      = $totalPctRatio > 0 ? ($taxRateSum / $totalPctRatio) : 1.0;
 
-        // Fetch all YTD folio rows up to $date (covers Today, MTD, YTD in 1 fast query)
+        // Load YTD folio rows up to $date
         $folioRows = $db->table('pms_folios f')
-            ->select('f.id, f.reservation_id, f.subtotal, f.discount_amount, f.tax_amount, f.total_amount, DATE(f.created_at) AS tx_date,
-                tt.code AS tx_code, tt.name AS tx_name, tt.type AS tx_type, r.is_group')
+            ->select('f.subtotal, f.discount_amount, f.tax_amount, f.total_amount, DATE(f.created_at) AS tx_date,
+                tt.code AS tx_code, tt.type AS tx_type, r.is_group')
             ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
             ->join('pms_reservations r', 'r.id = f.reservation_id', 'left')
             ->where('f.deleted_at', null)
@@ -75,16 +99,9 @@ class ReportController extends BaseController
             ->get()
             ->getResultArray();
 
-        // Fetch all YTD payments up to $date grouped by payment_type
-        $paymentTypes = $db->table('pms_payment_types')
-            ->where('deleted_at', null)
-            ->orderBy('id', 'ASC')
-            ->get()
-            ->getResultArray();
-
+        // Load YTD payments up to $date
         $paymentRows = $db->table('pms_payments p')
-            ->select('p.payment_type_id, p.amount, DATE(COALESCE(p.payment_date, p.created_at)) AS pay_date,
-                pt.code AS pt_code, pt.name AS pt_name')
+            ->select('p.amount, DATE(COALESCE(p.payment_date, p.created_at)) AS pay_date, pt.code AS pt_code')
             ->join('pms_payment_types pt', 'pt.id = p.payment_type_id', 'left')
             ->where('p.deleted_at', null)
             ->where('DATE(COALESCE(p.payment_date, p.created_at)) >=', $ytdStart)
@@ -92,255 +109,82 @@ class ReportController extends BaseController
             ->get()
             ->getResultArray();
 
-        // Helper initializer for 3-bucket totals: [today, mtd, ytd]
-        $zero3 = static fn (): array => ['today' => 0.0, 'mtd' => 0.0, 'ytd' => 0.0];
-        $add3  = static function (array &$bucket, string $txDate, float $val) use ($date, $mtdStart): void {
-            $bucket['ytd'] += $val;
+        $add3 = static function (array &$map, string $key, string $txDate, float $val) use ($date, $mtdStart): void {
+            if (! isset($map[$key])) {
+                $map[$key] = ['today' => 0.0, 'mtd' => 0.0, 'ytd' => 0.0];
+            }
+            $map[$key]['ytd'] += $val;
             if ($txDate >= $mtdStart) {
-                $bucket['mtd'] += $val;
+                $map[$key]['mtd'] += $val;
             }
             if ($txDate === $date) {
-                $bucket['today'] += $val;
+                $map[$key]['today'] += $val;
             }
         };
 
-        // Revenue buckets matching Enterprise DRR layout
-        $rev = [
-            'room_transient'  => $zero3(),
-            'room_group'      => $zero3(),
-            'room_contract'   => $zero3(),
-            'room_other'      => $zero3(),
-            'room_share'      => $zero3(),
+        $debitByCode  = [];
+        $creditByCode = [];
+        $svcByDept    = [];
+        $taxByDept    = [];
 
-            'food_restaurant' => $zero3(),
-            'food_lounge'     => $zero3(),
-            'food_rs'         => $zero3(),
-            'food_banquet'    => $zero3(),
-            'food_minibar'    => $zero3(),
-
-            'bev_restaurant'  => $zero3(),
-            'bev_lounge'      => $zero3(),
-            'bev_rs'          => $zero3(),
-            'bev_banquet'     => $zero3(),
-            'bev_minibar'     => $zero3(),
-
-            'fb_av'           => $zero3(),
-            'fb_function'     => $zero3(),
-            'fb_cover'        => $zero3(),
-            'fb_misc'         => $zero3(),
-
-            'ood_laundry_in'  => $zero3(),
-            'ood_laundry_out' => $zero3(),
-            'ood_tobacco'     => $zero3(),
-            'ood_drugstore'   => $zero3(),
-
-            'misc_spa'        => $zero3(),
-            'misc_bc'         => $zero3(),
-            'misc_rental'     => $zero3(),
-            'misc_tel'        => $zero3(),
-            'misc_other'      => $zero3(),
-        ];
-
-        $liab = [
-            'svc_room' => $zero3(),
-            'svc_fb'   => $zero3(),
-            'svc_ood'  => $zero3(),
-            'svc_misc' => $zero3(),
-
-            'tax_room' => $zero3(),
-            'tax_fb'   => $zero3(),
-            'tax_ood'  => $zero3(),
-            'tax_misc' => $zero3(),
-        ];
-
-        $cashCredits = [
-            'cash_fo'      => $zero3(),
-            'cash_outlet'  => $zero3(),
-            'advance_pay'  => $zero3(),
-            'paid_out'     => $zero3(),
-        ];
-
-        $nonCashMap = [];
-        foreach ($paymentTypes as $pt) {
-            $code = strtoupper((string) ($pt['code'] ?? ''));
-            if ($code === 'CASH' || str_starts_with($code, 'CASH_')) {
-                continue;
-            }
-            $nonCashMap[(int) $pt['id']] = [
-                'code'   => $code,
-                'name'   => $pt['name'],
-                'values' => $zero3(),
-            ];
-        }
-        $nonCashDiscount = $zero3();
-
-        // Aggregate Folio Debits (Revenue & Tax/Service Liabilities) and non-payment Credits (Discounts)
         foreach ($folioRows as $f) {
             $txDate = (string) ($f['tx_date'] ?? '');
-            $txCode = strtoupper((string) ($f['tx_code'] ?? ''));
-            $txType = strtoupper((string) ($f['tx_type'] ?? 'DEBIT'));
+            $txCode = strtoupper(trim((string) ($f['tx_code'] ?? '')));
+            $txType = strtoupper(trim((string) ($f['tx_type'] ?? 'DEBIT')));
             $total  = (float) ($f['total_amount'] ?? 0);
             $taxAmt = (float) ($f['tax_amount'] ?? 0);
             $netRev = round($total - $taxAmt, 2);
 
             if ($txType === 'CREDIT') {
-                if ($txCode === 'DISCOUNT') {
-                    $add3($nonCashDiscount, $txDate, -$total);
-                }
+                $add3($creditByCode, $txCode, $txDate, -$total);
                 continue;
             }
 
-            // Classify DEBIT into DRR revenue line & liability department
-            $dept = 'misc';
-            if ($txCode === 'ROOM_TRANSIENT' || ($txCode === 'ROOM_CHARGE' && empty($f['is_group']))) {
-                $add3($rev['room_transient'], $txDate, $netRev);
-                $dept = 'room';
-            } elseif ($txCode === 'ROOM_GROUP' || ($txCode === 'ROOM_CHARGE' && ! empty($f['is_group']))) {
-                $add3($rev['room_group'], $txDate, $netRev);
-                $dept = 'room';
-            } elseif ($txCode === 'ROOM_CONTRACT') {
-                $add3($rev['room_contract'], $txDate, $netRev);
-                $dept = 'room';
-            } elseif (in_array($txCode, ['EXTRA_BED', 'LATE_CO', 'EARLY_CI', 'ROOM_OTHER'], true)) {
-                $add3($rev['room_other'], $txDate, $netRev);
-                $dept = 'room';
-            } elseif ($txCode === 'ROOM_SHARE') {
-                $add3($rev['room_share'], $txDate, $netRev);
-                $dept = 'room';
-            } elseif (in_array($txCode, ['FNB', 'FNB_RESTAURANT', 'RESTAURANT'], true)) {
-                $add3($rev['food_restaurant'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'FNB_LOUNGE') {
-                $add3($rev['food_lounge'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif (in_array($txCode, ['FNB_RS', 'ROOM_SERVICE'], true)) {
-                $add3($rev['food_rs'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif (in_array($txCode, ['FNB_BANQUET', 'BANQUET'], true)) {
-                $add3($rev['food_banquet'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif (in_array($txCode, ['MINIBAR', 'MINIBAR_FOOD'], true)) {
-                $add3($rev['food_minibar'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'BEV_RESTAURANT') {
-                $add3($rev['bev_restaurant'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'BEV_LOUNGE') {
-                $add3($rev['bev_lounge'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'BEV_RS') {
-                $add3($rev['bev_rs'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'BEV_BANQUET') {
-                $add3($rev['bev_banquet'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'MINIBAR_BEV') {
-                $add3($rev['bev_minibar'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'FB_AV') {
-                $add3($rev['fb_av'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'FB_FUNCTION') {
-                $add3($rev['fb_function'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'FB_COVER') {
-                $add3($rev['fb_cover'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif ($txCode === 'FB_MISC') {
-                $add3($rev['fb_misc'], $txDate, $netRev);
-                $dept = 'fb';
-            } elseif (in_array($txCode, ['LAUNDRY', 'LAUNDRY_IN'], true)) {
-                $add3($rev['ood_laundry_in'], $txDate, $netRev);
-                $dept = 'ood';
-            } elseif ($txCode === 'LAUNDRY_OUT') {
-                $add3($rev['ood_laundry_out'], $txDate, $netRev);
-                $dept = 'ood';
-            } elseif ($txCode === 'TOBACCO') {
-                $add3($rev['ood_tobacco'], $txDate, $netRev);
-                $dept = 'ood';
-            } elseif ($txCode === 'DRUGSTORE') {
-                $add3($rev['ood_drugstore'], $txDate, $netRev);
-                $dept = 'ood';
-            } elseif ($txCode === 'SPA') {
-                $add3($rev['misc_spa'], $txDate, $netRev);
-                $dept = 'misc';
-            } elseif ($txCode === 'BUSINESS_CENTER') {
-                $add3($rev['misc_bc'], $txDate, $netRev);
-                $dept = 'misc';
-            } elseif ($txCode === 'SPACE_RENTAL') {
-                $add3($rev['misc_rental'], $txDate, $netRev);
-                $dept = 'misc';
-            } elseif ($txCode === 'TELEPHONE') {
-                $add3($rev['misc_tel'], $txDate, $netRev);
-                $dept = 'misc';
-            } else {
-                $add3($rev['misc_other'], $txDate, $netRev);
-                $dept = 'misc';
+            // Virtual split for ROOM_CHARGE so Transient vs Group lines separate cleanly
+            if ($txCode === 'ROOM_CHARGE') {
+                $vCode = ! empty($f['is_group']) ? 'ROOM_CHARGE_GROUP' : 'ROOM_CHARGE_TRANSIENT';
+                $add3($debitByCode, $vCode, $txDate, $netRev);
             }
+            $add3($debitByCode, $txCode, $txDate, $netRev);
 
             if ($taxAmt != 0.0) {
+                $dept = 'MISC';
+                if (in_array($txCode, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'ROOM_CONTRACT', 'EXTRA_BED', 'LATE_CO', 'EARLY_CI', 'ROOM_OTHER', 'ROOM_SHARE'], true)) {
+                    $dept = 'ROOM';
+                } elseif (str_starts_with($txCode, 'FNB') || str_starts_with($txCode, 'BEV_') || str_starts_with($txCode, 'FB_') || str_starts_with($txCode, 'MINIBAR') || in_array($txCode, ['RESTAURANT', 'ROOM_SERVICE', 'BANQUET'], true)) {
+                    $dept = 'FB';
+                } elseif (str_starts_with($txCode, 'LAUNDRY') || in_array($txCode, ['TOBACCO', 'DRUGSTORE'], true)) {
+                    $dept = 'OOD';
+                }
+
                 $svcPart = round($taxAmt * $svcShare, 2);
                 $taxPart = round($taxAmt - $svcPart, 2);
-                $add3($liab['svc_' . $dept], $txDate, $svcPart);
-                $add3($liab['tax_' . $dept], $txDate, $taxPart);
+                $add3($svcByDept, $dept, $txDate, $svcPart);
+                $add3($taxByDept, $dept, $txDate, $taxPart);
             }
         }
 
-        // Aggregate Payments into Cash vs Credit Card / City Ledger (stored as negative credits in DRR)
+        $payByCode = [];
+        $paidOut   = ['today' => 0.0, 'mtd' => 0.0, 'ytd' => 0.0];
         foreach ($paymentRows as $p) {
             $pDate  = (string) ($p['pay_date'] ?? '');
             $amt    = (float) ($p['amount'] ?? 0);
-            $ptId   = (int) ($p['payment_type_id'] ?? 0);
-            $ptCode = strtoupper((string) ($p['pt_code'] ?? ''));
+            $ptCode = strtoupper(trim((string) ($p['pt_code'] ?? 'CASH')));
 
             if ($amt < 0) {
-                // Refund / Paid out increases Guest Ledger (positive)
-                $add3($cashCredits['paid_out'], $pDate, abs($amt));
+                $paidOut['ytd'] += abs($amt);
+                if ($pDate >= $mtdStart) {
+                    $paidOut['mtd'] += abs($amt);
+                }
+                if ($pDate === $date) {
+                    $paidOut['today'] += abs($amt);
+                }
                 continue;
             }
-
-            if ($ptCode === 'CASH' || str_starts_with($ptCode, 'CASH_')) {
-                $add3($cashCredits['cash_fo'], $pDate, -$amt);
-            } elseif (isset($nonCashMap[$ptId])) {
-                $add3($nonCashMap[$ptId]['values'], $pDate, -$amt);
-            } else {
-                $add3($cashCredits['cash_fo'], $pDate, -$amt);
-            }
+            $add3($payByCode, $ptCode, $pDate, -$amt);
         }
 
-        $sum3 = static function (array $list): array {
-            $res = ['today' => 0.0, 'mtd' => 0.0, 'ytd' => 0.0];
-            foreach ($list as $b) {
-                $res['today'] += $b['today'];
-                $res['mtd']   += $b['mtd'];
-                $res['ytd']   += $b['ytd'];
-            }
-            return $res;
-        };
-
-        $totRoom = $sum3([$rev['room_transient'], $rev['room_group'], $rev['room_contract'], $rev['room_other'], $rev['room_share']]);
-        $totFood = $sum3([$rev['food_restaurant'], $rev['food_lounge'], $rev['food_rs'], $rev['food_banquet'], $rev['food_minibar']]);
-        $totBev  = $sum3([$rev['bev_restaurant'], $rev['bev_lounge'], $rev['bev_rs'], $rev['bev_banquet'], $rev['bev_minibar']]);
-        $totFbM  = $sum3([$rev['fb_av'], $rev['fb_function'], $rev['fb_cover'], $rev['fb_misc']]);
-        $totFb   = $sum3([$totFood, $totBev, $totFbM]);
-        $totOod  = $sum3([$rev['ood_laundry_in'], $rev['ood_laundry_out'], $rev['ood_tobacco'], $rev['ood_drugstore']]);
-        $totMisc = $sum3([$rev['misc_spa'], $rev['misc_bc'], $rev['misc_rental'], $rev['misc_tel'], $rev['misc_other']]);
-        $totHotelRev = $sum3([$totRoom, $totFb, $totOod, $totMisc]);
-
-        $totSvc  = $sum3([$liab['svc_room'], $liab['svc_fb'], $liab['svc_ood'], $liab['svc_misc']]);
-        $totTax  = $sum3([$liab['tax_room'], $liab['tax_fb'], $liab['tax_ood'], $liab['tax_misc']]);
-        $totLiab = $sum3([$totSvc, $totTax]);
-        $totRevLiab = $sum3([$totHotelRev, $totLiab]);
-
-        $totCash = $sum3([$cashCredits['cash_fo'], $cashCredits['cash_outlet'], $cashCredits['advance_pay'], $cashCredits['paid_out']]);
-        $nonCashBuckets = array_map(static fn ($x) => $x['values'], $nonCashMap);
-        $nonCashBuckets[] = $nonCashDiscount;
-        $totNonCash = $sum3($nonCashBuckets);
-        $totCredits = $sum3([$totCash, $totNonCash]);
-
-        $netToday = $sum3([$totRevLiab, $totCredits]);
-
-        // Cumulative Guest Ledger Balance strictly before each period start (Yesterday Balance)
+        // Prior Guest Ledger Balance helper
         $calcPriorBalance = function (string $beforeDate) use ($db): float {
             $debit = (float) ($db->table('pms_folios f')
                 ->select('COALESCE(SUM(f.total_amount), 0) AS s')
@@ -368,50 +212,390 @@ class ReportController extends BaseController
             return round($debit - $disc - $pay, 2);
         };
 
-        $yesterdayBal = [
-            'today' => $calcPriorBalance($date),
-            'mtd'   => $calcPriorBalance($mtdStart),
-            'ytd'   => $calcPriorBalance($ytdStart),
-        ];
+        $priorBal = null;
 
-        $todayBal = [
-            'today' => round($yesterdayBal['today'] + $netToday['today'], 2),
-            'mtd'   => round($yesterdayBal['mtd'] + $netToday['mtd'], 2),
-            'ytd'   => round($yesterdayBal['ytd'] + $netToday['ytd'], 2),
+        // Pass 1: Populate raw LINE values + stored budgets/forecasts
+        $valMap = [
+            'today'        => [],
+            'mtd'          => [],
+            'ytd'          => [],
+            'budget_mtd'   => [],
+            'budget_ytd'   => [],
+            'forecast_mtd' => [],
+            'forecast_ytd' => [],
         ];
+        $orderedCodes = [];
 
-        return view('reports/daily_flash', array_merge($this->viewData, [
-            'title'           => ld('App.rpt_drr_title'),
-            'date'            => $date,
-            'today_date'      => $todayDate,
-            'prev_date'       => $prevDate,
-            'next_date'       => $nextDate,
-            'rev'             => $rev,
-            'liab'            => $liab,
-            'cash_credits'    => $cashCredits,
-            'non_cash_map'    => $nonCashMap,
-            'non_cash_disc'   => $nonCashDiscount,
-            'totals'          => [
-                'room'         => $totRoom,
-                'food'         => $totFood,
-                'beverage'     => $totBev,
-                'fb_misc'      => $totFbM,
-                'fb'           => $totFb,
-                'ood'          => $totOod,
-                'misc'         => $totMisc,
-                'hotel_rev'    => $totHotelRev,
-                'service'      => $totSvc,
-                'tax'          => $totTax,
-                'liabilities'  => $totLiab,
-                'rev_liab'     => $totRevLiab,
-                'cash'         => $totCash,
-                'non_cash'     => $totNonCash,
-                'all_credits'  => $totCredits,
-                'net_today'    => $netToday,
-                'yesterday_bal'=> $yesterdayBal,
-                'today_bal'    => $todayBal,
-            ],
+        foreach ($items as &$it) {
+            $code = strtoupper((string) $it['code']);
+            $orderedCodes[] = $code;
+
+            $t = 0.0;
+            $m = 0.0;
+            $y = 0.0;
+
+            if ($it['row_type'] === 'LINE') {
+                $srcType  = strtoupper((string) ($it['source_type'] ?? 'NONE'));
+                $rawCodes = array_values(array_filter(array_map(
+                    static fn ($c) => strtoupper(trim($c)),
+                    explode(',', (string) ($it['source_codes'] ?? ''))
+                )));
+
+                if ($srcType === 'FOLIO_DEBIT') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($debitByCode[$sc]['today'] ?? 0);
+                        $m += (float) ($debitByCode[$sc]['mtd'] ?? 0);
+                        $y += (float) ($debitByCode[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'FOLIO_CREDIT') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($creditByCode[$sc]['today'] ?? 0);
+                        $m += (float) ($creditByCode[$sc]['mtd'] ?? 0);
+                        $y += (float) ($creditByCode[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'SERVICE_DEPT') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($svcByDept[$sc]['today'] ?? 0);
+                        $m += (float) ($svcByDept[$sc]['mtd'] ?? 0);
+                        $y += (float) ($svcByDept[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'TAX_DEPT') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($taxByDept[$sc]['today'] ?? 0);
+                        $m += (float) ($taxByDept[$sc]['mtd'] ?? 0);
+                        $y += (float) ($taxByDept[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'PAYMENT_TYPE') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($payByCode[$sc]['today'] ?? 0);
+                        $m += (float) ($payByCode[$sc]['mtd'] ?? 0);
+                        $y += (float) ($payByCode[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'PAID_OUT') {
+                    $t = $paidOut['today'];
+                    $m = $paidOut['mtd'];
+                    $y = $paidOut['ytd'];
+                } elseif ($srcType === 'PRIOR_BALANCE') {
+                    if ($priorBal === null) {
+                        $priorBal = [
+                            'today' => $calcPriorBalance($date),
+                            'mtd'   => $calcPriorBalance($mtdStart),
+                            'ytd'   => $calcPriorBalance($ytdStart),
+                        ];
+                    }
+                    $t = $priorBal['today'];
+                    $m = $priorBal['mtd'];
+                    $y = $priorBal['ytd'];
+                }
+            }
+
+            $valMap['today'][$code]        = round($t, 2);
+            $valMap['mtd'][$code]          = round($m, 2);
+            $valMap['ytd'][$code]          = round($y, 2);
+            $valMap['budget_mtd'][$code]   = round((float) ($it['budget_mtd'] ?? 0), 2);
+            $valMap['budget_ytd'][$code]   = round((float) ($it['budget_ytd'] ?? 0), 2);
+            $valMap['forecast_mtd'][$code] = round((float) ($it['forecast_mtd'] ?? 0), 2);
+            $valMap['forecast_ytd'][$code] = round((float) ($it['forecast_ytd'] ?? 0), 2);
+        }
+        unset($it);
+
+        // Pass 2..7: Multi-pass formula evaluation for chained SUBTOTAL / FORMULA rows
+        for ($pass = 0; $pass < 6; $pass++) {
+            $changed = false;
+            foreach ($items as $it) {
+                if (! in_array($it['row_type'], ['SUBTOTAL', 'FORMULA'], true)) {
+                    continue;
+                }
+                $expr = trim((string) ($it['formula'] ?? ''));
+                if ($expr === '') {
+                    continue;
+                }
+                $code = strtoupper((string) $it['code']);
+
+                foreach (['today', 'mtd', 'ytd', 'budget_mtd', 'budget_ytd', 'forecast_mtd', 'forecast_ytd'] as $col) {
+                    // For budget/forecast: if user explicitly entered a manual override > 0 on a formula row, keep manual; otherwise calculate via formula
+                    if (in_array($col, ['budget_mtd', 'budget_ytd', 'forecast_mtd', 'forecast_ytd'], true) && abs((float) ($it[$col] ?? 0)) > 0.001) {
+                        continue;
+                    }
+                    $newVal = DrrItemModel::evaluateFormula($expr, $valMap[$col], $orderedCodes);
+                    if (abs($newVal - ($valMap[$col][$code] ?? 0.0)) > 0.001) {
+                        $valMap[$col][$code] = $newVal;
+                        $changed = true;
+                    }
+                }
+            }
+            if (! $changed) {
+                break;
+            }
+        }
+
+        // Attach computed numbers onto each row
+        foreach ($items as &$it) {
+            $code = strtoupper((string) $it['code']);
+            $it['calc'] = [
+                'today'        => $valMap['today'][$code] ?? 0.0,
+                'mtd'          => $valMap['mtd'][$code] ?? 0.0,
+                'ytd'          => $valMap['ytd'][$code] ?? 0.0,
+                'budget_mtd'   => $valMap['budget_mtd'][$code] ?? 0.0,
+                'budget_ytd'   => $valMap['budget_ytd'][$code] ?? 0.0,
+                'forecast_mtd' => $valMap['forecast_mtd'][$code] ?? 0.0,
+                'forecast_ytd' => $valMap['forecast_ytd'][$code] ?? 0.0,
+            ];
+        }
+        unset($it);
+
+        return $items;
+    }
+
+    // =========================================================================
+    // 1B. DRR SETUP & FORMULA BUILDER (reports/manager-daily)
+    // =========================================================================
+
+    public function drrSetup(): string
+    {
+        $drrModel = new DrrItemModel();
+        $drrModel->ensureDefaultTemplate((int) (session('pms_user_id') ?? 0) ?: null);
+
+        $todayDate = $this->resolveBusinessDate(null);
+        $items     = $this->evaluateDrrRows($todayDate, false);
+
+        $db      = \Config\Database::connect();
+        $txTypes = $db->table('pms_transaction_types')
+            ->where('deleted_at', null)
+            ->orderBy('type', 'ASC')
+            ->orderBy('code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $payTypes = $db->table('pms_payment_types')
+            ->where('deleted_at', null)
+            ->orderBy('code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $sectionFilter = strtoupper(trim((string) ($this->request->getGet('section') ?: '')));
+        $filteredItems = $sectionFilter !== ''
+            ? array_values(array_filter($items, static fn ($r) => strtoupper((string) $r['section']) === $sectionFilter))
+            : $items;
+
+        return view('reports/drr_setup', array_merge($this->viewData, [
+            'title'          => ld('App.drr_setup_title'),
+            'items'          => $filteredItems,
+            'all_items'      => $items,
+            'active_section' => $sectionFilter,
+            'tx_types'       => $txTypes,
+            'pay_types'      => $payTypes,
+            'source_types'   => DrrItemModel::SOURCE_TYPES,
+            'business_date'  => $todayDate,
         ]));
+    }
+
+    public function storeDrrItem()
+    {
+        $drrModel = new DrrItemModel();
+        $code     = strtoupper(preg_replace('/[^A-Za-z0-9_]/', '_', trim((string) $this->request->getPost('code'))));
+        $name     = trim((string) $this->request->getPost('name'));
+
+        if ($code === '' || $name === '') {
+            return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
+        }
+
+        $exists = $drrModel->withDeleted()->where('code', $code)->first();
+        if ($exists && empty($exists['deleted_at'])) {
+            return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
+        }
+
+        $payload = $this->buildDrrPayload($code, $name);
+        $payload['created_by'] = (int) (session('pms_user_id') ?? 0) ?: null;
+
+        if ($exists && ! empty($exists['deleted_at'])) {
+            $payload['deleted_at'] = null;
+            $drrModel->withDeleted()->update((int) $exists['id'], $payload);
+        } else {
+            $drrModel->insert($payload);
+        }
+
+        return redirect()->to('reports/manager-daily')->with('success', ld('App.drr_item_created'));
+    }
+
+    public function updateDrrItem(int $id)
+    {
+        $drrModel = new DrrItemModel();
+        $existing = $drrModel->find($id);
+        if (! $existing) {
+            return redirect()->to('reports/manager-daily')->with('error', ld('App.no_data'));
+        }
+
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9_]/', '_', trim((string) $this->request->getPost('code'))));
+        $name = trim((string) $this->request->getPost('name'));
+
+        if ($code === '' || $name === '') {
+            return redirect()->back()->withInput()->with('error', ld('App.err_code_name_required'));
+        }
+
+        $dup = $drrModel->where('code', $code)->where('id !=', $id)->first();
+        if ($dup) {
+            return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
+        }
+
+        $drrModel->update($id, $this->buildDrrPayload($code, $name, $existing));
+
+        return redirect()->to('reports/manager-daily')->with('success', ld('App.drr_item_updated'));
+    }
+
+    public function toggleDrrItem(int $id)
+    {
+        $drrModel = new DrrItemModel();
+        $item     = $drrModel->find($id);
+        if (! $item) {
+            return redirect()->to('reports/manager-daily')->with('error', ld('App.no_data'));
+        }
+
+        $drrModel->update($id, [
+            'is_active'  => empty($item['is_active']) ? 1 : 0,
+            'updated_by' => (int) (session('pms_user_id') ?? 0) ?: null,
+        ]);
+
+        return redirect()->to('reports/manager-daily')->with('success', ld('App.status_updated'));
+    }
+
+    public function deleteDrrItem(int $id)
+    {
+        $drrModel = new DrrItemModel();
+        if (! $drrModel->find($id)) {
+            return redirect()->to('reports/manager-daily')->with('error', ld('App.no_data'));
+        }
+
+        $drrModel->update($id, ['deleted_by' => (int) (session('pms_user_id') ?? 0) ?: null]);
+        $drrModel->delete($id);
+
+        return redirect()->to('reports/manager-daily')->with('success', ld('App.drr_item_deleted'));
+    }
+
+    public function moveDrrItem(int $id, string $dir)
+    {
+        $drrModel = new DrrItemModel();
+        $all      = $drrModel->getOrderedItems(false);
+        $idx      = null;
+
+        foreach ($all as $i => $row) {
+            if ((int) $row['id'] === $id) {
+                $idx = $i;
+                break;
+            }
+        }
+
+        if ($idx !== null) {
+            $swapIdx = ($dir === 'up') ? ($idx - 1) : ($idx + 1);
+            if (isset($all[$swapIdx])) {
+                $a = $all[$idx];
+                $b = $all[$swapIdx];
+                $drrModel->update((int) $a['id'], ['sort_order' => (int) $b['sort_order']]);
+                $drrModel->update((int) $b['id'], ['sort_order' => (int) $a['sort_order']]);
+            }
+        }
+
+        return redirect()->to('reports/manager-daily');
+    }
+
+    public function resetDrrDefault()
+    {
+        $drrModel = new DrrItemModel();
+        $cnt      = $drrModel->resetToDefaultTemplate((int) (session('pms_user_id') ?? 0) ?: null);
+
+        return redirect()->to('reports/manager-daily')
+            ->with('success', str_replace('{count}', (string) $cnt, ld('App.drr_reset_ok')));
+    }
+
+    public function testDrrFormulaAjax()
+    {
+        $expr      = trim((string) ($this->request->getPost('formula') ?? ''));
+        $todayDate = $this->resolveBusinessDate(null);
+        $rows      = $this->evaluateDrrRows($todayDate, false);
+
+        $todayMap = [];
+        $mtdMap   = [];
+        $ytdMap   = [];
+        $codes    = [];
+        foreach ($rows as $r) {
+            $c            = strtoupper((string) $r['code']);
+            $codes[]      = $c;
+            $todayMap[$c] = (float) ($r['calc']['today'] ?? 0);
+            $mtdMap[$c]   = (float) ($r['calc']['mtd'] ?? 0);
+            $ytdMap[$c]   = (float) ($r['calc']['ytd'] ?? 0);
+        }
+
+        $resToday = DrrItemModel::evaluateFormula($expr, $todayMap, $codes);
+        $resMtd   = DrrItemModel::evaluateFormula($expr, $mtdMap, $codes);
+        $resYtd   = DrrItemModel::evaluateFormula($expr, $ytdMap, $codes);
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'today'  => $resToday,
+            'mtd'    => $resMtd,
+            'ytd'    => $resYtd,
+        ]);
+    }
+
+    private function buildDrrPayload(string $code, string $name, ?array $existing = null): array
+    {
+        $section = strtoupper(trim((string) ($this->request->getPost('section') ?: 'REVENUE')));
+        if (! in_array($section, ['REVENUE', 'LIABILITIES', 'CREDIT', 'BALANCE'], true)) {
+            $section = 'REVENUE';
+        }
+
+        $rowType = strtoupper(trim((string) ($this->request->getPost('row_type') ?: 'LINE')));
+        if (! in_array($rowType, ['HEADER', 'LINE', 'SUBTOTAL', 'FORMULA'], true)) {
+            $rowType = 'LINE';
+        }
+
+        $sourceType = strtoupper(trim((string) ($this->request->getPost('source_type') ?: 'NONE')));
+        if (! array_key_exists($sourceType, DrrItemModel::SOURCE_TYPES)) {
+            $sourceType = 'NONE';
+        }
+        if ($rowType !== 'LINE') {
+            $sourceType = 'NONE';
+        }
+
+        $sourceCodes = $rowType === 'LINE'
+            ? strtoupper(trim((string) ($this->request->getPost('source_codes') ?? '')))
+            : '';
+
+        $formula = in_array($rowType, ['SUBTOTAL', 'FORMULA'], true)
+            ? trim((string) ($this->request->getPost('formula') ?? ''))
+            : '';
+
+        $hl = strtolower(trim((string) ($this->request->getPost('highlight_color') ?? '')));
+        if (! in_array($hl, ['slate', 'blue', 'indigo', 'yellow'], true)) {
+            $hl = '';
+        }
+
+        $parseMoney = static function ($v): float {
+            $c = preg_replace('/[^0-9\.\-]/', '', str_replace(',', '', (string) ($v ?? '0')));
+            return is_numeric($c) ? round((float) $c, 2) : 0.0;
+        };
+
+        return [
+            'code'            => substr($code, 0, 40),
+            'name'            => $name,
+            'section'         => $section,
+            'row_type'        => $rowType,
+            'source_type'     => $sourceType,
+            'source_codes'    => $sourceCodes !== '' ? $sourceCodes : null,
+            'formula'         => $formula !== '' ? $formula : null,
+            'indent_level'    => max(0, min(2, (int) ($this->request->getPost('indent_level') ?? 0))),
+            'is_bold'         => $this->request->getPost('is_bold') ? 1 : 0,
+            'highlight_color' => $hl !== '' ? $hl : null,
+            'budget_mtd'      => $parseMoney($this->request->getPost('budget_mtd')),
+            'budget_ytd'      => $parseMoney($this->request->getPost('budget_ytd')),
+            'forecast_mtd'    => $parseMoney($this->request->getPost('forecast_mtd')),
+            'forecast_ytd'    => $parseMoney($this->request->getPost('forecast_ytd')),
+            'sort_order'      => (int) ($this->request->getPost('sort_order') ?? ($existing['sort_order'] ?? 990)),
+            'is_active'       => $this->request->getPost('is_active') !== null
+                ? (int) ((bool) $this->request->getPost('is_active'))
+                : (int) ($existing['is_active'] ?? 1),
+            'updated_by'      => (int) (session('pms_user_id') ?? 0) ?: null,
+        ];
     }
 
     // =========================================================================
