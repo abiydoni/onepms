@@ -134,7 +134,13 @@ class JournalEntryModel extends PmsBaseModel
 
         $isGroup = (int) ($folio['is_group'] ?? 0) === 1;
         if (! $revCoaId) {
-            if ($txCode === 'ROOM_GROUP' || ($txCode === 'ROOM_CHARGE' && $isGroup)) {
+            if ($txType === 'CREDIT') {
+                // USALI Contra-Revenue Allowances & Discounts
+                $scopeHint = self::detectTaxScope($folio);
+                $revCoaId  = $scopeHint === 'FNB'
+                    ? self::resolveCoaId(['42099', '41019', '41010'])
+                    : self::resolveCoaId(['41019', '41010']);
+            } elseif ($txCode === 'ROOM_GROUP' || ($txCode === 'ROOM_CHARGE' && $isGroup)) {
                 $revCoaId = self::resolveCoaId(['41012', '41010']);
             } elseif (in_array($txCode, ['ROOM_CHARGE', 'ROOM_TRANSIENT'], true)) {
                 $revCoaId = self::resolveCoaId(['41011', '41010']);
@@ -295,7 +301,7 @@ class JournalEntryModel extends PmsBaseModel
         }
 
         $pay = $db->table('pms_payments p')
-            ->select('p.*, pt.code AS pt_code, pt.name AS pt_name, pt.coa_id AS pt_coa_id, r.booking_code')
+            ->select('p.*, pt.code AS pt_code, pt.name AS pt_name, pt.coa_id AS pt_coa_id, r.booking_code, r.status AS res_status')
             ->join('pms_payment_types pt', 'pt.id = p.payment_type_id', 'left')
             ->join('pms_reservations r', 'r.id = p.reservation_id', 'left')
             ->where('p.id', $paymentId)
@@ -312,9 +318,17 @@ class JournalEntryModel extends PmsBaseModel
             return 0;
         }
 
-        $arCoaId  = self::resolveCoaId(['11020', '11010']);
+        // Strict USALI Accrual:
+        // - If reservation is still Reserved (pre-Check-In deposit): Credit 21040 Advance Deposits / Unearned Revenue
+        // - Once Checked-In / Checked-Out (In-House settlement): Credit 11020 AR - Guest Ledger
+        $isPreCheckIn = strcasecmp((string) ($pay['res_status'] ?? ''), 'Reserved') === 0;
+        $offsetCoaId  = $isPreCheckIn
+            ? self::resolveCoaId(['21040', '11020', '11010'])
+            : self::resolveCoaId(['11020', '11010']);
+        $offsetLabel  = $isPreCheckIn ? 'Advance Deposit / Unearned' : 'AR Guest Ledger Settlement';
+
         $payCoaId = ! empty($pay['pt_coa_id']) ? (int) $pay['pt_coa_id'] : self::resolveCoaId(['11010', '11020']);
-        if (! $arCoaId || ! $payCoaId) {
+        if (! $offsetCoaId || ! $payCoaId) {
             return 0;
         }
 
@@ -343,7 +357,7 @@ class JournalEntryModel extends PmsBaseModel
                 'coa_id'         => $payCoaId,
                 'reference_id'   => $paymentId,
                 'reference_type' => 'PAYMENT',
-                'description'    => 'Payment Received (' . $ptName . '): ' . $refTag,
+                'description'    => ($isPreCheckIn ? 'Advance Deposit Received' : 'Payment Received') . ' (' . $ptName . '): ' . $refTag,
                 'debit'          => $absAmt,
                 'credit'         => 0,
                 'status'         => $status,
@@ -354,10 +368,10 @@ class JournalEntryModel extends PmsBaseModel
             ]);
             $model->insert([
                 'audit_date'     => $postDate,
-                'coa_id'         => $arCoaId,
+                'coa_id'         => $offsetCoaId,
                 'reference_id'   => $paymentId,
                 'reference_type' => 'PAYMENT',
-                'description'    => 'AR Guest Ledger Settlement (' . $ptName . '): ' . $refTag,
+                'description'    => $offsetLabel . ' (' . $ptName . '): ' . $refTag,
                 'debit'          => 0,
                 'credit'         => $absAmt,
                 'status'         => $status,
@@ -370,10 +384,10 @@ class JournalEntryModel extends PmsBaseModel
             // Refund / Paid-Out
             $model->insert([
                 'audit_date'     => $postDate,
-                'coa_id'         => $arCoaId,
+                'coa_id'         => $offsetCoaId,
                 'reference_id'   => $paymentId,
                 'reference_type' => 'PAYMENT',
-                'description'    => 'Refund / Paid-Out (' . $ptName . '): ' . $refTag,
+                'description'    => ($isPreCheckIn ? 'Advance Deposit Refund' : 'Refund / Paid-Out') . ' (' . $ptName . '): ' . $refTag,
                 'debit'          => $absAmt,
                 'credit'         => 0,
                 'status'         => $status,
@@ -399,6 +413,131 @@ class JournalEntryModel extends PmsBaseModel
         }
 
         return 2;
+    }
+
+    /**
+     * Reclassify any Advance Deposits held in 21040 (Unearned Revenue) into 11020 (AR - Guest Ledger)
+     * when a reservation Checks In (or during Running Sistem / Night Audit sweep).
+     * Fully idempotent: computes exact remaining un-reclassed 21040 balance for $reservationId.
+     */
+    public static function reclassAdvanceDepositsOnCheckIn(int $reservationId, ?string $auditDate = null, string $status = self::STATUS_DRAFT): int
+    {
+        if ($reservationId <= 0) {
+            return 0;
+        }
+
+        $db       = \Config\Database::connect();
+        $advCoaId = self::resolveCoaId(['21040']);
+        $arCoaId  = self::resolveCoaId(['11020', '11010']);
+        if (! $advCoaId || ! $arCoaId || $advCoaId === $arCoaId) {
+            return 0;
+        }
+
+        $payIds = array_map('intval', array_column(
+            $db->table('pms_payments')->select('id')->where('reservation_id', $reservationId)->get()->getResultArray(),
+            'id'
+        ));
+        if (empty($payIds)) {
+            return 0;
+        }
+
+        // Net balance currently sitting in 21040 from this reservation's payments
+        $payAdvRow = $db->table('pms_journal_entries')
+            ->select('COALESCE(SUM(credit - debit), 0) AS net_adv')
+            ->where('coa_id', $advCoaId)
+            ->where('status !=', self::STATUS_VOIDED)
+            ->whereIn('reference_type', ['PAYMENT', 'PAYMENT_VOID'])
+            ->whereIn('reference_id', $payIds)
+            ->get()
+            ->getRowArray();
+
+        // Any prior reclass already done for this reservation
+        $reclassRow = $db->table('pms_journal_entries')
+            ->select('COALESCE(SUM(debit - credit), 0) AS already_reclassed')
+            ->where('coa_id', $advCoaId)
+            ->where('status !=', self::STATUS_VOIDED)
+            ->whereIn('reference_type', ['DEPOSIT_RECLASS', 'DEPOSIT_RECLASS_VOID'])
+            ->where('reference_id', $reservationId)
+            ->get()
+            ->getRowArray();
+
+        $remaining = round((float) ($payAdvRow['net_adv'] ?? 0) - (float) ($reclassRow['already_reclassed'] ?? 0), 2);
+        if ($remaining < 0.01) {
+            return 0;
+        }
+
+        $res     = $db->table('pms_reservations')->select('booking_code')->where('id', $reservationId)->get()->getRowArray();
+        $refTag  = $res['booking_code'] ?? ('RES#' . $reservationId);
+        $postDt  = $auditDate ?: self::getActiveBusinessDate();
+        $now     = date('Y-m-d H:i:s');
+        $userId  = (int) (session('pms_user_id') ?? 0) ?: null;
+        $status  = in_array($status, [self::STATUS_DRAFT, self::STATUS_POSTED], true) ? $status : self::STATUS_DRAFT;
+        $postAt  = ($status === self::STATUS_POSTED) ? $now : null;
+        $postBy  = ($status === self::STATUS_POSTED) ? $userId : null;
+        $model   = new self();
+
+        // DR 21040 Advance Deposits / Unearned Revenue
+        $model->insert([
+            'audit_date'     => $postDt,
+            'coa_id'         => $advCoaId,
+            'reference_id'   => $reservationId,
+            'reference_type' => 'DEPOSIT_RECLASS',
+            'description'    => 'Reclass Advance Deposit on Check-In: ' . $refTag,
+            'debit'          => $remaining,
+            'credit'         => 0,
+            'status'         => $status,
+            'posted_at'      => $postAt,
+            'posted_by'      => $postBy,
+            'created_at'     => $now,
+            'created_by'     => $userId,
+        ]);
+
+        // CR 11020 AR - Guest Ledger
+        $model->insert([
+            'audit_date'     => $postDt,
+            'coa_id'         => $arCoaId,
+            'reference_id'   => $reservationId,
+            'reference_type' => 'DEPOSIT_RECLASS',
+            'description'    => 'Apply Advance Deposit to Guest Ledger: ' . $refTag,
+            'debit'          => 0,
+            'credit'         => $remaining,
+            'status'         => $status,
+            'posted_at'      => $postAt,
+            'posted_by'      => $postBy,
+            'created_at'     => $now,
+            'created_by'     => $userId,
+        ]);
+
+        return 2;
+    }
+
+    /**
+     * Sweep all Checked-In / Checked-Out reservations for any un-reclassed 21040 Advance Deposits.
+     */
+    public static function reclassAllCheckedInDeposits(?string $auditDate = null): int
+    {
+        $db       = \Config\Database::connect();
+        $advCoaId = self::resolveCoaId(['21040']);
+        if (! $advCoaId) {
+            return 0;
+        }
+
+        $resRows = $db->table('pms_reservations r')
+            ->distinct()
+            ->select('r.id')
+            ->join('pms_payments p', 'p.reservation_id = r.id AND p.deleted_at IS NULL', 'inner')
+            ->join('pms_journal_entries j', "j.reference_type = 'PAYMENT' AND j.reference_id = p.id AND j.coa_id = " . $advCoaId . " AND j.status != 'VOIDED'", 'inner')
+            ->where('r.deleted_at', null)
+            ->whereIn('r.status', ['Checked-In', 'Checked-Out'])
+            ->get()
+            ->getResultArray();
+
+        $created = 0;
+        foreach ($resRows as $rr) {
+            $created += self::reclassAdvanceDepositsOnCheckIn((int) $rr['id'], $auditDate);
+        }
+
+        return $created;
     }
 
     /**
@@ -683,15 +822,21 @@ class JournalEntryModel extends PmsBaseModel
 
             $cat   = strtoupper((string) ($rule['category'] ?? 'TAX'));
             $coaId = ! empty($rule['coa_id']) ? (int) $rule['coa_id'] : null;
-            if (! $coaId) {
+
+            // Smart departmental Tax & Service COA routing:
+            // When an ALL-scope rule defaults to Room Tax (21010) / Room Service (21020),
+            // automatically route F&B transactions to FB Tax (21011) / FB Service Charge (21021).
+            if ($scope === 'FNB') {
                 if ($cat === 'SERVICE') {
-                    $coaId = $scope === 'FNB'
-                        ? self::resolveCoaId(['21021', '21020', '21010'])
-                        : self::resolveCoaId(['21020', '21010']);
+                    $coaId = self::resolveCoaId(['21021', '21020', '21010']) ?: $coaId;
                 } else {
-                    $coaId = $scope === 'FNB'
-                        ? self::resolveCoaId(['21011', '21010'])
-                        : self::resolveCoaId(['21010']);
+                    $coaId = self::resolveCoaId(['21011', '21010']) ?: $coaId;
+                }
+            } elseif (! $coaId) {
+                if ($cat === 'SERVICE') {
+                    $coaId = self::resolveCoaId(['21020', '21010']);
+                } else {
+                    $coaId = self::resolveCoaId(['21010']);
                 }
             }
 

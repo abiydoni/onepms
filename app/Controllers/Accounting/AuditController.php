@@ -145,7 +145,8 @@ class AuditController extends BaseController
             $folioModel->recalculateReservationFinancials((int) $resId);
         }
 
-        // 2. Safety sweep: journalize any remaining un-journalized folios & payments on $auditDate (as DRAFT first)
+        // 2. Safety sweep: reclass any Checked-In advance deposits (21040 -> 11020) & backfill missing journals (DRAFT)
+        $journalsCreated += JournalEntryModel::reclassAllCheckedInDeposits($auditDate);
         $sweep = JournalEntryModel::backfillMissingJournals($auditDate);
         $journalsCreated += (int) ($sweep['total_journals'] ?? 0);
 

@@ -745,6 +745,9 @@ class ReservationController extends BaseController
             }
         }
 
+        // Reclassify any pre-Check-In Advance Deposits (21040) -> AR Guest Ledger (11020)
+        \App\Models\JournalEntryModel::reclassAdvanceDepositsOnCheckIn($id);
+
         $db->transComplete();
 
         if ($db->transStatus() === false) {

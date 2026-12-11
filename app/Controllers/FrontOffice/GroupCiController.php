@@ -341,6 +341,9 @@ class GroupCiController extends BaseController
             }
         }
 
+        // Reclassify any pre-Check-In Group Advance Deposits (21040) -> AR Guest Ledger (11020)
+        \App\Models\JournalEntryModel::reclassAdvanceDepositsOnCheckIn($reservationId);
+
         $db->transComplete();
 
         if ($db->transStatus() === false) {
