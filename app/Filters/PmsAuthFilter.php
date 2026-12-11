@@ -2,13 +2,27 @@
 
 namespace App\Filters;
 
+use App\Models\PmsUserModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use App\Models\PmsUserModel;
 
 class PmsAuthFilter implements FilterInterface
 {
+    /**
+     * Alias URI controller agar sub-endpoint tanpa kesamaan prefix persis
+     * tetap terikat ke permission menu item masing-masing.
+     */
+    private const ROUTE_ALIASES = [
+        'setup/room/types'               => 'setup/type-list',
+        'front-office/reservation/create'=> 'front-office/reservation?tab=new',
+        'front-office/reservation/store' => 'front-office/reservation?tab=new',
+        'front-office/group-ci/save-rooming-list' => 'front-office/group-rooming-list',
+        'front-office/group-ci/process-checkin'   => 'front-office/group-check-in',
+        'front-office/group-ci/process-checkout'  => 'front-office/group-check-out',
+        'front-office/group-ci'                   => 'front-office/group-arrival',
+    ];
+
     /**
      * Cek autentikasi & otorisasi sebelum request diproses.
      */
@@ -48,11 +62,32 @@ class PmsAuthFilter implements FilterInterface
             return $this->deny($request, '/', 'Akun Anda belum memiliki role aktif. Hubungi Administrator.', 403);
         }
 
-        // 3. Cocokkan URI dengan route menu item (abaikan query string, pilih prefix terpanjang)
+        // 3. Normalisasi alias URI jika ada (mempertahankan ?tab=... asli jika tidak di-override alias)
+        $targetUri = $cleanUri;
+        $reqTab    = '';
+        if (method_exists($request, 'getGet')) {
+            $reqTab = strtolower(trim((string) ($request->getGet('tab') ?? '')));
+        }
+
+        foreach (self::ROUTE_ALIASES as $aliasPrefix => $mappedRoute) {
+            if ($cleanUri === $aliasPrefix || str_starts_with($cleanUri, $aliasPrefix . '/')) {
+                if (str_contains($mappedRoute, '?tab=')) {
+                    [$targetUri, $aliasQuery] = explode('?', $mappedRoute, 2);
+                    parse_str($aliasQuery, $aq);
+                    $reqTab = strtolower((string) ($aq['tab'] ?? $reqTab));
+                } else {
+                    $targetUri = $mappedRoute;
+                }
+                break;
+            }
+        }
+
+        // 4. Cocokkan URI dengan route menu item aktif (pilih prefix terpanjang, hormati ?tab= jika ada)
         $db    = \Config\Database::connect();
         $items = $db->table('pms_menu_items mi')
                     ->select('mi.id, mi.sub_menu_id, mi.route, sm.module_id')
                     ->join('pms_sub_menus sm', 'sm.id = mi.sub_menu_id')
+                    ->where('mi.is_active', 1)
                     ->where('mi.deleted_at', null)
                     ->where('mi.route IS NOT NULL', null, false)
                     ->where('mi.route !=', '')
@@ -62,12 +97,19 @@ class PmsAuthFilter implements FilterInterface
         $bestLength   = 0;
 
         foreach ($items as $item) {
-            $baseRoute = trim(explode('?', $item['route'])[0], '/');
+            $routeParts = explode('?', (string) $item['route'], 2);
+            $baseRoute  = trim($routeParts[0], '/');
             if ($baseRoute === '' || $baseRoute === '#') {
                 continue;
             }
 
-            if ($cleanUri === $baseRoute || str_starts_with($cleanUri, $baseRoute . '/')) {
+            if ($targetUri === $baseRoute || str_starts_with($targetUri, $baseRoute . '/')) {
+                $item['route_tab'] = '';
+                if (isset($routeParts[1])) {
+                    parse_str($routeParts[1], $rq);
+                    $item['route_tab'] = strtolower((string) ($rq['tab'] ?? ''));
+                }
+
                 $len = strlen($baseRoute);
                 if ($len > $bestLength) {
                     $bestLength   = $len;
@@ -78,30 +120,88 @@ class PmsAuthFilter implements FilterInterface
             }
         }
 
-        if (empty($matchedItems)) {
+        // Jika request membawa ?tab=... dan menu item memiliki variasi ?tab=..., persempit kecocokan ke tab tsb
+        if ($reqTab !== '' && ! empty($matchedItems)) {
+            $tabMatched = array_values(array_filter(
+                $matchedItems,
+                static fn ($m) => ($m['route_tab'] ?? '') === $reqTab
+            ));
+            if (! empty($tabMatched)) {
+                $matchedItems = $tabMatched;
+            }
+        }
+
+        // Khusus membuka detail /front-office/folio/{id} (GET) boleh jika punya salah satu menu Kasir (Dalam Kamar/Sudah Keluar/Folio Grup/Cari Folio)
+        if ($reqTab === '' && ($targetUri === 'front-office/folio' || str_starts_with($targetUri, 'front-office/folio/')) && strtolower($request->getMethod()) === 'get') {
+            foreach ($items as $it) {
+                $br = trim(explode('?', (string) $it['route'])[0], '/');
+                if ($br === 'front-office/cashier' || $br === 'front-office/folio') {
+                    $matchedItems[] = $it;
+                }
+            }
+        }
+
+        $action = $this->resolveAction($request, $cleanUri);
+
+        if (! empty($matchedItems)) {
+            $itemIds = array_values(array_unique(array_column($matchedItems, 'id')));
+
+            $hasAccess = $db->table('pms_permissions')
+                            ->whereIn('role_id', $roleIds)
+                            ->where($action, 1)
+                            ->whereIn('menu_item_id', $itemIds)
+                            ->countAllResults() > 0;
+
+            if (! $hasAccess) {
+                return $this->deny($request, '/', 'Anda tidak memiliki izin untuk mengakses halaman atau aksi tersebut.', 403);
+            }
+
             return;
         }
 
-        // Tentukan action permission dari URI/method
-        $action = $this->resolveAction($request, $cleanUri);
+        // 5. Fallback proteksi tingkat modul jika route berada di dalam prefix modul PMS namun belum punya item menu spesifik
+        $firstSegment = explode('/', $targetUri)[0] ?? '';
+        $moduleKeyMap = [
+            'dashboard'    => 'dashboard',
+            'front-office' => 'front_office',
+            'housekeeping' => 'housekeeping',
+            'fnb'          => 'fnb',
+            'sales'        => 'sales',
+            'engineering'  => 'engineering',
+            'hrd'          => 'hrd',
+            'accounting'   => 'accounting',
+            'reports'      => 'reports',
+            'setup'        => 'setup',
+            'info'         => 'info',
+        ];
 
-        // Cek apakah salah satu menu item yang cocok (atau induk sub-menu/module-nya) diizinkan
-        $itemIds   = array_values(array_unique(array_column($matchedItems, 'id')));
-        $subIds    = array_values(array_unique(array_column($matchedItems, 'sub_menu_id')));
-        $moduleIds = array_values(array_unique(array_column($matchedItems, 'module_id')));
+        if (isset($moduleKeyMap[$firstSegment])) {
+            $modKey = $moduleKeyMap[$firstSegment];
+            $modRow = $db->table('pms_modules')
+                         ->select('id')
+                         ->where('module_key', $modKey)
+                         ->where('deleted_at', null)
+                         ->get()->getRowArray();
 
-        $hasAccess = $db->table('pms_permissions')
-                        ->whereIn('role_id', $roleIds)
-                        ->where($action, 1)
-                        ->groupStart()
-                            ->whereIn('menu_item_id', $itemIds)
-                            ->orWhereIn('sub_menu_id', $subIds)
-                            ->orWhereIn('module_id', $moduleIds)
-                        ->groupEnd()
-                        ->countAllResults() > 0;
+            if (! $modRow) {
+                return $this->deny($request, '/', 'Modul tidak ditemukan.', 403);
+            }
 
-        if (! $hasAccess) {
-            return $this->deny($request, '/', 'Anda tidak memiliki izin untuk mengakses halaman atau aksi tersebut.', 403);
+            $modId = (int) $modRow['id'];
+            $hasModuleAccess = $db->table('pms_permissions p')
+                ->join('pms_menu_items mi', 'mi.id = p.menu_item_id', 'left')
+                ->join('pms_sub_menus sm', 'sm.id = COALESCE(p.sub_menu_id, mi.sub_menu_id)', 'left')
+                ->whereIn('p.role_id', $roleIds)
+                ->where("p.{$action}", 1)
+                ->groupStart()
+                    ->where('p.module_id', $modId)
+                    ->orWhere('sm.module_id', $modId)
+                ->groupEnd()
+                ->countAllResults() > 0;
+
+            if (! $hasModuleAccess) {
+                return $this->deny($request, '/', 'Anda tidak memiliki izin untuk mengakses modul tersebut.', 403);
+            }
         }
     }
 
@@ -117,16 +217,16 @@ class PmsAuthFilter implements FilterInterface
         $method = strtolower($request->getMethod());
         $lower  = strtolower($cleanUri);
 
-        if (preg_match('#/(delete|delete-role|revoke|clear)(/|$)#', $lower)) {
+        if (preg_match('#/(delete|delete-role|revoke|clear|void|cancel|noshow|remove)(/|$)#', $lower)) {
             return 'can_delete';
         }
-        if (preg_match('#/(create|store|store-role|store-ajax|assign|generate)(/|$)#', $lower)) {
+        if (preg_match('#/(create|store|store-role|store-ajax|assign|generate|bulk-generate|add|post-charge|post-payment|post-room-charge)(/|$)#', $lower)) {
             return 'can_create';
         }
-        if (preg_match('#/(edit|update|update-role|toggle|sync|restore|update-ajax)(/|$)#', $lower)) {
+        if (preg_match('#/(edit|update|update-role|update-room|toggle|sync|restore|update-ajax|bulk-update|release|set-default|set-main|save|global-mode|apply-default|process|check-in|check-out)(/|$)#', $lower)) {
             return 'can_edit';
         }
-        if (preg_match('#/(export|download)(/|$)#', $lower)) {
+        if (preg_match('#/(export|download|print)(/|$)#', $lower)) {
             return 'can_export';
         }
 

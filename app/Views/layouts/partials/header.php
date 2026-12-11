@@ -190,6 +190,9 @@
             }
         }).then((result) => {
             if (result.isConfirmed) {
+                localStorage.removeItem('pms_active_module');
+                localStorage.removeItem('pms_active_submenu');
+                localStorage.removeItem('pms_last_clicked_sidebar');
                 window.location.href = '<?= base_url('logout') ?>';
             }
         });
@@ -418,16 +421,54 @@
             document.body.classList.add('sidebar-collapsed');
         }
 
-        const currentUrl = window.location.href;
-        let activeModule = 'dashboard';
+        const authorizedKeys = <?= json_encode(array_values(array_column($authorized_menu ?? [], 'module_key'))) ?>;
+        const currentUrlObj  = new URL(window.location.href);
+        const currCleanUrl   = (currentUrlObj.origin + currentUrlObj.pathname + currentUrlObj.search).replace(/\/$/, '');
+        const currPathOnly   = (currentUrlObj.origin + currentUrlObj.pathname).replace(/\/$/, '');
 
-        <?php foreach ($authorized_menu ?? [] as $mod): ?>
-            if (currentUrl.includes('<?= str_replace('_', '-', $mod['module_key']) ?>')) {
-                activeModule = '<?= $mod['module_key'] ?>';
+        let activeModule = authorizedKeys.includes('dashboard')
+            ? 'dashboard'
+            : (authorizedKeys[0] || '');
+
+        // 1. Prioritaskan pencocokan URL eksak item menu untuk mendeteksi modul aktif
+        let exactModFound = false;
+        for (const modKey of authorizedKeys) {
+            const subs = subMenus[modKey] || [];
+            for (const sub of subs) {
+                const opts = sidebarOptions[sub.label] || [];
+                const hit = opts.some(opt => {
+                    if (!opt.url || opt.url === '#') return false;
+                    try {
+                        const u = new URL(opt.url, baseUrl);
+                        const full = (u.origin + u.pathname + u.search).replace(/\/$/, '');
+                        const path = (u.origin + u.pathname).replace(/\/$/, '');
+                        return full === currCleanUrl || path === currPathOnly || currPathOnly.startsWith(path + '/');
+                    } catch (e) { return false; }
+                });
+                if (hit) {
+                    activeModule = modKey;
+                    exactModFound = true;
+                    break;
+                }
             }
-        <?php endforeach; ?>
+            if (exactModFound) break;
+        }
 
-        switchModule(activeModule);
+        // 2. Fallback prefix path pertama jika halaman adalah sub-route yang belum tercatat persis
+        if (!exactModFound) {
+            const pathSeg = currentUrlObj.pathname.toLowerCase();
+            for (const modKey of authorizedKeys) {
+                const slug = modKey.replace(/_/g, '-');
+                if (pathSeg.includes('/' + slug + '/') || pathSeg.endsWith('/' + slug)) {
+                    activeModule = modKey;
+                    break;
+                }
+            }
+        }
+
+        if (activeModule) {
+            switchModule(activeModule);
+        }
         reflowTopNav();
         if (document.fonts && document.fonts.ready) {
             document.fonts.ready.then(() => reflowTopNav());

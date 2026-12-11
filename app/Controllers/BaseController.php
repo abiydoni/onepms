@@ -24,19 +24,31 @@ abstract class BaseController extends Controller
 
         $this->session = service('session');
 
-        // Load Authorized Menu for the UI (batched — 4 queries max instead of N+1)
-        $this->viewData['authorized_menu'] = $this->getAuthorizedMenu();
+        // Load Authorized Menu & Routes for the UI (batched — 4 queries max instead of N+1)
+        [$authTree, $authRoutes, $isSuper] = $this->buildAuthorizedAccess();
+        $this->viewData['authorized_menu']   = $authTree;
+        $this->viewData['authorized_routes'] = $authRoutes;
+        $this->viewData['is_superadmin']     = $isSuper;
     }
 
     /**
-     * Build menu tree based on user permissions using batched queries.
-     * Parent sub-menus and modules automatically appear whenever any child menu item is viewable.
+     * Legacy wrapper returning the authorized sidebar/module tree.
      */
     protected function getAuthorizedMenu(): array
     {
+        return $this->viewData['authorized_menu'] ?? $this->buildAuthorizedAccess()[0];
+    }
+
+    /**
+     * Build menu tree & route lookup map strictly from user role permissions.
+     * Leaf menu items are ONLY shown when explicitly permitted (`menu_item_id` can_view=1),
+     * preventing parent sub_menu/module flags from leaking unchecked child items.
+     */
+    protected function buildAuthorizedAccess(): array
+    {
         $userId = session('pms_user_id');
         if (! $userId) {
-            return [];
+            return [[], [], false];
         }
 
         $db        = \Config\Database::connect();
@@ -44,14 +56,14 @@ abstract class BaseController extends Controller
         $userData  = $userModel->getUserWithRoles((int) $userId);
 
         if (! $userData || empty($userData['is_active'])) {
-            return [];
+            return [[], [], false];
         }
 
         $isSuper = ! empty($userData['is_superadmin']);
         $roleIds = array_column($userData['roles'] ?? [], 'id');
 
         if (! $isSuper && empty($roleIds)) {
-            return [];
+            return [[], [], false];
         }
 
         // 1. Load active modules, sub-menus, and menu items in 3 queries
@@ -109,14 +121,15 @@ abstract class BaseController extends Controller
             $subsByModule[(int) $sub['module_id']][] = $sub;
         }
 
-        // 3. Assemble authorized tree with auto-cascade up to parent sub-menu & module
-        $authorizedTree = [];
+        // 3. Assemble authorized tree with strict leaf checks & bottom-up parent visibility
+        $authorizedTree   = [];
+        $authorizedRoutes = [];
 
         foreach ($modules as $mod) {
-            $modId       = (int) $mod['id'];
-            $modAllowed  = $isSuper || isset($allowedModules[$modId]);
-            $childSubs   = $subsByModule[$modId] ?? [];
-            $authSubs    = [];
+            $modId      = (int) $mod['id'];
+            $modAllowed = $isSuper || isset($allowedModules[$modId]);
+            $childSubs  = $subsByModule[$modId] ?? [];
+            $authSubs   = [];
 
             foreach ($childSubs as $sub) {
                 $subId      = (int) $sub['id'];
@@ -126,25 +139,33 @@ abstract class BaseController extends Controller
 
                 foreach ($childItems as $item) {
                     $itemId = (int) $item['id'];
-                    if ($isSuper || isset($allowedItems[$itemId]) || $subAllowed || $modAllowed) {
+                    if ($isSuper || isset($allowedItems[$itemId])) {
                         $authItems[] = $item;
+                        if (! empty($item['route'])) {
+                            $rClean = ltrim((string) $item['route'], '/');
+                            $authorizedRoutes[$rClean] = true;
+                            $baseOnly = trim(explode('?', $rClean)[0], '/');
+                            if ($baseOnly !== '') {
+                                $authorizedRoutes[$baseOnly] = true;
+                            }
+                        }
                     }
                 }
 
-                // Tampilkan sub-menu jika punya item yang boleh dilihat, atau memang diizinkan di level sub-menu
+                // Tampilkan sub-menu hanya jika punya item yang diizinkan, atau tidak punya item & sub-menu diizinkan
                 if (! empty($authItems) || ($subAllowed && empty($childItems))) {
                     $sub['items'] = $authItems;
                     $authSubs[]   = $sub;
                 }
             }
 
-            // Tampilkan modul jika punya sub-menu yang boleh dilihat, atau diizinkan langsung
+            // Tampilkan modul hanya jika punya sub-menu yang boleh dilihat, atau tidak punya sub-menu & modul diizinkan
             if (! empty($authSubs) || ($modAllowed && empty($childSubs))) {
                 $mod['sub_menus'] = $authSubs;
                 $authorizedTree[] = $mod;
             }
         }
 
-        return $authorizedTree;
+        return [$authorizedTree, $authorizedRoutes, $isSuper];
     }
 }

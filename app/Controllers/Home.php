@@ -68,11 +68,17 @@ class Home extends BaseController
 
         if ($admin) {
             $userDetails = $userModel->getUserWithRoles((int) $admin['id']);
+            $activeRoles = $userDetails['roles'] ?? [];
+            $roleNames   = array_values(array_filter(array_column($activeRoles, 'name')));
+            $roleIds     = array_values(array_map('intval', array_column($activeRoles, 'id')));
+            session()->regenerate(true);
             session()->set([
-                'pms_user_id'   => $admin['id'],
-                'pms_user_name' => $admin['full_name'],
-                'pms_user_role' => ! empty($userDetails['roles']) ? $userDetails['roles'][0]['name'] : 'Administrator',
-                'logged_in'     => true,
+                'pms_user_id'       => (int) $admin['id'],
+                'pms_user_name'     => $admin['full_name'],
+                'pms_user_role'     => ! empty($roleNames) ? implode(' · ', $roleNames) : 'Administrator',
+                'pms_user_role_ids' => $roleIds,
+                'pms_is_superadmin' => ! empty($userDetails['is_superadmin']),
+                'logged_in'         => true,
             ]);
             return redirect()->to('/')->with('success', 'Logged in as Admin');
         }

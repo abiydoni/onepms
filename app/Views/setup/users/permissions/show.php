@@ -281,6 +281,7 @@ function toggleModuleAll(modId, checked) {
     document.querySelectorAll(`tr[data-mod="${modId}"] input[type="checkbox"]`).forEach(cb => {
         cb.checked = checked;
     });
+    refreshRowAllCheckboxes();
 }
 
 function cascadeFromSub(subId, col, checked) {
@@ -291,6 +292,11 @@ function cascadeFromSub(subId, col, checked) {
             if (viewCb) viewCb.checked = true;
         }
     });
+    const subRow = document.querySelector(`tr[data-level="sub"][data-sub="${subId}"]`);
+    if (subRow && subRow.dataset.mod) {
+        syncModuleColumnFromSubs(subRow.dataset.mod, col);
+        if (checked && col !== 'can_view') syncModuleColumnFromSubs(subRow.dataset.mod, 'can_view');
+    }
     refreshRowAllCheckboxes();
 }
 
@@ -298,12 +304,27 @@ function toggleSubAll(subId, checked) {
     document.querySelectorAll(`tr[data-sub="${subId}"] input[type="checkbox"]`).forEach(cb => {
         cb.checked = checked;
     });
+    const subRow = document.querySelector(`tr[data-level="sub"][data-sub="${subId}"]`);
+    if (subRow && subRow.dataset.mod) {
+        ['can_view', 'can_create', 'can_edit', 'can_delete', 'can_export'].forEach(c => syncModuleColumnFromSubs(subRow.dataset.mod, c));
+    }
+    refreshRowAllCheckboxes();
 }
 
 function toggleItemRow(itemId, checked) {
-    document.querySelectorAll(`input[data-item="${itemId}"]`).forEach(cb => {
+    const boxes = [...document.querySelectorAll(`input[data-item="${itemId}"]`)];
+    boxes.forEach(cb => {
         cb.checked = checked;
     });
+    if (boxes[0]) {
+        const subId = boxes[0].dataset.sub;
+        const modId = boxes[0].dataset.mod;
+        ['can_view', 'can_create', 'can_edit', 'can_delete', 'can_export'].forEach(c => {
+            syncSubColumnFromItems(subId, c);
+            syncModuleColumnFromSubs(modId, c);
+        });
+    }
+    refreshRowAllCheckboxes();
 }
 
 function onItemCheck(itemId, col, checked) {
@@ -311,10 +332,31 @@ function onItemCheck(itemId, col, checked) {
         const viewCb = document.querySelector(`input[data-item="${itemId}"][data-col="can_view"]`);
         if (viewCb) viewCb.checked = true;
     }
-    const boxes = [...document.querySelectorAll(`input[data-item="${itemId}"]`)];
-    const rowAll = document.querySelector(`input[data-row-all="${itemId}"]`);
-    if (rowAll) {
-        rowAll.checked = boxes.length > 0 && boxes.every(b => b.checked);
+    const targetCb = document.querySelector(`input[data-item="${itemId}"][data-col="${col}"]`);
+    if (targetCb) {
+        syncSubColumnFromItems(targetCb.dataset.sub, col);
+        syncModuleColumnFromSubs(targetCb.dataset.mod, col);
+        if (checked && col !== 'can_view') {
+            syncSubColumnFromItems(targetCb.dataset.sub, 'can_view');
+            syncModuleColumnFromSubs(targetCb.dataset.mod, 'can_view');
+        }
+    }
+    refreshRowAllCheckboxes();
+}
+
+function syncSubColumnFromItems(subId, col) {
+    const itemBoxes = [...document.querySelectorAll(`input[data-level="item"][data-sub="${subId}"][data-col="${col}"]`)];
+    const subCb = document.querySelector(`input[data-level="sub"][data-sub="${subId}"][data-col="${col}"]`);
+    if (subCb && itemBoxes.length > 0) {
+        subCb.checked = itemBoxes.every(b => b.checked);
+    }
+}
+
+function syncModuleColumnFromSubs(modId, col) {
+    const subBoxes = [...document.querySelectorAll(`input[data-level="sub"][data-mod="${modId}"][data-col="${col}"]`)];
+    const modCb = document.querySelector(`input[data-level="module"][data-mod="${modId}"][data-col="${col}"]`);
+    if (modCb && subBoxes.length > 0) {
+        modCb.checked = subBoxes.every(b => b.checked);
     }
 }
 

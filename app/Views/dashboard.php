@@ -5,15 +5,26 @@
 <?= $this->section('header') ?><?= ld('App.dashboard') ?><?= $this->endSection() ?>
 
 <?= $this->section('header_actions') ?>
-    <button class="bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 font-bold text-xs text-slate-600 hover:bg-slate-50 flex items-center gap-2">
-        <i class="cil-cloud-download"></i> <?= ld('App.export') ?> xls
-    </button>
+    <?php if (! empty($is_superadmin) || ! empty($authorized_routes['front-office/reservation?tab=new'])): ?>
     <a href="<?= base_url('front-office/reservation?tab=new') ?>" class="bg-pms-primary px-4 py-2 rounded-xl shadow-lg font-bold text-xs text-white hover:opacity-90 flex items-center gap-2">
         <i class="cil-plus"></i> <?= ld('App.new_booking') ?>
     </a>
+    <?php endif; ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+
+<?php if (session('success')): ?>
+<div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+    <i class="cil-check-circle text-base"></i><span><?= esc(session('success')) ?></span>
+</div>
+<?php endif; ?>
+
+<?php if (session('error')): ?>
+<div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+    <i class="cil-warning text-base"></i><span><?= esc(session('error')) ?></span>
+</div>
+<?php endif; ?>
 
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
     <!-- Stats Cards - More Modern -->
