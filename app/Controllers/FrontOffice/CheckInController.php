@@ -414,13 +414,17 @@ class CheckInController extends BaseController
 
         // Optional: post full stay room charge to Folio right away
         if ($postRoomChg) {
-            $rcType = $ttModel->where('code', 'ROOM_CHARGE')->first()
+            $rcCode = $isGroup === 1 ? 'ROOM_GROUP' : 'ROOM_CHARGE';
+            $rcType = $ttModel->where('code', $rcCode)->first()
+                ?: $ttModel->where('code', 'ROOM_CHARGE')->first()
                 ?: $ttModel->where('type', 'DEBIT')->first();
             if ($rcType) {
-                $folioModel->insert([
+                $rateCoaId = ! empty($rate['coa_id']) ? (int) $rate['coa_id'] : (! empty($rcType['coa_id']) ? (int) $rcType['coa_id'] : null);
+                $rcFolioId = (int) $folioModel->insert([
                     'reservation_id'      => $resId,
                     'room_id'             => $roomId,
                     'transaction_type_id' => (int) $rcType['id'],
+                    'coa_id'              => $rateCoaId,
                     'description'         => 'Room Charge (' . $rate['code'] . ' • ' . $calc['nights'] . 'N • RM ' . $room['room_number'] . ')',
                     'qty'                 => $calc['nights'],
                     'amount'              => round($calc['avg_per_night'], 2),
@@ -431,7 +435,9 @@ class CheckInController extends BaseController
                     'total_amount'        => round($grandTotal, 2),
                     'is_paid'             => 0,
                     'created_by'          => $userId,
-                ]);
+                ], true);
+
+                \App\Models\JournalEntryModel::postForFolio($rcFolioId, $rateCoaId);
             }
         }
 
@@ -457,7 +463,7 @@ class CheckInController extends BaseController
                 ], true);
 
                 $paymentModel = new PaymentModel();
-                $paymentModel->insert([
+                $newPayId     = (int) $paymentModel->insert([
                     'reservation_id'  => $resId,
                     'folio_id'        => $folioId,
                     'payment_type_id' => $paymentTypeId,
@@ -466,7 +472,9 @@ class CheckInController extends BaseController
                     'ref_number'      => $paymentRef !== '' ? $paymentRef : null,
                     'remarks'         => 'Walk-In Deposit',
                     'created_by'      => $userId,
-                ]);
+                ], true);
+
+                \App\Models\JournalEntryModel::postForPayment($newPayId);
             }
         }
 

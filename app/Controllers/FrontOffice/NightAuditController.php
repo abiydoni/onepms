@@ -4,6 +4,7 @@ namespace App\Controllers\FrontOffice;
 
 use App\Controllers\BaseController;
 use App\Models\FolioModel;
+use App\Models\JournalEntryModel;
 use App\Models\NightAuditLogModel;
 use App\Models\PropertySettingModel;
 use App\Models\RoomRateModel;
@@ -149,11 +150,13 @@ class NightAuditController extends BaseController
                 continue;
             }
 
-            $txType = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
-            $folioModel->insert([
+            $txType    = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
+            $lineCoaId = ! empty($it['room_rate_coa_id']) ? (int) $it['room_rate_coa_id'] : (! empty($txType['coa_id']) ? (int) $txType['coa_id'] : null);
+            $newFolioId = (int) $folioModel->insert([
                 'reservation_id'      => (int) $it['reservation_id'],
                 'room_id'             => $it['room_id'] ? (int) $it['room_id'] : null,
                 'transaction_type_id' => (int) $txType['id'],
+                'coa_id'              => $lineCoaId,
                 'description'         => $it['post_description'],
                 'qty'                 => 1,
                 'amount'              => $it['line_total'],
@@ -164,7 +167,9 @@ class NightAuditController extends BaseController
                 'total_amount'        => $it['line_total'],
                 'is_paid'             => 0,
                 'created_by'          => $userId,
-            ]);
+            ], true);
+
+            JournalEntryModel::postForFolio($newFolioId, $lineCoaId, $businessDate);
 
             $touchedRes[(int) $it['reservation_id']] = true;
             $postedCount++;
@@ -238,7 +243,7 @@ class NightAuditController extends BaseController
                 g.first_name, g.last_name,
                 rm.room_number,
                 rt.code AS room_type_code, rt.name AS room_type_name,
-                rate.code AS room_rate_code, rate.weekday_rate, rate.weekend_rate, rate.is_tax_inclusive')
+                rate.code AS room_rate_code, rate.coa_id AS room_rate_coa_id, rate.weekday_rate, rate.weekend_rate, rate.is_tax_inclusive')
             ->join('pms_reservations r', 'r.id = rr.reservation_id')
             ->join('pms_guests g', 'g.id = r.guest_id', 'left')
             ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
@@ -331,6 +336,7 @@ class NightAuditController extends BaseController
                 'room_type_code'   => $row['room_type_code'],
                 'room_type_name'   => $row['room_type_name'],
                 'room_rate_code'   => $row['room_rate_code'] ?: 'CUSTOM',
+                'room_rate_coa_id' => ! empty($row['room_rate_coa_id']) ? (int) $row['room_rate_coa_id'] : null,
                 'is_tax_inclusive' => $isNett,
                 'nightly_gross'    => round($nightlyBase, 2),
                 'nightly_base'     => $netBase,

@@ -36,6 +36,8 @@ class DrrItemModel extends PmsBaseModel
 
     public const SOURCE_TYPES = [
         'NONE'          => 'None (Header / Formula)',
+        'COA_ACCOUNT'   => 'COA Account — Auto-Journal GL (by COA Code, e.g. 41011, 42011, 21010)',
+        'EXTRA_CHARGE'  => 'Item Charge Master (by Extra Charge Code & COA)',
         'FOLIO_DEBIT'   => 'Folio Debit — Net Revenue (by Transaction Type)',
         'FOLIO_CREDIT'  => 'Folio Credit — Discount / Rebate (by Transaction Type)',
         'SERVICE_DEPT'  => 'Service Charge Collection (by Dept: ROOM / FB / OOD / MISC)',
@@ -78,28 +80,28 @@ class DrrItemModel extends PmsBaseModel
             ->getResultArray();
 
         $rows = [
-            // === REVENUE ===
+            // === REVENUE (Auto-Journalized via COA from Rate Codes & Item Charges) ===
             ['HDR_REVENUE', 'Revenue', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, 'slate'],
             ['HDR_ROOM', 'Room Revenue', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, null],
-            ['ROOM_TRANS', 'Transient Room Revenue', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'ROOM_TRANSIENT,ROOM_CHARGE_TRANSIENT', null, 1, 0, null],
-            ['ROOM_GROUP', 'Group Room Revenue', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'ROOM_GROUP,ROOM_CHARGE_GROUP', null, 1, 0, null],
+            ['ROOM_TRANS', 'Transient Room Revenue', 'REVENUE', 'LINE', 'COA_ACCOUNT', '41011,41010', null, 1, 0, null],
+            ['ROOM_GROUP', 'Group Room Revenue', 'REVENUE', 'LINE', 'COA_ACCOUNT', '41012', null, 1, 0, null],
             ['ROOM_CONTRACT', 'Contract Room', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'ROOM_CONTRACT', null, 1, 0, null],
-            ['ROOM_OTHER', 'Other Room Revenue', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'EXTRA_BED,LATE_CO,EARLY_CI,ROOM_OTHER', null, 1, 0, null],
+            ['ROOM_OTHER', 'Other Room Revenue', 'REVENUE', 'LINE', 'COA_ACCOUNT', '41013', null, 1, 0, null],
             ['ROOM_SHARE', 'Room Share', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'ROOM_SHARE', null, 1, 0, null],
             ['TOT_ROOM_REV', 'Total Room Revenue', 'REVENUE', 'SUBTOTAL', 'NONE', null, 'SUM(ROOM_TRANS, ROOM_GROUP, ROOM_CONTRACT, ROOM_OTHER, ROOM_SHARE)', 0, 1, 'slate'],
 
             ['HDR_FOOD', 'Food Revenue', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, null],
-            ['FOOD_RESTO', 'Restaurant', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'FNB,FNB_RESTAURANT,RESTAURANT', null, 1, 0, null],
-            ['FOOD_LOUNGE', 'Lounge', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'FNB_LOUNGE', null, 1, 0, null],
-            ['FOOD_RS', 'Room Service', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'FNB_RS,ROOM_SERVICE', null, 1, 0, null],
-            ['FOOD_BANQUET', 'Banquet', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'FNB_BANQUET,BANQUET', null, 1, 0, null],
-            ['FOOD_MINIBAR', 'Minibar Food', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'MINIBAR,MINIBAR_FOOD', null, 1, 0, null],
+            ['FOOD_RESTO', 'Restaurant Food', 'REVENUE', 'LINE', 'COA_ACCOUNT', '42011,41020', null, 1, 0, null],
+            ['FOOD_LOUNGE', 'Lounge Food', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'FNB_LOUNGE', null, 1, 0, null],
+            ['FOOD_RS', 'Room Service Food', 'REVENUE', 'LINE', 'COA_ACCOUNT', '42012', null, 1, 0, null],
+            ['FOOD_BANQUET', 'Banquet & Meeting', 'REVENUE', 'LINE', 'COA_ACCOUNT', '42013', null, 1, 0, null],
+            ['FOOD_MINIBAR', 'Minibar Food', 'REVENUE', 'LINE', 'EXTRA_CHARGE', 'MINIBAR', null, 1, 0, null],
             ['TOT_FOOD_REV', 'Total Food Revenue', 'REVENUE', 'SUBTOTAL', 'NONE', null, 'SUM(FOOD_RESTO, FOOD_LOUNGE, FOOD_RS, FOOD_BANQUET, FOOD_MINIBAR)', 0, 1, 'slate'],
 
             ['HDR_BEV', 'Beverage Revenue', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, null],
-            ['BEV_RESTO', 'Restaurant Beverage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'BEV_RESTAURANT', null, 1, 0, null],
+            ['BEV_RESTO', 'Restaurant Beverage', 'REVENUE', 'LINE', 'COA_ACCOUNT', '42021', null, 1, 0, null],
             ['BEV_LOUNGE', 'Lounge Beverage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'BEV_LOUNGE', null, 1, 0, null],
-            ['BEV_RS', 'Room Service Beverage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'BEV_RS', null, 1, 0, null],
+            ['BEV_RS', 'Room Service Beverage', 'REVENUE', 'LINE', 'COA_ACCOUNT', '42022', null, 1, 0, null],
             ['BEV_BANQUET', 'Banquet Beverage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'BEV_BANQUET', null, 1, 0, null],
             ['BEV_MINIBAR', 'Minibar Beverage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'MINIBAR_BEV', null, 1, 0, null],
             ['TOT_BEV_REV', 'Total Beverage Revenue', 'REVENUE', 'SUBTOTAL', 'NONE', null, 'SUM(BEV_RESTO, BEV_LOUNGE, BEV_RS, BEV_BANQUET, BEV_MINIBAR)', 0, 1, 'slate'],
@@ -113,32 +115,32 @@ class DrrItemModel extends PmsBaseModel
             ['TOT_FB_REV', 'Total F & B Revenue', 'REVENUE', 'FORMULA', 'NONE', null, 'TOT_FOOD_REV + TOT_BEV_REV + TOT_FB_MISC', 0, 1, 'blue'],
 
             ['HDR_OOD', 'Other Operated Department', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, null],
-            ['OOD_LAUNDRY_IN', 'In House Laundry', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'LAUNDRY,LAUNDRY_IN', null, 1, 0, null],
+            ['OOD_LAUNDRY_IN', 'In House Laundry', 'REVENUE', 'LINE', 'COA_ACCOUNT', '43011', null, 1, 0, null],
             ['OOD_LAUNDRY_OUT', 'Outside Laundry', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'LAUNDRY_OUT', null, 1, 0, null],
             ['OOD_TOBACCO', 'MOD - Tobacco', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'TOBACCO', null, 1, 0, null],
             ['OOD_DRUGSTORE', 'MOD - Drugstore', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'DRUGSTORE', null, 1, 0, null],
             ['TOT_OOD_REV', 'Total OOD', 'REVENUE', 'SUBTOTAL', 'NONE', null, 'SUM(OOD_LAUNDRY_IN, OOD_LAUNDRY_OUT, OOD_TOBACCO, OOD_DRUGSTORE)', 0, 1, 'slate'],
 
             ['HDR_MISC', 'Miscellaneous Income', 'REVENUE', 'HEADER', 'NONE', null, null, 0, 1, null],
-            ['MISC_SPA', 'Spa & Massage', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'SPA', null, 1, 0, null],
+            ['MISC_SPA', 'Spa & Massage', 'REVENUE', 'LINE', 'COA_ACCOUNT', '43012', null, 1, 0, null],
             ['MISC_BC', 'Business Center', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'BUSINESS_CENTER', null, 1, 0, null],
             ['MISC_RENTAL', 'Space Rental & Concessions', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'SPACE_RENTAL', null, 1, 0, null],
             ['MISC_TEL', 'Telephone / Internet', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'TELEPHONE', null, 1, 0, null],
-            ['MISC_OTHER', 'Miscellaneous Revenue', 'REVENUE', 'LINE', 'FOLIO_DEBIT', 'MISC_OTHER', null, 1, 0, null],
+            ['MISC_OTHER', 'Miscellaneous Revenue', 'REVENUE', 'LINE', 'COA_ACCOUNT', '43013,41030', null, 1, 0, null],
             ['TOT_MISC_REV', 'Total Miscellaneous Income', 'REVENUE', 'SUBTOTAL', 'NONE', null, 'SUM(MISC_SPA, MISC_BC, MISC_RENTAL, MISC_TEL, MISC_OTHER)', 0, 1, 'slate'],
 
             ['TOT_HOTEL_REV', 'Total Hotel Revenue', 'REVENUE', 'FORMULA', 'NONE', null, 'TOT_ROOM_REV + TOT_FB_REV + TOT_OOD_REV + TOT_MISC_REV', 0, 1, 'blue'],
 
-            // === LIABILITIES ===
+            // === LIABILITIES (Auto-Journalized Tax & Service Payable COA) ===
             ['HDR_LIAB', 'Liabilities & Payable Share', 'LIABILITIES', 'HEADER', 'NONE', null, null, 0, 1, 'slate'],
-            ['SVC_ROOM', 'Rooms Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'ROOM', null, 1, 0, null],
-            ['SVC_FB', 'FB Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'FB', null, 1, 0, null],
+            ['SVC_ROOM', 'Rooms Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21020', null, 1, 0, null],
+            ['SVC_FB', 'FB Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21021', null, 1, 0, null],
             ['SVC_OOD', 'MOD Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'OOD', null, 1, 0, null],
             ['SVC_MISC', 'Miscellaneous Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'MISC', null, 1, 0, null],
             ['TOT_SVC', 'Service Collection', 'LIABILITIES', 'SUBTOTAL', 'NONE', null, 'SUM(SVC_ROOM, SVC_FB, SVC_OOD, SVC_MISC)', 0, 1, 'slate'],
 
-            ['TAX_ROOM', 'Room Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'ROOM', null, 1, 0, null],
-            ['TAX_FB', 'FB Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'FB', null, 1, 0, null],
+            ['TAX_ROOM', 'Room Tax (PB1)', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21010', null, 1, 0, null],
+            ['TAX_FB', 'FB Tax (PB1)', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21011', null, 1, 0, null],
             ['TAX_OOD', 'MOD Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'OOD', null, 1, 0, null],
             ['TAX_MISC', 'Miscellaneous Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'MISC', null, 1, 0, null],
             ['TOT_TAX', 'Tax Collection', 'LIABILITIES', 'SUBTOTAL', 'NONE', null, 'SUM(TAX_ROOM, TAX_FB, TAX_OOD, TAX_MISC)', 0, 1, 'slate'],

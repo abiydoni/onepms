@@ -1351,4 +1351,10 @@ return [
     'drr_item_updated'             => 'Baris / rumus DRR berhasil diperbarui.',
     'drr_item_deleted'             => 'Baris DRR berhasil dihapus.',
     'drr_reset_ok'                 => 'Template standar DRR berhasil diterapkan ({count} baris).',
+
+    // Auto-Journal COA Mapping & DRR Item Charge Integration
+    'coa_revenue_account'          => 'Akun Pendapatan COA (Auto-Jurnal)',
+    'coa_default_auto'             => '— Otomatis sesuai Tipe Transaksi / Default —',
+    'drr_pick_coa_hint'            => 'Klik Akun COA (Auto-Jurnal GL) untuk menarik nilai langsung dari jurnal:',
+    'drr_pick_item_charge_hint'    => 'Klik Item Charge Master (sudah dipetakan COA) untuk menarik nilai per item:',
 ];

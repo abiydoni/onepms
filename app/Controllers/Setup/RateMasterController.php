@@ -39,12 +39,18 @@ class RateMasterController extends BaseController
             'season_type'  => $this->request->getGet('season_type'),
         ];
 
+        $coas = \Config\Database::connect()->table('pms_coa')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
         return view('setup/rate_master/room_rates', array_merge($this->viewData, [
             'title'                => ld('App.room_rate_master'),
             'rates'                => $this->roomRateModel->getFilteredRates($filters),
             'filters'              => $filters,
             'room_types'           => $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll(),
             'rate_plans'           => $this->ratePlanModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll(),
+            'coas'                 => $coas,
             'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
@@ -144,6 +150,7 @@ class RateMasterController extends BaseController
         }
 
         $ratePlanId = (int) ($this->request->getPost('rate_plan_id') ?: 0);
+        $coaId      = (int) ($this->request->getPost('coa_id') ?: 0);
         $validFrom  = trim((string) ($this->request->getPost('valid_from') ?? ''));
         $validTo    = trim((string) ($this->request->getPost('valid_to') ?? ''));
 
@@ -152,6 +159,7 @@ class RateMasterController extends BaseController
             'name'             => $name,
             'room_type_id'     => $roomTypeId,
             'rate_plan_id'     => $ratePlanId > 0 ? $ratePlanId : null,
+            'coa_id'           => $coaId > 0 ? $coaId : null,
             'season_type'      => $season,
             'weekday_rate'     => $this->parseMoney($this->request->getPost('weekday_rate')),
             'weekend_rate'     => $this->parseMoney($this->request->getPost('weekend_rate')),
@@ -174,11 +182,17 @@ class RateMasterController extends BaseController
     {
         $cat = $this->request->getGet('category');
 
+        $coas = \Config\Database::connect()->table('pms_coa')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
         return view('setup/rate_master/extra_charges', array_merge($this->viewData, [
             'title'                => ld('App.extra_charge_master'),
             'charges'              => $this->extraChargeModel->getAllWithTxType($cat ?: null),
             'active_category'      => $cat ?: '',
             'tx_types'             => $this->txTypeModel->where('type', 'DEBIT')->orderBy('code', 'ASC')->findAll(),
+            'coas'                 => $coas,
             'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
@@ -272,7 +286,14 @@ class RateMasterController extends BaseController
             $unit = 'per_item';
         }
 
-        $txId = (int) ($this->request->getPost('transaction_type_id') ?: 0);
+        $txId  = (int) ($this->request->getPost('transaction_type_id') ?: 0);
+        $coaId = (int) ($this->request->getPost('coa_id') ?: 0);
+        if ($coaId <= 0 && $txId > 0) {
+            $txRow = $this->txTypeModel->find($txId);
+            if ($txRow && ! empty($txRow['coa_id'])) {
+                $coaId = (int) $txRow['coa_id'];
+            }
+        }
 
         return [
             'code'                => substr($code, 0, 30),
@@ -281,6 +302,7 @@ class RateMasterController extends BaseController
             'price'               => $this->parseMoney($this->request->getPost('price')),
             'charge_unit'         => $unit,
             'transaction_type_id' => $txId > 0 ? $txId : null,
+            'coa_id'              => $coaId > 0 ? $coaId : null,
             'is_taxable'          => $this->request->getPost('is_taxable') ? 1 : 0,
             'is_tax_inclusive'    => $this->request->getPost('is_tax_inclusive') ? 1 : 0,
             'description'         => trim((string) ($this->request->getPost('description') ?? '')) ?: null,

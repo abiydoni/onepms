@@ -18,6 +18,8 @@ class FolioModel extends PmsBaseModel
         'reservation_id',
         'room_id',
         'transaction_type_id',
+        'extra_charge_id',
+        'coa_id',
         'description',
         'amount',
         'qty',

@@ -30,6 +30,7 @@ class VenueModel extends PmsBaseModel
         'hourly_rate',
         'is_taxable',
         'is_tax_inclusive',
+        'coa_id',
         'facilities',
         'description',
         'sort_order',
@@ -39,8 +40,9 @@ class VenueModel extends PmsBaseModel
     public function getAllWithDetails(?string $type = null): array
     {
         $builder = $this->db->table('pms_venues v')
-            ->select('v.*, b.code AS branch_code, b.name AS branch_name')
+            ->select('v.*, b.code AS branch_code, b.name AS branch_name, c.code AS coa_code, c.name AS coa_name')
             ->join('pms_branches b', 'b.id = v.branch_id AND b.deleted_at IS NULL', 'left')
+            ->join('pms_coa c', 'c.id = v.coa_id', 'left')
             ->where('v.deleted_at', null);
 
         if ($type && in_array($type, ['ballroom', 'meeting_room', 'boardroom', 'outdoor', 'lounge'], true)) {

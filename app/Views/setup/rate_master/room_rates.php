@@ -117,13 +117,16 @@
                             <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-mono font-bold text-[10px]"><?= esc($r['code']) ?></span>
                             <span class="font-bold text-slate-800"><?= esc($r['name']) ?></span>
                         </div>
-                        <div class="mt-0.5 flex items-center gap-1.5 text-[10px]">
+                        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
                             <?php if (! empty($r['rp_code'])): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold"><?= esc($r['rp_code']) ?> — <?= esc($r['rp_name']) ?></span>
                             <?php endif; ?>
                             <span class="px-1.5 py-0.5 rounded <?= (! empty($r['is_tax_inclusive']) || ! empty($global_tax_inclusive)) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' ?> font-bold">
                                 <?= ! empty($r['is_tax_inclusive']) ? ld('App.nett_badge') : (! empty($global_tax_inclusive) ? ld('App.global_nett_short') : ld('App.plus_tax_badge')) ?>
                             </span>
+                            <?php if (! empty($r['coa_code'])): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-bold" title="<?= esc($r['coa_name'] ?? '') ?>">COA <?= esc($r['coa_code']) ?></span>
+                            <?php endif; ?>
                         </div>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
@@ -294,6 +297,16 @@
             </label>
 
             <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_revenue_account') ?></label>
+                <select name="coa_id" id="rr-coa" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value=""><?= ld('App.coa_default_auto') ?></option>
+                    <?php foreach ($coas ?? [] as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>">[<?= esc($c['code']) ?>] <?= esc($c['name']) ?> (<?= esc($c['category']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.notes') ?></label>
                 <textarea name="notes" id="rr-notes" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl resize-none"></textarea>
             </div>
@@ -333,6 +346,7 @@ function openRoomRateModal(r) {
         document.getElementById('rr-to').value     = r.valid_to || '';
         document.getElementById('rr-active').value = parseInt(r.is_active) === 1 ? '1' : '0';
         document.getElementById('rr-nett').checked = parseInt(r.is_tax_inclusive || 0) === 1;
+        document.getElementById('rr-coa').value    = r.coa_id || '';
         document.getElementById('rr-notes').value  = r.notes || '';
     } else {
         form.action = '<?= base_url('setup/room-rate/store') ?>';
@@ -340,6 +354,7 @@ function openRoomRateModal(r) {
         document.getElementById('rr-season').value = 'regular';
         document.getElementById('rr-active').value = '1';
         document.getElementById('rr-nett').checked = pmsGlobalTaxIncl;
+        document.getElementById('rr-coa').value    = '';
     }
 
     pmsOpenModal('modal-room-rate');

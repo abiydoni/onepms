@@ -25,6 +25,7 @@ class RoomRateModel extends PmsBaseModel
         'valid_from',
         'valid_to',
         'is_tax_inclusive',
+        'coa_id',
         'notes',
         'is_active',
     ];
@@ -32,9 +33,10 @@ class RoomRateModel extends PmsBaseModel
     public function getFilteredRates(array $filters = []): array
     {
         $builder = $this->db->table('pms_room_rates rr')
-            ->select('rr.*, rt.code AS rt_code, rt.name AS rt_name, rp.code AS rp_code, rp.name AS rp_name')
+            ->select('rr.*, rt.code AS rt_code, rt.name AS rt_name, rp.code AS rp_code, rp.name AS rp_name, c.code AS coa_code, c.name AS coa_name')
             ->join('pms_room_types rt', 'rt.id = rr.room_type_id AND rt.deleted_at IS NULL', 'left')
             ->join('pms_rate_plans rp', 'rp.id = rr.rate_plan_id AND rp.deleted_at IS NULL', 'left')
+            ->join('pms_coa c', 'c.id = rr.coa_id', 'left')
             ->where('rr.deleted_at', null);
 
         if (! empty($filters['room_type_id'])) {

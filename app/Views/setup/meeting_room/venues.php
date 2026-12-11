@@ -133,13 +133,16 @@
                     <td class="py-2.5 px-3 text-right whitespace-nowrap">
                         <div class="font-bold text-slate-800">FD: Rp <?= number_format((float) $v['full_day_rate'], 0, ',', '.') ?></div>
                         <div class="text-[10px] text-slate-400">HD: Rp <?= number_format((float) $v['half_day_rate'], 0, ',', '.') ?></div>
-                        <div class="mt-0.5">
+                        <div class="mt-0.5 flex flex-wrap justify-end gap-1">
                             <?php if (empty($v['is_taxable'])): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
                             <?php elseif (! empty($v['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold"><?= ! empty($v['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?></span>
                             <?php else: ?>
                                 <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
+                            <?php endif; ?>
+                            <?php if (! empty($v['coa_code'])): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[9px] font-bold" title="<?= esc($v['coa_name'] ?? '') ?>">COA <?= esc($v['coa_code']) ?></span>
                             <?php endif; ?>
                         </div>
                     </td>
@@ -315,6 +318,16 @@
             </div>
 
             <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_revenue_account') ?></label>
+                <select name="coa_id" id="vn-coa" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value=""><?= ld('App.coa_default_auto') ?></option>
+                    <?php foreach ($coas ?? [] as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>">[<?= esc($c['code']) ?>] <?= esc($c['name']) ?> (<?= esc($c['category']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.venue_facilities') ?></label>
                 <input type="text" name="facilities" id="vn-fac" placeholder="LCD Projector, Sound System, Wireless Mic, Flipchart, Wi-Fi"
                        class="w-full px-3 py-2 border border-slate-200 rounded-xl">
@@ -373,6 +386,7 @@ function openVenueModal(v) {
         document.getElementById('vn-taxable').checked   = parseInt(v.is_taxable !== undefined ? v.is_taxable : 1) === 1;
         document.getElementById('vn-inclusive').checked = parseInt(v.is_tax_inclusive || 0) === 1;
         document.getElementById('vn-branch').value = v.branch_id || '';
+        document.getElementById('vn-coa').value    = v.coa_id || '';
         document.getElementById('vn-sort').value   = v.sort_order || 0;
         document.getElementById('vn-active').value = parseInt(v.is_active) === 1 ? '1' : '0';
         document.getElementById('vn-fac').value    = v.facilities || '';
@@ -381,6 +395,7 @@ function openVenueModal(v) {
         form.action = '<?= base_url('setup/venues/store') ?>';
         document.getElementById('vn-modal-title').innerHTML = '<i class="cil-building mr-1.5"></i><?= esc(ld('App.add_venue'), 'js') ?>';
         document.getElementById('vn-type').value   = 'meeting_room';
+        document.getElementById('vn-coa').value    = '';
         document.getElementById('vn-sort').value   = 1;
         document.getElementById('vn-active').value = '1';
         document.getElementById('vn-taxable').checked   = true;

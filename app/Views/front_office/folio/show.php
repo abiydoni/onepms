@@ -405,7 +405,7 @@ $stBadge = match ($reservation['status']) {
                                     data-tx-id="<?= (int) ($ec['transaction_type_id'] ?? 0) ?>"
                                     data-tx-name="<?= esc($ec['tx_name'] ?? '') ?>"
                                     data-category="<?= esc($ec['category'] ?? '') ?>">
-                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?> (<?= esc($ecTaxTag) ?>)
+                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?> (<?= esc($ecTaxTag) ?>)<?= ! empty($ec['coa_code']) ? ' · COA ' . esc($ec['coa_code']) : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

@@ -291,31 +291,61 @@ $fmtPrev = static function (float $v): string {
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-mono uppercase">
                     </div>
                 </div>
-                <div>
-                    <div class="text-[10px] font-bold text-slate-500 mb-1">Klik kode di bawah untuk menambahkan ke Source Codes:</div>
-                    <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded-lg border border-slate-200">
-                        <button type="button" onclick="appendDrrSourceCode('ROOM_CHARGE_TRANSIENT')" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[10px] hover:bg-blue-100">ROOM_CHARGE_TRANSIENT</button>
-                        <button type="button" onclick="appendDrrSourceCode('ROOM_CHARGE_GROUP')" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[10px] hover:bg-blue-100">ROOM_CHARGE_GROUP</button>
-                        <?php foreach ($tx_types as $tt): ?>
-                            <button type="button" onclick="appendDrrSourceCode('<?= esc($tt['code'], 'js') ?>')"
-                                    class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] hover:bg-sky-100 hover:text-sky-800"
-                                    title="<?= esc($tt['name']) ?>">
-                                <?= esc($tt['code']) ?>
-                            </button>
-                        <?php endforeach; ?>
-                        <?php foreach ($pay_types as $pt): ?>
-                            <button type="button" onclick="appendDrrSourceCode('<?= esc($pt['code'], 'js') ?>')"
-                                    class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-mono text-[10px] hover:bg-rose-100"
-                                    title="Payment: <?= esc($pt['name']) ?>">
-                                PAY:<?= esc($pt['code']) ?>
-                            </button>
-                        <?php endforeach; ?>
-                        <?php foreach (['ROOM', 'FB', 'OOD', 'MISC'] as $dept): ?>
-                            <button type="button" onclick="appendDrrSourceCode('<?= $dept ?>')"
-                                    class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-mono text-[10px] hover:bg-amber-100">
-                                DEPT:<?= $dept ?>
-                            </button>
-                        <?php endforeach; ?>
+                <div class="space-y-2">
+                    <div>
+                        <div class="text-[10px] font-bold text-indigo-700 mb-1"><?= ld('App.drr_pick_coa_hint') ?></div>
+                        <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded-lg border border-indigo-200">
+                            <?php foreach ($coas ?? [] as $c): ?>
+                                <button type="button" onclick="appendDrrSourceCode('<?= esc($c['code'], 'js') ?>', 'COA_ACCOUNT')"
+                                        class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono text-[10px] hover:bg-indigo-100"
+                                        title="<?= esc($c['name'] . ' (' . $c['category'] . ')') ?>">
+                                    <b><?= esc($c['code']) ?></b> <?= esc($c['name']) ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <?php if (! empty($extra_charges)): ?>
+                    <div>
+                        <div class="text-[10px] font-bold text-emerald-700 mb-1"><?= ld('App.drr_pick_item_charge_hint') ?></div>
+                        <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 bg-white rounded-lg border border-emerald-200">
+                            <?php foreach ($extra_charges as $ec): ?>
+                                <button type="button" onclick="appendDrrSourceCode('<?= esc($ec['code'], 'js') ?>', 'EXTRA_CHARGE')"
+                                        class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-mono text-[10px] hover:bg-emerald-100"
+                                        title="<?= esc($ec['name'] . (! empty($ec['coa_code']) ? ' — COA ' . $ec['coa_code'] : '')) ?>">
+                                    <b><?= esc($ec['code']) ?></b> <?= esc($ec['name']) ?><?= ! empty($ec['coa_code']) ? ' [' . esc($ec['coa_code']) . ']' : '' ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
+                    <div>
+                        <div class="text-[10px] font-bold text-slate-500 mb-1">Transaction Types / Payment Types / Dept:</div>
+                        <div class="flex flex-wrap gap-1 max-h-20 overflow-y-auto p-1.5 bg-white rounded-lg border border-slate-200">
+                            <button type="button" onclick="appendDrrSourceCode('ROOM_CHARGE_TRANSIENT', 'FOLIO_DEBIT')" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[10px] hover:bg-blue-100">ROOM_CHARGE_TRANSIENT</button>
+                            <button type="button" onclick="appendDrrSourceCode('ROOM_CHARGE_GROUP', 'FOLIO_DEBIT')" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-[10px] hover:bg-blue-100">ROOM_CHARGE_GROUP</button>
+                            <?php foreach ($tx_types as $tt): ?>
+                                <button type="button" onclick="appendDrrSourceCode('<?= esc($tt['code'], 'js') ?>', '<?= ($tt['type'] ?? 'DEBIT') === 'CREDIT' ? 'FOLIO_CREDIT' : 'FOLIO_DEBIT' ?>')"
+                                        class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] hover:bg-sky-100 hover:text-sky-800"
+                                        title="<?= esc($tt['name']) ?>">
+                                    <?= esc($tt['code']) ?>
+                                </button>
+                            <?php endforeach; ?>
+                            <?php foreach ($pay_types as $pt): ?>
+                                <button type="button" onclick="appendDrrSourceCode('<?= esc($pt['code'], 'js') ?>', 'PAYMENT_TYPE')"
+                                        class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-mono text-[10px] hover:bg-rose-100"
+                                        title="Payment: <?= esc($pt['name']) ?>">
+                                    PAY:<?= esc($pt['code']) ?>
+                                </button>
+                            <?php endforeach; ?>
+                            <?php foreach (['ROOM', 'FB', 'OOD', 'MISC'] as $dept): ?>
+                                <button type="button" onclick="appendDrrSourceCode('<?= $dept ?>')"
+                                        class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-mono text-[10px] hover:bg-amber-100">
+                                    DEPT:<?= $dept ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -471,7 +501,7 @@ function openDrrModal(item) {
         document.getElementById('drr-type').value      = 'LINE';
         document.getElementById('drr-order').value     = <?= (count($all_items) + 1) * 10 ?>;
         document.getElementById('drr-indent').value    = 1;
-        document.getElementById('drr-src-type').value  = 'FOLIO_DEBIT';
+        document.getElementById('drr-src-type').value  = 'COA_ACCOUNT';
         document.getElementById('drr-active').value    = '1';
         document.getElementById('drr-bold').checked    = false;
     }
@@ -480,9 +510,18 @@ function openDrrModal(item) {
     pmsOpenModal('modal-drr-item');
 }
 
-function appendDrrSourceCode(code) {
+function appendDrrSourceCode(code, suggestedSourceType) {
     var inp = document.getElementById('drr-src-codes');
+    var sel = document.getElementById('drr-src-type');
     if (!inp) return;
+    if (suggestedSourceType && sel && sel.value !== suggestedSourceType) {
+        if (!inp.value.trim() || sel.value === 'NONE') {
+            sel.value = suggestedSourceType;
+        } else {
+            sel.value = suggestedSourceType;
+            inp.value = '';
+        }
+    }
     var cur = inp.value.split(',').map(function(s){ return s.trim().toUpperCase(); }).filter(Boolean);
     if (!cur.includes(code.toUpperCase())) {
         cur.push(code.toUpperCase());

@@ -86,17 +86,19 @@ class AuditController extends BaseController
         $journalsCreated = 0;
         $touchedRes      = [];
 
-        // 1. Post unposted Room Charges & Journalize
+        // 1. Post unposted Room Charges & Auto-Journalize via COA
         foreach ($postingItems as $it) {
             if ($it['is_posted'] || ! $rcSingle) {
                 continue;
             }
 
-            $txType = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
-            $folioId = (int) $folioModel->insert([
+            $txType    = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
+            $lineCoaId = ! empty($it['room_rate_coa_id']) ? (int) $it['room_rate_coa_id'] : (! empty($txType['coa_id']) ? (int) $txType['coa_id'] : null);
+            $folioId   = (int) $folioModel->insert([
                 'reservation_id'      => (int) $it['reservation_id'],
                 'room_id'             => $it['room_id'] ? (int) $it['room_id'] : null,
                 'transaction_type_id' => (int) $txType['id'],
+                'coa_id'              => $lineCoaId,
                 'description'         => $it['post_description'],
                 'qty'                 => 1,
                 'amount'              => $it['line_total'],
@@ -114,103 +116,23 @@ class AuditController extends BaseController
             $taxPosted   += (float) $it['tax_amount'];
             $touchedRes[(int) $it['reservation_id']] = true;
 
-            if ($guestLedgerCoa && $it['line_total'] > 0) {
-                $revCoaId = ! empty($txType['coa_id']) ? (int) $txType['coa_id'] : (int) $roomRevCoa['id'];
-
-                // DEBIT: AR Guest Ledger
-                $journalModel->insert([
-                    'audit_date'     => $auditDate,
-                    'coa_id'         => (int) $guestLedgerCoa['id'],
-                    'reference_id'   => $folioId,
-                    'reference_type' => 'FOLIO',
-                    'description'    => 'AR Guest Ledger: ' . $it['booking_code'] . ($it['room_number'] ? ' RM ' . $it['room_number'] : ''),
-                    'debit'          => $it['line_total'],
-                    'credit'         => 0,
-                    'created_at'     => $now,
-                ]);
-                $journalsCreated++;
-
-                // CREDIT: Room Revenue
-                $journalModel->insert([
-                    'audit_date'     => $auditDate,
-                    'coa_id'         => $revCoaId,
-                    'reference_id'   => $folioId,
-                    'reference_type' => 'FOLIO',
-                    'description'    => 'Room Revenue: ' . $it['booking_code'],
-                    'debit'          => 0,
-                    'credit'         => $it['nightly_base'],
-                    'created_at'     => $now,
-                ]);
-                $journalsCreated++;
-
-                // CREDIT: Tax & Service Payable (if > 0)
-                if ((float) $it['tax_amount'] > 0 && $taxCoa) {
-                    $journalModel->insert([
-                        'audit_date'     => $auditDate,
-                        'coa_id'         => (int) $taxCoa['id'],
-                        'reference_id'   => $folioId,
-                        'reference_type' => 'FOLIO',
-                        'description'    => 'Tax & Service: ' . $it['booking_code'],
-                        'debit'          => 0,
-                        'credit'         => $it['tax_amount'],
-                        'created_at'     => $now,
-                    ]);
-                    $journalsCreated++;
-                }
-            }
+            $journalsCreated += JournalEntryModel::postForFolio($folioId, $lineCoaId, $auditDate);
         }
 
         foreach (array_keys($touchedRes) as $resId) {
             $folioModel->recalculateReservationFinancials((int) $resId);
         }
 
-        // 2. Journalize today's un-journalized payments
-        $alreadyJournaledPayIds = array_map('intval', array_column(
-            $db->table('pms_journal_entries')->select('reference_id')->where('reference_type', 'PAYMENT')->get()->getResultArray(),
-            'reference_id'
-        ));
+        // 2. Safety sweep: journalize any remaining un-journalized folios & payments on $auditDate (idempotent)
+        $sweep = JournalEntryModel::backfillMissingJournals($auditDate);
+        $journalsCreated += (int) ($sweep['total_journals'] ?? 0);
 
-        $payQb = $db->table('pms_payments p')
-            ->select('p.*, pt.coa_id AS payment_coa_id, pt.name AS payment_name')
-            ->join('pms_payment_types pt', 'pt.id = p.payment_type_id', 'left')
-            ->where('p.deleted_at', null)
-            ->where('DATE(p.payment_date)', $auditDate);
-        if (! empty($alreadyJournaledPayIds)) {
-            $payQb->whereNotIn('p.id', $alreadyJournaledPayIds);
-        }
-        $payments = $payQb->get()->getResultArray();
-
-        $paymentsJournalized = 0.0;
-        foreach ($payments as $p) {
-            $amt = (float) ($p['amount'] ?? 0);
-            if ($amt <= 0 || ! $guestLedgerCoa) {
-                continue;
-            }
-            $payCoaId = ! empty($p['payment_coa_id']) ? (int) $p['payment_coa_id'] : (int) $guestLedgerCoa['id'];
-
-            $journalModel->insert([
-                'audit_date'     => $auditDate,
-                'coa_id'         => $payCoaId,
-                'reference_id'   => (int) $p['id'],
-                'reference_type' => 'PAYMENT',
-                'description'    => 'Payment Received: ' . ($p['payment_name'] ?? 'Cashier'),
-                'debit'          => $amt,
-                'credit'         => 0,
-                'created_at'     => $now,
-            ]);
-            $journalModel->insert([
-                'audit_date'     => $auditDate,
-                'coa_id'         => (int) $guestLedgerCoa['id'],
-                'reference_id'   => (int) $p['id'],
-                'reference_type' => 'PAYMENT',
-                'description'    => 'AR Offset Payment: ' . ($p['payment_name'] ?? 'Cashier'),
-                'debit'          => 0,
-                'credit'         => $amt,
-                'created_at'     => $now,
-            ]);
-            $journalsCreated += 2;
-            $paymentsJournalized += $amt;
-        }
+        $paySumRow = $db->table('pms_payments')
+            ->selectSum('amount')
+            ->where('deleted_at', null)
+            ->where('DATE(payment_date)', $auditDate)
+            ->get()->getRowArray();
+        $paymentsJournalized = (float) ($paySumRow['amount'] ?? 0);
 
         // 3. Overnight Housekeeping Transition: OC / OR -> OD (Occupied Dirty)
         $roomStatusModel = new RoomStatusModel();

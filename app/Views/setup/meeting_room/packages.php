@@ -122,13 +122,16 @@
                         <?php if ((float) $p['price_per_pax'] > 0): ?>
                             <div class="font-bold text-pms-primary">Rp <?= number_format((float) $p['price_per_pax'], 0, ',', '.') ?> <span class="text-[10px] font-normal text-slate-400">/ pax</span></div>
                         <?php endif; ?>
-                        <div class="mt-0.5">
+                        <div class="mt-0.5 flex flex-wrap justify-end gap-1">
                             <?php if (empty($p['is_taxable'])): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
                             <?php elseif (! empty($p['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold"><?= ! empty($p['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?></span>
                             <?php else: ?>
                                 <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
+                            <?php endif; ?>
+                            <?php if (! empty($p['coa_code'])): ?>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[9px] font-bold" title="<?= esc($p['coa_name'] ?? '') ?>">COA <?= esc($p['coa_code']) ?></span>
                             <?php endif; ?>
                         </div>
                     </td>
@@ -271,6 +274,16 @@
             </div>
 
             <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_revenue_account') ?></label>
+                <select name="coa_id" id="pkg-coa" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value=""><?= ld('App.coa_default_auto') ?></option>
+                    <?php foreach ($coas ?? [] as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>">[<?= esc($c['code']) ?>] <?= esc($c['name']) ?> (<?= esc($c['category']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.inclusions') ?></label>
                 <textarea name="inclusions" id="pkg-inc" rows="3" placeholder="2x Coffee Break, 1x Buffet Lunch, LCD Projector, Sound System..."
                           class="w-full px-3 py-2 border border-slate-200 rounded-xl resize-none"></textarea>
@@ -325,6 +338,7 @@ function openPackageModal(p) {
         document.getElementById('pkg-hours').value      = parseFloat(p.duration_hours || 4);
         document.getElementById('pkg-sort').value       = p.sort_order || 0;
         document.getElementById('pkg-active').value     = parseInt(p.is_active) === 1 ? '1' : '0';
+        document.getElementById('pkg-coa').value        = p.coa_id || '';
         document.getElementById('pkg-inc').value        = p.inclusions || '';
         document.getElementById('pkg-terms').value      = p.terms_notes || '';
     } else {
@@ -335,6 +349,7 @@ function openPackageModal(p) {
         document.getElementById('pkg-hours').value      = 8;
         document.getElementById('pkg-sort').value       = 1;
         document.getElementById('pkg-active').value     = '1';
+        document.getElementById('pkg-coa').value        = '';
         document.getElementById('pkg-taxable').checked    = true;
         document.getElementById('pkg-inclusive').checked  = pmsGlobalTaxIncl;
     }

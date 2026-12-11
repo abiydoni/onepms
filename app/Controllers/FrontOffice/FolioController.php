@@ -9,6 +9,7 @@ use App\Models\ExtraChargeModel;
 use App\Models\FolioModel;
 use App\Models\GuestModel;
 use App\Models\InvoiceTemplateModel;
+use App\Models\JournalEntryModel;
 use App\Models\PaymentModel;
 use App\Models\PaymentTypeModel;
 use App\Models\ReservationModel;
@@ -400,6 +401,7 @@ class FolioController extends BaseController
         foreach ($rooms as $rm) {
             $subtotal       = round((float) $rm['price_per_night'] * $nights, 2);
             $isTaxInclusive = $taxModel->isGlobalTaxInclusive();
+            $rateCoaId      = ! empty($rcType['coa_id']) ? (int) $rcType['coa_id'] : null;
 
             if (! empty($rm['room_rate_id'])) {
                 $rate = $roomRateModel->find((int) $rm['room_rate_id']);
@@ -407,6 +409,9 @@ class FolioController extends BaseController
                     $calc           = $this->reservationModel->calculateStayPrice($rate, $reservation['check_in_date'], $reservation['check_out_date']);
                     $subtotal       = (float) $calc['subtotal'];
                     $isTaxInclusive = (bool) $calc['is_tax_inclusive'];
+                    if (! empty($rate['coa_id'])) {
+                        $rateCoaId = (int) $rate['coa_id'];
+                    }
                 }
             }
 
@@ -425,6 +430,7 @@ class FolioController extends BaseController
 
             $preparedLines[] = [
                 'room_id'      => ! empty($rm['room_id']) ? (int) $rm['room_id'] : null,
+                'coa_id'       => $rateCoaId,
                 'description'  => implode(' • ', array_filter($descParts)),
                 'subtotal'     => round($subtotal, 2),
                 'tax_rate_pct' => $taxRatePct,
@@ -454,10 +460,11 @@ class FolioController extends BaseController
             $netTotal      = max(0.0, round($line['gross_total'] - $discShare, 2));
             $netUnitAmount = round($netTotal / $nights, 2);
 
-            $this->folioModel->insert([
+            $newFolioId = (int) $this->folioModel->insert([
                 'reservation_id'      => $reservationId,
                 'room_id'             => $line['room_id'],
                 'transaction_type_id' => (int) $rcType['id'],
+                'coa_id'              => $line['coa_id'],
                 'description'         => $line['description'],
                 'qty'                 => $nights,
                 'amount'              => $netUnitAmount,
@@ -468,7 +475,9 @@ class FolioController extends BaseController
                 'total_amount'        => $netTotal,
                 'is_paid'             => 0,
                 'created_by'          => $userId,
-            ]);
+            ], true);
+
+            JournalEntryModel::postForFolio($newFolioId, $line['coa_id']);
         }
 
         $this->folioModel->recalculateReservationFinancials($reservationId);
@@ -494,13 +503,17 @@ class FolioController extends BaseController
 
         $scope            = 'OTHER';
         $itemTaxInclusive = false;
+        $resolvedCoaId    = null;
 
-        // Enforce mapped transaction_type_id & tax rules from Master Extra Charges when an extra charge item is chosen
+        // Enforce mapped transaction_type_id, COA & tax rules from Master Extra Charges when an extra charge item is chosen
         if ($extraChargeId > 0) {
             $ec = (new ExtraChargeModel())->find($extraChargeId);
             if ($ec) {
                 if (! empty($ec['transaction_type_id'])) {
                     $txTypeId = (int) $ec['transaction_type_id'];
+                }
+                if (! empty($ec['coa_id'])) {
+                    $resolvedCoaId = (int) $ec['coa_id'];
                 }
                 $scope            = TaxServiceModel::mapCategoryToScope((string) ($ec['category'] ?? 'OTHER'));
                 $itemTaxInclusive = (int) ($ec['is_tax_inclusive'] ?? 0) === 1;
@@ -508,15 +521,21 @@ class FolioController extends BaseController
                     $applyTax = false;
                 }
             }
-        } elseif ($txTypeId > 0) {
+        }
+        if ($txTypeId > 0) {
             $tt = $this->transactionTypeModel->find($txTypeId);
-            $code = strtoupper((string) ($tt['code'] ?? ''));
-            if (in_array($code, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true)) {
-                $scope = 'FNB';
-            } elseif ($code === 'LAUNDRY') {
-                $scope = 'LAUNDRY';
-            } elseif (in_array($code, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'EXTRA_BED', 'LATE_CHECKOUT'], true)) {
-                $scope = 'ROOM';
+            if (! $resolvedCoaId && ! empty($tt['coa_id'])) {
+                $resolvedCoaId = (int) $tt['coa_id'];
+            }
+            if ($extraChargeId <= 0) {
+                $code = strtoupper((string) ($tt['code'] ?? ''));
+                if (in_array($code, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true)) {
+                    $scope = 'FNB';
+                } elseif ($code === 'LAUNDRY') {
+                    $scope = 'LAUNDRY';
+                } elseif (in_array($code, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'EXTRA_BED', 'LATE_CHECKOUT'], true)) {
+                    $scope = 'ROOM';
+                }
             }
         }
 
@@ -534,10 +553,12 @@ class FolioController extends BaseController
         $db = \Config\Database::connect();
         $db->transStart();
 
-        $this->folioModel->insert([
+        $newFolioId = (int) $this->folioModel->insert([
             'reservation_id'      => $reservationId,
             'room_id'             => $roomId,
             'transaction_type_id' => $txTypeId,
+            'extra_charge_id'     => $extraChargeId > 0 ? $extraChargeId : null,
+            'coa_id'              => $resolvedCoaId,
             'description'         => $description,
             'qty'                 => $qty,
             'amount'              => round($unitAmount, 2),
@@ -548,7 +569,9 @@ class FolioController extends BaseController
             'total_amount'        => round($total, 2),
             'is_paid'             => 0,
             'created_by'          => (int) (session('pms_user_id') ?? 0) ?: null,
-        ]);
+        ], true);
+
+        JournalEntryModel::postForFolio($newFolioId, $resolvedCoaId);
 
         $this->folioModel->recalculateReservationFinancials($reservationId);
         $db->transComplete();
@@ -586,6 +609,9 @@ class FolioController extends BaseController
         $reservationId = (int) $folio['reservation_id'];
         $db            = \Config\Database::connect();
         $db->transStart();
+
+        // Reverse auto-journal entries before soft-deleting folio & linked payments
+        JournalEntryModel::reverseForFolio($folioId, 'Folio Void #' . $folioId);
 
         // Also soft-delete any linked payment row
         $linkedPayments = $this->paymentModel->where('folio_id', $folioId)->findAll();
@@ -652,7 +678,7 @@ class FolioController extends BaseController
             'created_by'          => $userId,
         ], true);
 
-        $this->paymentModel->insert([
+        $newPaymentId = (int) $this->paymentModel->insert([
             'reservation_id'  => $reservationId,
             'folio_id'        => $newFolioId,
             'payment_type_id' => $paymentTypeId,
@@ -661,7 +687,9 @@ class FolioController extends BaseController
             'ref_number'      => $refNumber !== '' ? $refNumber : null,
             'remarks'         => $remarks !== '' ? $remarks : null,
             'created_by'      => $userId,
-        ]);
+        ], true);
+
+        JournalEntryModel::postForPayment($newPaymentId);
 
         $this->folioModel->recalculateReservationFinancials($reservationId);
         $db->transComplete();

@@ -29,11 +29,17 @@ class MeetingRoomController extends BaseController
     {
         $type = $this->request->getGet('type');
 
+        $coas = \Config\Database::connect()->table('pms_coa')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
         return view('setup/meeting_room/venues', array_merge($this->viewData, [
             'title'                => ld('App.venue_list'),
             'venues'               => $this->venueModel->getAllWithDetails($type ?: null),
             'active_type'          => $type ?: '',
             'branches'             => $this->branchModel->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('name', 'ASC')->findAll(),
+            'coas'                 => $coas,
             'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
@@ -132,10 +138,12 @@ class MeetingRoomController extends BaseController
         }
 
         $branchId = (int) ($this->request->getPost('branch_id') ?: 0);
+        $coaId    = (int) ($this->request->getPost('coa_id') ?: 0);
         $rawArea  = trim((string) ($this->request->getPost('area_sqm') ?? ''));
 
         return [
             'branch_id'      => $branchId > 0 ? $branchId : null,
+            'coa_id'         => $coaId > 0 ? $coaId : null,
             'code'           => $code,
             'name'           => $name,
             'venue_type'     => $venueType,
@@ -168,11 +176,17 @@ class MeetingRoomController extends BaseController
     {
         $type = $this->request->getGet('type');
 
+        $coas = \Config\Database::connect()->table('pms_coa')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
         return view('setup/meeting_room/packages', array_merge($this->viewData, [
             'title'                => ld('App.banquet_packages'),
             'packages'             => $this->packageModel->getAllWithVenue($type ?: null),
             'active_type'          => $type ?: '',
             'venues'               => $this->venueModel->getActiveList(),
+            'coas'                 => $coas,
             'global_tax_inclusive' => (new TaxServiceModel())->isGlobalTaxInclusive(),
         ]));
     }
@@ -262,12 +276,14 @@ class MeetingRoomController extends BaseController
         }
 
         $venueId = (int) ($this->request->getPost('venue_id') ?: 0);
+        $coaId   = (int) ($this->request->getPost('coa_id') ?: 0);
 
         return [
             'code'           => $code,
             'name'           => $name,
             'package_type'   => $pkgType,
             'venue_id'       => $venueId > 0 ? $venueId : null,
+            'coa_id'         => $coaId > 0 ? $coaId : null,
             'price_per_pax'    => $this->parseMoney($this->request->getPost('price_per_pax')),
             'flat_price'       => $this->parseMoney($this->request->getPost('flat_price')),
             'is_taxable'       => $this->request->getPost('is_taxable') ? 1 : 0,

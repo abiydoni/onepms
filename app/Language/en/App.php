@@ -1335,4 +1335,10 @@ return [
     'drr_item_updated'             => 'DRR row / formula updated successfully.',
     'drr_item_deleted'             => 'DRR row deleted successfully.',
     'drr_reset_ok'                 => 'Standard DRR template applied ({count} rows).',
+
+    // Auto-Journal COA Mapping & DRR Item Charge Integration
+    'coa_revenue_account'          => 'Revenue COA Account (Auto-Journal)',
+    'coa_default_auto'             => '— Auto from Transaction Type / Default —',
+    'drr_pick_coa_hint'            => 'Click a COA Account (Auto-Journal GL) to pull values directly from journal entries:',
+    'drr_pick_item_charge_hint'    => 'Click a Master Item Charge (with COA mapping) to pull values per item:',
 ];

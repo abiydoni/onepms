@@ -87,15 +87,26 @@ class ReportController extends BaseController
         $totalPctRatio = $svcRateSum + $taxRateSum;
         $svcShare      = $totalPctRatio > 0 ? ($svcRateSum / $totalPctRatio) : 0.0;
 
-        // Load YTD folio rows up to $date
+        // Load YTD folio rows up to $date (including linked Extra Charge item code)
         $folioRows = $db->table('pms_folios f')
             ->select('f.subtotal, f.discount_amount, f.tax_amount, f.total_amount, DATE(f.created_at) AS tx_date,
-                tt.code AS tx_code, tt.type AS tx_type, r.is_group')
+                tt.code AS tx_code, tt.type AS tx_type, ec.code AS ec_code, r.is_group')
             ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+            ->join('pms_extra_charges ec', 'ec.id = f.extra_charge_id', 'left')
             ->join('pms_reservations r', 'r.id = f.reservation_id', 'left')
             ->where('f.deleted_at', null)
             ->where('DATE(f.created_at) >=', $ytdStart)
             ->where('DATE(f.created_at) <=', $date)
+            ->get()
+            ->getResultArray();
+
+        // Load YTD Auto-Journal GL entries grouped by COA code (credit - debit works uniformly for Revenue, Liabilities & Credit Settlements)
+        $journalRows = $db->table('pms_journal_entries j')
+            ->select('j.audit_date, c.code AS coa_code, SUM(j.credit - j.debit) AS net_val')
+            ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
+            ->where('j.audit_date >=', $ytdStart)
+            ->where('j.audit_date <=', $date)
+            ->groupBy('j.audit_date, c.code')
             ->get()
             ->getResultArray();
 
@@ -122,14 +133,26 @@ class ReportController extends BaseController
             }
         };
 
-        $debitByCode  = [];
-        $creditByCode = [];
-        $svcByDept    = [];
-        $taxByDept    = [];
+        $debitByCode       = [];
+        $creditByCode      = [];
+        $extraChargeByCode = [];
+        $coaByCode         = [];
+        $svcByDept         = [];
+        $taxByDept         = [];
+
+        foreach ($journalRows as $jr) {
+            $jDate   = (string) ($jr['audit_date'] ?? '');
+            $coaCode = strtoupper(trim((string) ($jr['coa_code'] ?? '')));
+            $netVal  = round((float) ($jr['net_val'] ?? 0), 2);
+            if ($coaCode !== '' && abs($netVal) > 0.0001) {
+                $add3($coaByCode, $coaCode, $jDate, $netVal);
+            }
+        }
 
         foreach ($folioRows as $f) {
             $txDate = (string) ($f['tx_date'] ?? '');
             $txCode = strtoupper(trim((string) ($f['tx_code'] ?? '')));
+            $ecCode = strtoupper(trim((string) ($f['ec_code'] ?? '')));
             $txType = strtoupper(trim((string) ($f['tx_type'] ?? 'DEBIT')));
             $total  = (float) ($f['total_amount'] ?? 0);
             $taxAmt = (float) ($f['tax_amount'] ?? 0);
@@ -138,6 +161,10 @@ class ReportController extends BaseController
             if ($txType === 'CREDIT') {
                 $add3($creditByCode, $txCode, $txDate, -$total);
                 continue;
+            }
+
+            if ($ecCode !== '') {
+                $add3($extraChargeByCode, $ecCode, $txDate, $netRev);
             }
 
             // Virtual split for ROOM_CHARGE so Transient vs Group lines separate cleanly
@@ -241,7 +268,19 @@ class ReportController extends BaseController
                     explode(',', (string) ($it['source_codes'] ?? ''))
                 )));
 
-                if ($srcType === 'FOLIO_DEBIT') {
+                if ($srcType === 'COA_ACCOUNT') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($coaByCode[$sc]['today'] ?? 0);
+                        $m += (float) ($coaByCode[$sc]['mtd'] ?? 0);
+                        $y += (float) ($coaByCode[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'EXTRA_CHARGE') {
+                    foreach ($rawCodes as $sc) {
+                        $t += (float) ($extraChargeByCode[$sc]['today'] ?? 0);
+                        $m += (float) ($extraChargeByCode[$sc]['mtd'] ?? 0);
+                        $y += (float) ($extraChargeByCode[$sc]['ytd'] ?? 0);
+                    }
+                } elseif ($srcType === 'FOLIO_DEBIT') {
                     foreach ($rawCodes as $sc) {
                         $t += (float) ($debitByCode[$sc]['today'] ?? 0);
                         $m += (float) ($debitByCode[$sc]['mtd'] ?? 0);
@@ -373,6 +412,22 @@ class ReportController extends BaseController
             ->get()
             ->getResultArray();
 
+        $coas = $db->table('pms_coa')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $extraCharges = $db->table('pms_extra_charges ec')
+            ->select('ec.id, ec.code, ec.name, ec.category, c.code AS coa_code, c.name AS coa_name')
+            ->join('pms_coa c', 'c.id = ec.coa_id', 'left')
+            ->where('ec.deleted_at', null)
+            ->where('ec.is_active', 1)
+            ->orderBy('ec.category', 'ASC')
+            ->orderBy('ec.code', 'ASC')
+            ->get()
+            ->getResultArray();
+
         $sectionFilter = strtoupper(trim((string) ($this->request->getGet('section') ?: '')));
         $filteredItems = $sectionFilter !== ''
             ? array_values(array_filter($items, static fn ($r) => strtoupper((string) $r['section']) === $sectionFilter))
@@ -385,6 +440,8 @@ class ReportController extends BaseController
             'active_section' => $sectionFilter,
             'tx_types'       => $txTypes,
             'pay_types'      => $payTypes,
+            'coas'           => $coas,
+            'extra_charges'  => $extraCharges,
             'source_types'   => DrrItemModel::SOURCE_TYPES,
             'business_date'  => $todayDate,
         ]));

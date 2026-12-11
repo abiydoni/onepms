@@ -126,7 +126,11 @@
                         <?php else: ?>
                             <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
                         <?php endif; ?>
-                        <?php if (! empty($ec['tx_code'])): ?>
+                        <?php if (! empty($ec['coa_code'])): ?>
+                            <div class="text-[10px] font-mono text-indigo-700 font-bold mt-0.5" title="<?= esc($ec['coa_name'] ?? '') ?>">
+                                COA <?= esc($ec['coa_code']) ?><?= ! empty($ec['tx_code']) ? ' · ' . esc($ec['tx_code']) : '' ?>
+                            </div>
+                        <?php elseif (! empty($ec['tx_code'])): ?>
                             <div class="text-[10px] font-mono text-slate-400 mt-0.5"><?= esc($ec['tx_code']) ?></div>
                         <?php endif; ?>
                     </td>
@@ -249,14 +253,25 @@
                 <span><?= ld('App.tax_inclusive_nett') ?></span>
             </label>
 
-            <div>
-                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.tx_type_mapping_opt') ?></label>
-                <select name="transaction_type_id" id="ec-tx" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                    <option value=""><?= ld('App.no_coa_mapping') ?></option>
-                    <?php foreach ($tx_types ?? [] as $tt): ?>
-                        <option value="<?= (int) $tt['id'] ?>"><?= esc($tt['code'] . ' — ' . $tt['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.tx_type_mapping_opt') ?></label>
+                    <select name="transaction_type_id" id="ec-tx" onchange="syncExtraChargeCoa()" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value=""><?= ld('App.no_coa_mapping') ?></option>
+                        <?php foreach ($tx_types ?? [] as $tt): ?>
+                            <option value="<?= (int) $tt['id'] ?>" data-coa-id="<?= (int) ($tt['coa_id'] ?? 0) ?>"><?= esc($tt['code'] . ' — ' . $tt['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.coa_revenue_account') ?></label>
+                    <select name="coa_id" id="ec-coa" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value=""><?= ld('App.coa_default_auto') ?></option>
+                        <?php foreach ($coas ?? [] as $c): ?>
+                            <option value="<?= (int) $c['id'] ?>">[<?= esc($c['code']) ?>] <?= esc($c['name']) ?> (<?= esc($c['category']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </div>
 
             <div>
@@ -288,6 +303,16 @@ function syncExtraChargeTaxBoxes() {
     wrap.classList.toggle('opacity-50', !taxable.checked);
 }
 
+function syncExtraChargeCoa() {
+    var txSel  = document.getElementById('ec-tx');
+    var coaSel = document.getElementById('ec-coa');
+    if (!txSel || !coaSel || coaSel.value) return;
+    var opt = txSel.options[txSel.selectedIndex];
+    if (opt && opt.dataset && opt.dataset.coaId && opt.dataset.coaId !== '0') {
+        coaSel.value = opt.dataset.coaId;
+    }
+}
+
 function openExtraChargeModal(ec) {
     var form = document.getElementById('ec-form');
     if (!form) return;
@@ -306,6 +331,7 @@ function openExtraChargeModal(ec) {
         document.getElementById('ec-taxable').checked   = parseInt(ec.is_taxable || 0) === 1;
         document.getElementById('ec-inclusive').checked = parseInt(ec.is_tax_inclusive || 0) === 1;
         document.getElementById('ec-tx').value        = ec.transaction_type_id || '';
+        document.getElementById('ec-coa').value       = ec.coa_id || '';
         document.getElementById('ec-desc').value      = ec.description || '';
     } else {
         form.action = '<?= base_url('setup/extra-charge/store') ?>';
@@ -316,6 +342,7 @@ function openExtraChargeModal(ec) {
         document.getElementById('ec-active').value      = '1';
         document.getElementById('ec-taxable').checked   = true;
         document.getElementById('ec-inclusive').checked = pmsGlobalTaxIncl;
+        document.getElementById('ec-coa').value         = '';
     }
 
     syncExtraChargeTaxBoxes();

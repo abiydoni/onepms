@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-
 class JournalEntryModel extends PmsBaseModel
 {
     protected $table            = 'pms_journal_entries';
@@ -23,5 +22,580 @@ class JournalEntryModel extends PmsBaseModel
         'debit',
         'credit',
         'created_at',
+        'updated_at',
+        'created_by',
+        'updated_by',
     ];
+
+    /**
+     * Active hotel business date from property settings (fallback to server date).
+     */
+    public static function getActiveBusinessDate(): string
+    {
+        $db  = \Config\Database::connect();
+        $row = $db->table('pms_property_settings')->select('business_date')->orderBy('id', 'ASC')->limit(1)->get()->getRowArray();
+
+        return ! empty($row['business_date']) ? (string) $row['business_date'] : date('Y-m-d');
+    }
+
+    /**
+     * Resolve COA id by exact code, with optional ordered fallback codes.
+     */
+    public static function resolveCoaId(array $codes): ?int
+    {
+        $db = \Config\Database::connect();
+        foreach ($codes as $code) {
+            $row = $db->table('pms_coa')->select('id')->where('code', $code)->get()->getRowArray();
+            if ($row && ! empty($row['id'])) {
+                return (int) $row['id'];
+            }
+        }
+        $any = $db->table('pms_coa')->select('id')->orderBy('id', 'ASC')->limit(1)->get()->getRowArray();
+
+        return $any ? (int) $any['id'] : null;
+    }
+
+    /**
+     * Automatically post balanced double-entry journals for a Folio charge/credit.
+     * Idempotent: will never duplicate if reference_type='FOLIO' & reference_id=$folioId already exists.
+     */
+    public static function postForFolio(int $folioId, ?int $overrideCoaId = null, ?string $auditDate = null): int
+    {
+        if ($folioId <= 0) {
+            return 0;
+        }
+
+        $db = \Config\Database::connect();
+
+        // Idempotency guard
+        $exists = $db->table('pms_journal_entries')
+            ->where('reference_type', 'FOLIO')
+            ->where('reference_id', $folioId)
+            ->countAllResults();
+        if ($exists > 0) {
+            return 0;
+        }
+
+        $folio = $db->table('pms_folios f')
+            ->select('f.*, tt.code AS tx_code, tt.name AS tx_name, tt.type AS tx_type, tt.coa_id AS tt_coa_id,
+                ec.code AS ec_code, ec.category AS ec_category, ec.coa_id AS ec_coa_id,
+                r.booking_code, r.is_group,
+                rm.room_number')
+            ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+            ->join('pms_extra_charges ec', 'ec.id = f.extra_charge_id', 'left')
+            ->join('pms_reservations r', 'r.id = f.reservation_id', 'left')
+            ->join('pms_rooms rm', 'rm.id = f.room_id', 'left')
+            ->where('f.id', $folioId)
+            ->where('f.deleted_at', null)
+            ->get()
+            ->getRowArray();
+
+        if (! $folio) {
+            return 0;
+        }
+
+        $txCode = strtoupper((string) ($folio['tx_code'] ?? ''));
+        $txType = strtoupper((string) ($folio['tx_type'] ?? 'DEBIT'));
+        $total  = round((float) ($folio['total_amount'] ?? 0), 2);
+
+        // Payment credit rows are journalized by postForPayment()
+        if ($txCode === 'PAYMENT' || $total <= 0) {
+            return 0;
+        }
+
+        $arCoaId = self::resolveCoaId(['11020', '11010']);
+        if (! $arCoaId) {
+            return 0;
+        }
+
+        // Resolve Revenue / Item Charge COA in priority order:
+        // 1. Explicit override (e.g. Room Rate COA)
+        // 2. Folio's stored coa_id
+        // 3. Master Extra Charge (Item Charge) coa_id
+        // 4. Transaction Type coa_id
+        // 5. Category / Transaction Code smart default
+        $revCoaId = null;
+        foreach ([$overrideCoaId, (int) ($folio['coa_id'] ?? 0), (int) ($folio['ec_coa_id'] ?? 0), (int) ($folio['tt_coa_id'] ?? 0)] as $cand) {
+            if ($cand && $cand > 0) {
+                $revCoaId = (int) $cand;
+                break;
+            }
+        }
+
+        $isGroup = (int) ($folio['is_group'] ?? 0) === 1;
+        if (! $revCoaId) {
+            if ($txCode === 'ROOM_GROUP' || ($txCode === 'ROOM_CHARGE' && $isGroup)) {
+                $revCoaId = self::resolveCoaId(['41012', '41010']);
+            } elseif (in_array($txCode, ['ROOM_CHARGE', 'ROOM_TRANSIENT'], true)) {
+                $revCoaId = self::resolveCoaId(['41011', '41010']);
+            } elseif (in_array($txCode, ['EXTRA_BED', 'LATE_CHECKOUT'], true)) {
+                $revCoaId = self::resolveCoaId(['41013', '41010']);
+            } elseif (in_array($txCode, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true) || ($folio['ec_category'] ?? '') === 'fnb') {
+                $revCoaId = self::resolveCoaId(['42011', '41020']);
+            } elseif ($txCode === 'LAUNDRY' || ($folio['ec_category'] ?? '') === 'laundry') {
+                $revCoaId = self::resolveCoaId(['43011', '41030']);
+            } elseif ($txCode === 'SPA') {
+                $revCoaId = self::resolveCoaId(['43012', '41030']);
+            } else {
+                $revCoaId = self::resolveCoaId(['43013', '41030']);
+            }
+        }
+
+        // Persist resolved COA back to folio row for fast audit/reporting lookup
+        if ($revCoaId && empty($folio['coa_id'])) {
+            $db->table('pms_folios')->where('id', $folioId)->update(['coa_id' => $revCoaId]);
+        }
+
+        $postDate = $auditDate ?: self::getActiveBusinessDate();
+        $now      = date('Y-m-d H:i:s');
+        $userId   = (int) (session('pms_user_id') ?? ($folio['created_by'] ?? 0)) ?: null;
+        $refTag   = trim(($folio['booking_code'] ?? ('RES#' . $folio['reservation_id']))
+            . (! empty($folio['room_number']) ? ' RM ' . $folio['room_number'] : ''));
+        $descBase = trim((string) ($folio['description'] ?? $folio['tx_name'] ?? 'Folio Charge'));
+
+        $model   = new self();
+        $created = 0;
+
+        if ($txType === 'CREDIT') {
+            // Non-payment credit (Discount / Allowance / Rebate): DEBIT Revenue/Discount, CREDIT AR Guest Ledger
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $revCoaId,
+                'reference_id'   => $folioId,
+                'reference_type' => 'FOLIO',
+                'description'    => 'Allowance/Discount: ' . $descBase . ' (' . $refTag . ')',
+                'debit'          => $total,
+                'credit'         => 0,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $arCoaId,
+                'reference_id'   => $folioId,
+                'reference_type' => 'FOLIO',
+                'description'    => 'AR Guest Ledger Credit: ' . $refTag,
+                'debit'          => 0,
+                'credit'         => $total,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+
+            return 2;
+        }
+
+        // Standard DEBIT charge: DEBIT AR Guest Ledger, CREDIT Revenue COA + CREDIT Service/Tax COA(s)
+        $taxTotal = min($total, max(0.0, round((float) ($folio['tax_amount'] ?? 0), 2)));
+        $netRev   = round($total - $taxTotal, 2);
+
+        // 1. DEBIT: AR Guest Ledger
+        $model->insert([
+            'audit_date'     => $postDate,
+            'coa_id'         => $arCoaId,
+            'reference_id'   => $folioId,
+            'reference_type' => 'FOLIO',
+            'description'    => 'AR Guest Ledger: ' . $refTag . ' — ' . $descBase,
+            'debit'          => $total,
+            'credit'         => 0,
+            'created_at'     => $now,
+            'created_by'     => $userId,
+        ]);
+        $created++;
+
+        // 2. CREDIT: Revenue COA (net of tax & service)
+        if ($netRev > 0) {
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $revCoaId,
+                'reference_id'   => $folioId,
+                'reference_type' => 'FOLIO',
+                'description'    => $descBase . ' (' . $refTag . ')',
+                'debit'          => 0,
+                'credit'         => $netRev,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+            $created++;
+        }
+
+        // 3. CREDIT: Split Tax & Service Payable proportionally by active pms_tax_services rules & their COA
+        if ($taxTotal > 0) {
+            $scope = self::detectTaxScope($folio);
+            $splits = self::splitTaxAndService($taxTotal, $netRev > 0 ? $netRev : $total, $scope);
+            foreach ($splits as $sp) {
+                if ($sp['amount'] <= 0 || empty($sp['coa_id'])) {
+                    continue;
+                }
+                $model->insert([
+                    'audit_date'     => $postDate,
+                    'coa_id'         => (int) $sp['coa_id'],
+                    'reference_id'   => $folioId,
+                    'reference_type' => 'FOLIO',
+                    'description'    => $sp['label'] . ': ' . $refTag,
+                    'debit'          => 0,
+                    'credit'         => round($sp['amount'], 2),
+                    'created_at'     => $now,
+                    'created_by'     => $userId,
+                ]);
+                $created++;
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Automatically post balanced double-entry journals for a Cashier / Deposit Payment.
+     * Idempotent: will never duplicate if reference_type='PAYMENT' & reference_id=$paymentId already exists.
+     */
+    public static function postForPayment(int $paymentId, ?string $auditDate = null): int
+    {
+        if ($paymentId <= 0) {
+            return 0;
+        }
+
+        $db = \Config\Database::connect();
+
+        $exists = $db->table('pms_journal_entries')
+            ->where('reference_type', 'PAYMENT')
+            ->where('reference_id', $paymentId)
+            ->countAllResults();
+        if ($exists > 0) {
+            return 0;
+        }
+
+        $pay = $db->table('pms_payments p')
+            ->select('p.*, pt.code AS pt_code, pt.name AS pt_name, pt.coa_id AS pt_coa_id, r.booking_code')
+            ->join('pms_payment_types pt', 'pt.id = p.payment_type_id', 'left')
+            ->join('pms_reservations r', 'r.id = p.reservation_id', 'left')
+            ->where('p.id', $paymentId)
+            ->where('p.deleted_at', null)
+            ->get()
+            ->getRowArray();
+
+        if (! $pay) {
+            return 0;
+        }
+
+        $amt = round((float) ($pay['amount'] ?? 0), 2);
+        if (abs($amt) < 0.01) {
+            return 0;
+        }
+
+        $arCoaId  = self::resolveCoaId(['11020', '11010']);
+        $payCoaId = ! empty($pay['pt_coa_id']) ? (int) $pay['pt_coa_id'] : self::resolveCoaId(['11010', '11020']);
+        if (! $arCoaId || ! $payCoaId) {
+            return 0;
+        }
+
+        if (! empty($pay['folio_id'])) {
+            $db->table('pms_folios')
+                ->where('id', (int) $pay['folio_id'])
+                ->where('coa_id', null)
+                ->update(['coa_id' => $payCoaId]);
+        }
+
+        $postDate = $auditDate ?: self::getActiveBusinessDate();
+        $now      = date('Y-m-d H:i:s');
+        $userId   = (int) (session('pms_user_id') ?? ($pay['created_by'] ?? 0)) ?: null;
+        $refTag   = trim(($pay['booking_code'] ?? ('RES#' . $pay['reservation_id']))
+            . (! empty($pay['ref_number']) ? ' [' . $pay['ref_number'] . ']' : ''));
+        $ptName   = (string) ($pay['pt_name'] ?? 'Cashier Payment');
+
+        $model  = new self();
+        $absAmt = abs($amt);
+
+        if ($amt > 0) {
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $payCoaId,
+                'reference_id'   => $paymentId,
+                'reference_type' => 'PAYMENT',
+                'description'    => 'Payment Received (' . $ptName . '): ' . $refTag,
+                'debit'          => $absAmt,
+                'credit'         => 0,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $arCoaId,
+                'reference_id'   => $paymentId,
+                'reference_type' => 'PAYMENT',
+                'description'    => 'AR Guest Ledger Settlement (' . $ptName . '): ' . $refTag,
+                'debit'          => 0,
+                'credit'         => $absAmt,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+        } else {
+            // Refund / Paid-Out
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $arCoaId,
+                'reference_id'   => $paymentId,
+                'reference_type' => 'PAYMENT',
+                'description'    => 'Refund / Paid-Out (' . $ptName . '): ' . $refTag,
+                'debit'          => $absAmt,
+                'credit'         => 0,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+            $model->insert([
+                'audit_date'     => $postDate,
+                'coa_id'         => $payCoaId,
+                'reference_id'   => $paymentId,
+                'reference_type' => 'PAYMENT',
+                'description'    => 'Refund Disbursement (' . $ptName . '): ' . $refTag,
+                'debit'          => 0,
+                'credit'         => $absAmt,
+                'created_at'     => $now,
+                'created_by'     => $userId,
+            ]);
+        }
+
+        return 2;
+    }
+
+    /**
+     * Reverse all journal entries linked to a voided Folio item (and any linked Payment).
+     * Idempotent: never reverses the same folio/payment twice.
+     */
+    public static function reverseForFolio(int $folioId, ?string $reason = null, ?string $auditDate = null): int
+    {
+        if ($folioId <= 0) {
+            return 0;
+        }
+
+        $db       = \Config\Database::connect();
+        $postDate = $auditDate ?: self::getActiveBusinessDate();
+        $now      = date('Y-m-d H:i:s');
+        $userId   = (int) (session('pms_user_id') ?? 0) ?: null;
+        $model    = new self();
+        $created  = 0;
+        $prefix   = 'VOID' . ($reason ? ' (' . $reason . ')' : '') . ': ';
+
+        // 1. Reverse FOLIO entries if not already reversed
+        $alreadyVoided = $db->table('pms_journal_entries')
+            ->where('reference_type', 'FOLIO_VOID')
+            ->where('reference_id', $folioId)
+            ->countAllResults();
+
+        if ($alreadyVoided === 0) {
+            $origEntries = $db->table('pms_journal_entries')
+                ->where('reference_type', 'FOLIO')
+                ->where('reference_id', $folioId)
+                ->get()
+                ->getResultArray();
+
+            foreach ($origEntries as $orig) {
+                $model->insert([
+                    'audit_date'     => $postDate,
+                    'coa_id'         => (int) $orig['coa_id'],
+                    'reference_id'   => $folioId,
+                    'reference_type' => 'FOLIO_VOID',
+                    'description'    => $prefix . ($orig['description'] ?? ''),
+                    'debit'          => (float) ($orig['credit'] ?? 0),
+                    'credit'         => (float) ($orig['debit'] ?? 0),
+                    'created_at'     => $now,
+                    'created_by'     => $userId,
+                ]);
+                $created++;
+            }
+        }
+
+        // 2. Reverse any linked PAYMENT journal entries
+        $linkedPayments = $db->table('pms_payments')
+            ->select('id')
+            ->where('folio_id', $folioId)
+            ->get()
+            ->getResultArray();
+
+        foreach ($linkedPayments as $lp) {
+            $pid = (int) $lp['id'];
+            $payVoided = $db->table('pms_journal_entries')
+                ->where('reference_type', 'PAYMENT_VOID')
+                ->where('reference_id', $pid)
+                ->countAllResults();
+            if ($payVoided > 0) {
+                continue;
+            }
+
+            $origPayEntries = $db->table('pms_journal_entries')
+                ->where('reference_type', 'PAYMENT')
+                ->where('reference_id', $pid)
+                ->get()
+                ->getResultArray();
+
+            foreach ($origPayEntries as $orig) {
+                $model->insert([
+                    'audit_date'     => $postDate,
+                    'coa_id'         => (int) $orig['coa_id'],
+                    'reference_id'   => $pid,
+                    'reference_type' => 'PAYMENT_VOID',
+                    'description'    => $prefix . ($orig['description'] ?? ''),
+                    'debit'          => (float) ($orig['credit'] ?? 0),
+                    'credit'         => (float) ($orig['debit'] ?? 0),
+                    'created_at'     => $now,
+                    'created_by'     => $userId,
+                ]);
+                $created++;
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * Sweep any active folios & payments missing journal entries (Night Audit safety net / backfill).
+     */
+    public static function backfillMissingJournals(?string $onlyDate = null): array
+    {
+        $db = \Config\Database::connect();
+
+        $fQb = $db->table('pms_folios f')
+            ->select('f.id, f.coa_id, f.created_at, tt.code AS tx_code')
+            ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+            ->where('f.deleted_at', null)
+            ->where('f.total_amount >', 0);
+        if ($onlyDate !== null && $onlyDate !== '') {
+            $fQb->where('DATE(f.created_at)', $onlyDate);
+        }
+        $folios = $fQb->orderBy('f.id', 'ASC')->get()->getResultArray();
+
+        $folioJournals = 0;
+        foreach ($folios as $f) {
+            if (strtoupper((string) ($f['tx_code'] ?? '')) === 'PAYMENT') {
+                continue;
+            }
+            $dt = $onlyDate ?: (! empty($f['created_at']) ? substr((string) $f['created_at'], 0, 10) : self::getActiveBusinessDate());
+            $folioJournals += self::postForFolio((int) $f['id'], ! empty($f['coa_id']) ? (int) $f['coa_id'] : null, $dt);
+        }
+
+        $pQb = $db->table('pms_payments p')
+            ->select('p.id, p.payment_date, p.created_at')
+            ->where('p.deleted_at', null);
+        if ($onlyDate !== null && $onlyDate !== '') {
+            $pQb->where('DATE(p.payment_date)', $onlyDate);
+        }
+        $payments = $pQb->orderBy('p.id', 'ASC')->get()->getResultArray();
+
+        $paymentJournals = 0;
+        foreach ($payments as $p) {
+            $rawDt = ! empty($p['payment_date']) ? (string) $p['payment_date'] : (string) ($p['created_at'] ?? '');
+            $dt    = $onlyDate ?: ($rawDt !== '' ? substr($rawDt, 0, 10) : self::getActiveBusinessDate());
+            $paymentJournals += self::postForPayment((int) $p['id'], $dt);
+        }
+
+        return [
+            'folio_journals'   => $folioJournals,
+            'payment_journals' => $paymentJournals,
+            'total_journals'   => $folioJournals + $paymentJournals,
+        ];
+    }
+
+    private static function detectTaxScope(array $folio): string
+    {
+        if (! empty($folio['ec_category'])) {
+            return TaxServiceModel::mapCategoryToScope((string) $folio['ec_category']);
+        }
+        $code = strtoupper((string) ($folio['tx_code'] ?? ''));
+        if (in_array($code, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'EXTRA_BED', 'LATE_CHECKOUT'], true)) {
+            return 'ROOM';
+        }
+        if (in_array($code, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true)) {
+            return 'FNB';
+        }
+        if ($code === 'LAUNDRY') {
+            return 'LAUNDRY';
+        }
+
+        return 'OTHER';
+    }
+
+    /**
+     * Split total tax+service amount across active pms_tax_services rules & their COA accounts.
+     * Guarantees sum of splits === $taxTotal exactly.
+     */
+    private static function splitTaxAndService(float $taxTotal, float $baseAmount, string $scope): array
+    {
+        $db    = \Config\Database::connect();
+        $rules = $db->table('pms_tax_services')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->whereIn('applies_to', ['ALL', $scope])
+            ->orderBy('is_compound', 'ASC')
+            ->orderBy('sort_order', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $simItems = [];
+        $running  = $baseAmount;
+        $simSum   = 0.0;
+
+        foreach ($rules as $rule) {
+            $basis = ! empty($rule['is_compound']) ? $running : $baseAmount;
+            $amt   = ($rule['calculation_type'] ?? 'PERCENTAGE') === 'FIXED'
+                ? (float) ($rule['rate'] ?? 0)
+                : round($basis * ((float) ($rule['rate'] ?? 0) / 100), 4);
+            if ($amt <= 0) {
+                continue;
+            }
+            $running += $amt;
+            $simSum  += $amt;
+
+            $cat   = strtoupper((string) ($rule['category'] ?? 'TAX'));
+            $coaId = ! empty($rule['coa_id']) ? (int) $rule['coa_id'] : null;
+            if (! $coaId) {
+                if ($cat === 'SERVICE') {
+                    $coaId = $scope === 'FNB'
+                        ? self::resolveCoaId(['21021', '21020', '21010'])
+                        : self::resolveCoaId(['21020', '21010']);
+                } else {
+                    $coaId = $scope === 'FNB'
+                        ? self::resolveCoaId(['21011', '21010'])
+                        : self::resolveCoaId(['21010']);
+                }
+            }
+
+            $simItems[] = [
+                'label'  => (string) ($rule['name'] ?? ($cat === 'SERVICE' ? 'Service Charge' : 'Tax')),
+                'coa_id' => $coaId,
+                'weight' => $amt,
+            ];
+        }
+
+        if (empty($simItems) || $simSum <= 0) {
+            $fallbackCoa = $scope === 'FNB'
+                ? self::resolveCoaId(['21011', '21010'])
+                : self::resolveCoaId(['21010']);
+
+            return [[
+                'label'  => 'Tax & Service Payable',
+                'coa_id' => $fallbackCoa,
+                'amount' => round($taxTotal, 2),
+            ]];
+        }
+
+        // Normalize proportionally so sum of splits === $taxTotal to the exact cent
+        $out       = [];
+        $remaining = round($taxTotal, 2);
+        $count     = count($simItems);
+        foreach ($simItems as $idx => $si) {
+            if ($idx === $count - 1) {
+                $alloc = round($remaining, 2);
+            } else {
+                $alloc     = round($taxTotal * ($si['weight'] / $simSum), 2);
+                $alloc     = min($remaining, max(0.0, $alloc));
+                $remaining = round($remaining - $alloc, 2);
+            }
+            $out[] = [
+                'label'  => $si['label'],
+                'coa_id' => $si['coa_id'],
+                'amount' => $alloc,
+            ];
+        }
+
+        return $out;
+    }
 }
