@@ -98,7 +98,11 @@ class COAModel extends PmsBaseModel
                 ->groupEnd();
         }
 
-        $rows = $qb->orderBy('c.code', 'ASC')->get()->getResultArray();
+        $rows = $qb->orderBy('COALESCE(g.sort_order, 9999)', 'ASC', false)
+            ->orderBy('g.code', 'ASC')
+            ->orderBy('c.code', 'ASC')
+            ->get()
+            ->getResultArray();
 
         foreach ($rows as &$r) {
             $d = (float) ($r['gl_debit'] ?? 0);

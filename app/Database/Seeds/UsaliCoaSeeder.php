@@ -7,11 +7,11 @@ use CodeIgniter\Database\Seeder;
 /**
  * Standard Hotel Chart of Accounts (COA) — USALI 11th/12th Revised Edition.
  *
- * Includes 21 USALI Account Groups & Schedules and 123 detailed hotel accounts
- * across Assets (10000), Liabilities (20000), Equity (30000), Operating Revenues
- * (40000 — Schedules 1-4), Departmental Cost & Expenses (50000 — Schedules 1-3),
- * Undistributed Operating Expenses (60000 — Schedules 5-9), Management Fees
- * (71000 — Schedule 10), and Non-Operating / Fixed Charges (72000 — Schedule 11).
+ * Includes 15 USALI Account Groups & Schedules (with Expenses organized into
+ * 4 standard hospitality groups: 1. Cost, 2. PTEB, 3. Other Expenses, 4. Utilities)
+ * and 128 detailed hotel accounts across Assets (10000), Liabilities (20000),
+ * Equity (30000), Operating Revenues (40000 — Schedules 1-4), and Expenses
+ * (50000–79999 — Schedules 1-11).
  *
  * Idempotent & non-destructive: preserves existing COA IDs so journals & foreign
  * keys are never broken. Run standalone via:
@@ -50,21 +50,11 @@ class UsaliCoaSeeder extends Seeder
             ['43000', 'Other Operated Departments Revenue',      'REVENUE',   'CREDIT', 'Schedule 3 — Other Operated Departments',       'INCOME_STATEMENT', 'OOD',   130, 'Pendapatan Guest Laundry, Spa & Massage, Parkir/Transportasi, dan Telepon/Business Center.'],
             ['44000', 'Miscellaneous Income',                    'REVENUE',   'CREDIT', 'Schedule 4 — Miscellaneous Income',             'INCOME_STATEMENT', 'MISC',  140, 'Pendapatan Lain-lain, Sewa Tenant/Space Rental, Komisi, dan Selisih Kurs.'],
 
-            // Departmental Cost & Expenses — USALI Schedules 1-3
-            ['51000', 'Rooms Departmental Expenses',             'EXPENSE',   'DEBIT',  'Schedule 1 — Rooms',                            'INCOME_STATEMENT', 'ROOMS', 210, 'Beban Gaji Rooms/HK/FO, Guest Amenities, Linen, Laundry House, dan Komisi OTA/TA.'],
-            ['52000', 'Food & Beverage Cost & Expenses',         'EXPENSE',   'DEBIT',  'Schedule 2 — Food & Beverage',                  'INCOME_STATEMENT', 'FNB',   220, 'HPP Makanan & Minuman (COGS), Gaji F&B, Gas Dapur, China/Glass/Silver, dan Banquet Exp.'],
-            ['53000', 'Other Operated Dept Expenses',            'EXPENSE',   'DEBIT',  'Schedule 3 — Other Operated Departments',       'INCOME_STATEMENT', 'OOD',   230, 'Beban Langsung Departemen Laundry, Spa/Massage, dan Transportasi Tamu.'],
-
-            // Undistributed Operating Expenses — USALI Schedules 5-9
-            ['61000', 'Administrative & General (A&G)',          'EXPENSE',   'DEBIT',  'Schedule 5 — Administrative & General',         'INCOME_STATEMENT', 'AG',    310, 'Beban Umum & Administrasi: Gaji A&G, Biaya Bank/EDC, Legal/Audit, Keamanan, HRD.'],
-            ['62000', 'Information & Telecom Systems (IT)',      'EXPENSE',   'DEBIT',  'Schedule 6 — Information & Telecom Systems',    'INCOME_STATEMENT', 'IT',    320, 'Langganan PMS/POS/Channel Manager, Internet & Wi-Fi, dan Pemeliharaan Perangkat IT.'],
-            ['63000', 'Sales & Marketing (S&M)',                 'EXPENSE',   'DEBIT',  'Schedule 7 — Sales & Marketing',                'INCOME_STATEMENT', 'SM',    330, 'Gaji Sales & Marketing, Iklan Digital, Promosi, Collateral, dan Program Loyalitas.'],
-            ['64000', 'Property Operation & Maintenance (POM)',  'EXPENSE',   'DEBIT',  'Schedule 8 — Property Ops & Maintenance',       'INCOME_STATEMENT', 'POM',   340, 'Gaji Engineering, Perbaikan Bangunan/HVAC/Lift/Listrik, Taman, Kolam, dan Pest Control.'],
-            ['65000', 'Utilities',                               'EXPENSE',   'DEBIT',  'Schedule 9 — Utilities',                        'INCOME_STATEMENT', 'UTIL',  350, 'Listrik (PLN), Air (PDAM), Gas/BBM Genset, dan Pengolahan Limbah/Sampah.'],
-
-            // Management Fees & Non-Operating / Fixed Charges — USALI Schedules 10-11
-            ['71000', 'Management & Franchise Fees',             'EXPENSE',   'DEBIT',  'Schedule 10 — Management Fees',                 'INCOME_STATEMENT', 'MGMT',  410, 'Base Management Fee, Incentive Fee, dan Royalty / Brand Fee.'],
-            ['72000', 'Non-Operating & Fixed Charges',           'EXPENSE',   'DEBIT',  'Schedule 11 — Non-Operating Income & Expenses', 'INCOME_STATEMENT', 'FIXED', 420, 'PBB, Asuransi Properti, Penyusutan & Amortisasi, Bunga Pinjaman, Pajak Badan, Cadangan FF&E.'],
+            // Expenses — 4 Standard Hotel USALI Groups (1. Cost, 2. PTEB, 3. Other Expenses, 4. Utilities)
+            ['51000', 'Cost',                                    'EXPENSE',   'DEBIT',  'Cost of Sales (COGS — USALI Schedules 2–3)',    'INCOME_STATEMENT', 'FNB',   210, 'Beban Pokok Penjualan / Cost of Sales (COGS): Makanan, Minuman, Minibar, Laundry, Spa, dan Transportasi.'],
+            ['52000', 'PTEB',                                    'EXPENSE',   'DEBIT',  'Payroll, Training & Employee Benefits (All Dept)','INCOME_STATEMENT', 'AG',    220, 'Gaji, Upah, Lembur, BPJS, THR, Casual Worker, Employee Meal, dan Pelatihan Karyawan seluruh departemen.'],
+            ['61000', 'Other Expenses',                          'EXPENSE',   'DEBIT',  'Other Operating, Undistributed & Fixed Expenses','INCOME_STATEMENT', 'AG',    230, 'Beban Operasional Lainnya (Rooms, F&B, A&G, IT, Sales & Marketing, POM/Engineering, Management Fee & Fixed Charges).'],
+            ['65000', 'Utilities',                               'EXPENSE',   'DEBIT',  'Schedule 9 — Utilities (Energy & Waste)',       'INCOME_STATEMENT', 'UTIL',  240, 'Listrik (PLN), Air (PDAM / Deep Well), Gas & BBM Genset (Solar), serta Pengolahan Limbah & Sampah.'],
         ];
     }
 
@@ -170,75 +160,68 @@ class UsaliCoaSeeder extends Seeder
             ['44012', 'Commissions & Foreign Exchange Gain',      'REVENUE', '44000', '41030', 3, 0, 'CREDIT', 'Schedule 4 — Miscellaneous Income', 'MISC', 'INCOME_STATEMENT', 0, 0, 'Komisi pihak ketiga dan keuntungan selisih kurs valuta asing.'],
             ['44013', 'Interest & Bank Income',                   'REVENUE', '44000', '41030', 3, 0, 'CREDIT', 'Schedule 4 — Miscellaneous Income', 'MISC', 'INCOME_STATEMENT', 0, 0, 'Pendapatan jasa giro / bunga bank.'],
 
-            // --- 51000 Schedule 1: Rooms Departmental Expenses ---
-            ['51010', 'Rooms - Salaries, Wages & Benefits',       'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Gaji, tunjangan, lembur, dan BPJS staf Front Office, Housekeeping & Concierge.'],
-            ['51020', 'Rooms - Guest Supplies & Amenities',       'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Pemakaian sabun, sampo, dental kit, kopi/teh kamar, dan air mineral tamu.'],
-            ['51030', 'Rooms - Linen & Uniform Replacement',      'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Penggantian sprei, selimut, handuk, dan seragam staf FO/HK.'],
-            ['51040', 'Rooms - House Laundry & Dry Cleaning',     'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Biaya pencucian linen kamar dan seragam karyawan.'],
-            ['51050', 'Rooms - OTA & Travel Agent Commissions',   'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Komisi penjualan kamar ke OTA dan biro perjalanan.'],
-            ['51060', 'Rooms - Cleaning Supplies & Chemicals',    'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Chemical pembersih kamar, tisu, dan alat kerja Housekeeping.'],
-            ['51070', 'Rooms - Complimentary & VIP Amenities',    'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Fruit basket, welcome drink, dan fasilitas komplimen tamu VIP.'],
-            ['51080', 'Rooms - Reservation & GDS Fees',           'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Biaya booking engine, GDS, dan channel reservation fee.'],
+            // --- GROUP 1: 51000 COST (Cost of Sales / COGS) ---
+            ['52010', 'Cost of Food Sales (COGS - Food)',         'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Harga Pokok Penjualan bahan makanan restoran, breakfast, room service & banquet.'],
+            ['52020', 'Cost of Beverage Sales (COGS - Beverage)', 'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Harga Pokok Penjualan minuman, kopi, jus, wine, dan minibar.'],
+            ['52025', 'Cost of Minibar & Banquet Supplies',       'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Harga Pokok Penjualan snack/minuman minibar kamar dan bahan banquet.'],
+            ['53010', 'Laundry Dept - Direct Cost & Chemicals',   'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'Beban langsung vendor luar, deterjen, dan bahan departemen Laundry tamu.'],
+            ['53020', 'Spa Dept - Therapist Commission & Oil',    'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'Beban langsung komisi terapis, minyak aromaterapi, dan bahan Spa & Massage.'],
+            ['53030', 'Transport & Shuttle Direct Cost',          'EXPENSE', '51000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'Beban langsung BBM, tol, parkir, dan sewa vendor transportasi tamu.'],
 
-            // --- 52000 Schedule 2: Food & Beverage Cost & Expenses ---
-            ['52010', 'Cost of Food Sales (COGS - Food)',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Harga Pokok Penjualan bahan makanan restoran, breakfast, room service & banquet.'],
-            ['52020', 'Cost of Beverage Sales (COGS - Beverage)', 'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Harga Pokok Penjualan minuman, kopi, jus, wine, dan minibar.'],
+            // --- GROUP 2: 52000 PTEB (Payroll, Training & Employee Benefits) ---
+            ['51010', 'Rooms - Salaries, Wages & Benefits',       'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Gaji, tunjangan, lembur, dan benefit staf Front Office, Housekeeping & Concierge.'],
             ['52030', 'F&B - Salaries, Wages & Benefits',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Gaji & tunjangan Kitchen, Stewarding, Restaurant Service & Banquet.'],
-            ['52040', 'F&B - Kitchen Fuel & Cooking Gas',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Gas LPG, arang, dan bahan bakar memasak dapur hotel.'],
-            ['52050', 'F&B - China, Glassware, Silver & Linen',   'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Penggantian piring, gelas, cutlery, dan taplak meja rusak/pecah.'],
-            ['52060', 'F&B - Paper & Operating Supplies',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Kemasan takeaway, tisu makan, sedotan, dan supplies operasional F&B.'],
-            ['52070', 'F&B - Banquet & Music Entertainment',      'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Biaya dekorasi banquet, live music, dan perlengkapan event.'],
+            ['61010', 'A&G - Salaries, Wages & Benefits',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Gaji GM, Executive Office, Accounting, Purchasing, dan HRD.'],
+            ['63010', 'S&M - Salaries, Wages & Benefits',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Gaji dan insentif tim Sales, Banquet Sales, dan Marcomm.'],
+            ['64010', 'POM - Salaries, Wages & Benefits',         'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Gaji & tunjangan staf Engineering dan Teknisi hotel.'],
+            ['52110', 'PTEB - BPJS Kesehatan & Ketenagakerjaan',  'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Iuran BPJS Kesehatan, JHT, JKK, JKM, dan JP tanggungan perusahaan.'],
+            ['52120', 'PTEB - THR & Annual Employee Bonus',       'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Tunjangan Hari Raya (THR) dan bonus tahunan karyawan.'],
+            ['52130', 'PTEB - Employee Meals & Staff Canteen',    'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Biaya makan karyawan (staff canteen) dan konsumsi shift.'],
+            ['52140', 'PTEB - Casual / Daily Worker Wages',       'EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Upah tenaga harian lepas (DW / Casual) untuk Housekeeping, Banquet & F&B.'],
+            ['61070', 'PTEB - HR Training, Recruitment & Welfare','EXPENSE', '52000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Biaya pelatihan staf, rekrutmen, medical check-up, dan kesejahteraan karyawan.'],
 
-            // --- 53000 Schedule 3: Other Operated Dept Expenses ---
-            ['53010', 'Laundry Dept - Direct Cost & Chemicals',   'EXPENSE', '53000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'Beban vendor luar, deterjen, dan perlengkapan departemen Laundry tamu.'],
-            ['53020', 'Spa Dept - Therapist Commission & Oil',    'EXPENSE', '53000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'Komisi terapis, minyak aromaterapi, dan perlengkapan Spa & Massage.'],
-            ['53030', 'Transport & Shuttle Operating Expenses',   'EXPENSE', '53000', null, 3, 0, 'DEBIT', 'Schedule 3 — Other Operated Departments', 'OOD', 'INCOME_STATEMENT', 0, 0, 'BBM, tol, parkir, dan biaya operasional transportasi tamu.'],
-
-            // --- 61000 Schedule 5: Administrative & General ---
-            ['61010', 'A&G - Salaries, Wages & Benefits',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Gaji GM, Executive Office, Accounting, Purchasing, dan HRD.'],
+            // --- GROUP 3: 61000 OTHER EXPENSES (Other Operating, Undistributed & Fixed) ---
+            ['51020', 'Rooms - Guest Supplies & Amenities',       'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Pemakaian sabun, sampo, dental kit, kopi/teh kamar, dan air mineral tamu.'],
+            ['51030', 'Rooms - Linen & Uniform Replacement',      'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Penggantian sprei, selimut, handuk, dan seragam staf FO/HK.'],
+            ['51040', 'Rooms - House Laundry & Dry Cleaning',     'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Biaya pencucian linen kamar dan seragam karyawan.'],
+            ['51050', 'Rooms - OTA & Travel Agent Commissions',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Komisi penjualan kamar ke OTA dan biro perjalanan.'],
+            ['51060', 'Rooms - Cleaning Supplies & Chemicals',    'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Chemical pembersih kamar, tisu, dan alat kerja Housekeeping.'],
+            ['51070', 'Rooms - Complimentary & VIP Amenities',    'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Fruit basket, welcome drink, dan fasilitas komplimen tamu VIP.'],
+            ['51080', 'Rooms - Reservation & GDS Fees',           'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 1 — Rooms', 'ROOMS', 'INCOME_STATEMENT', 0, 0, 'Biaya booking engine, GDS, dan channel reservation fee.'],
+            ['52040', 'F&B - Kitchen Fuel & Cooking Gas',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Gas LPG, arang, dan bahan bakar memasak dapur hotel.'],
+            ['52050', 'F&B - China, Glassware, Silver & Linen',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Penggantian piring, gelas, cutlery, dan taplak meja rusak/pecah.'],
+            ['52060', 'F&B - Paper & Operating Supplies',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Kemasan takeaway, tisu makan, sedotan, dan supplies operasional F&B.'],
+            ['52070', 'F&B - Banquet & Music Entertainment',      'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 2 — Food & Beverage', 'FNB', 'INCOME_STATEMENT', 0, 0, 'Biaya dekorasi banquet, live music, dan perlengkapan event.'],
             ['61020', 'A&G - Credit Card & Bank Charges',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'MDR kartu kredit/debit, biaya admin QRIS, dan biaya transfer bank.'],
             ['61030', 'A&G - Audit, Legal & Professional Fees',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Biaya akuntan publik, konsultan pajak, notaris, dan perizinan usaha.'],
             ['61040', 'A&G - Security & Safety Services',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Biaya jasa pengamanan outsourcing, APAR, dan keselamatan kerja (K3).'],
             ['61050', 'A&G - Office Supplies, Printing & Postage','EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'ATK, tinta printer, cetak formulir, materai, dan pengiriman surat.'],
             ['61060', 'A&G - Provision for Doubtful Accounts',    'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Beban penyisihan piutang tak tertagih.'],
-            ['61070', 'A&G - HR Training, Recruitment & Welfare', 'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 5 — Administrative & General', 'AG', 'INCOME_STATEMENT', 0, 0, 'Biaya pelatihan staf, rekrutmen, medical check-up, dan employee meal.'],
+            ['62010', 'IT - PMS, POS & Software Subscriptions',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Langganan sistem PMS, POS F&B, Channel Manager, dan cloud backup.'],
+            ['62020', 'IT - Internet, Wi-Fi & Bandwidth',         'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Biaya ISP dedicated internet, Wi-Fi tamu, dan line telepon PABX.'],
+            ['62030', 'IT - Hardware Maintenance & Support',      'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Pemeliharaan komputer, server, keycard encoder, dan jaringan CCTV.'],
+            ['63020', 'S&M - Digital Advertising & Social Media', 'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Biaya Google Ads, Meta Ads, OTA sponsored listing, dan SEO/website.'],
+            ['63030', 'S&M - Collateral, Signage & Promotions',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Brosur, banner, foto/video produk, dan merchandise promosi.'],
+            ['63040', 'S&M - Client Entertainment & Sales Trip',  'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Biaya sales call, pameran pariwisata, dan jamuan klien korporat.'],
+            ['64020', 'POM - Building, HVAC & Mechanical Repairs','EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Perbaikan AC chiller/split, pengecatan, atap, dan sipil bangunan.'],
+            ['64030', 'POM - Electrical, Plumbing & Elevator',    'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Pemeliharaan lift, genset, panel listrik, pompa air, dan saluran pipa.'],
+            ['64040', 'POM - Landscaping, Pool & Pest Control',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Perawatan taman, chemical kolam renang, dan jasa pest control berkala.'],
+            ['64050', 'POM - Engineering Tools & Spare Parts',    'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Pembelian perkakas kerja dan suku cadang pemeliharaan harian.'],
+            ['71010', 'Base Management Fee',                      'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Imbalan manajemen dasar operator hotel (% dari Total Operating Revenue).'],
+            ['71020', 'Incentive Management Fee',                 'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Imbalan insentif manajemen (% dari Gross Operating Profit / GOP).'],
+            ['71030', 'Franchise & Brand Royalty Fee',            'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Biaya royalti merek / waralaba jaringan hotel.'],
+            ['72010', 'Property Tax (PBB) & Land/Building Rent',  'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Pajak Bumi dan Bangunan (PBB) serta sewa tanah/gedung.'],
+            ['72020', 'Property & Liability Insurance',           'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban asuransi kebakaran, gempa bumi, dan public liability hotel.'],
+            ['72030', 'Depreciation & Amortization Expense',      'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban penyusutan bangunan, FF&E, kendaraan, IT, dan amortisasi.'],
+            ['72040', 'Interest Expense on Loans',                'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban bunga pinjaman bank / obligasi pembiayaan hotel.'],
+            ['72050', 'Corporate Income Tax Expense',             'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban Pajak Penghasilan Badan (PPh Badan).'],
+            ['72060', 'Reserve for Replacement (FF&E Reserve)',   'EXPENSE', '61000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Penyisihan cadangan penggantian FF&E (umumnya 3%–5% dari revenue).'],
 
-            // --- 62000 Schedule 6: Information & Telecom Systems ---
-            ['62010', 'IT - PMS, POS & Software Subscriptions',   'EXPENSE', '62000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Langganan sistem PMS, POS F&B, Channel Manager, dan cloud backup.'],
-            ['62020', 'IT - Internet, Wi-Fi & Bandwidth',         'EXPENSE', '62000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Biaya ISP dedicated internet, Wi-Fi tamu, dan line telepon PABX.'],
-            ['62030', 'IT - Hardware Maintenance & Support',      'EXPENSE', '62000', null, 3, 0, 'DEBIT', 'Schedule 6 — Information & Telecom Systems', 'IT', 'INCOME_STATEMENT', 0, 0, 'Pemeliharaan komputer, server, keycard encoder, dan jaringan CCTV.'],
-
-            // --- 63000 Schedule 7: Sales & Marketing ---
-            ['63010', 'S&M - Salaries, Wages & Benefits',         'EXPENSE', '63000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Gaji dan insentif tim Sales, Banquet Sales, dan Marcomm.'],
-            ['63020', 'S&M - Digital Advertising & Social Media', 'EXPENSE', '63000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Biaya Google Ads, Meta Ads, OTA sponsored listing, dan SEO/website.'],
-            ['63030', 'S&M - Collateral, Signage & Promotions',   'EXPENSE', '63000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Brosur, banner, foto/video produk, dan merchandise promosi.'],
-            ['63040', 'S&M - Client Entertainment & Sales Trip',  'EXPENSE', '63000', null, 3, 0, 'DEBIT', 'Schedule 7 — Sales & Marketing', 'SM', 'INCOME_STATEMENT', 0, 0, 'Biaya sales call, pameran pariwisata, dan jamuan klien korporat.'],
-
-            // --- 64000 Schedule 8: Property Operation & Maintenance ---
-            ['64010', 'POM - Salaries, Wages & Benefits',         'EXPENSE', '64000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Gaji & tunjangan staf Engineering dan Teknisi hotel.'],
-            ['64020', 'POM - Building, HVAC & Mechanical Repairs','EXPENSE', '64000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Perbaikan AC chiller/split, pengecatan, atap, dan sipil bangunan.'],
-            ['64030', 'POM - Electrical, Plumbing & Elevator',    'EXPENSE', '64000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Pemeliharaan lift, genset, panel listrik, pompa air, dan saluran pipa.'],
-            ['64040', 'POM - Landscaping, Pool & Pest Control',   'EXPENSE', '64000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Perawatan taman, chemical kolam renang, dan jasa pest control berkala.'],
-            ['64050', 'POM - Engineering Tools & Spare Parts',    'EXPENSE', '64000', null, 3, 0, 'DEBIT', 'Schedule 8 — Property Ops & Maintenance', 'POM', 'INCOME_STATEMENT', 0, 0, 'Pembelian perkakas kerja dan suku cadang pemeliharaan harian.'],
-
-            // --- 65000 Schedule 9: Utilities ---
+            // --- GROUP 4: 65000 UTILITIES (Schedule 9 — Utilities) ---
             ['65010', 'Utilities - Electricity (PLN)',            'EXPENSE', '65000', null, 3, 0, 'DEBIT', 'Schedule 9 — Utilities', 'UTIL', 'INCOME_STATEMENT', 0, 0, 'Tagihan pemakaian listrik PLN bulanan seluruh area hotel.'],
             ['65020', 'Utilities - Water (PDAM / Deep Well)',     'EXPENSE', '65000', null, 3, 0, 'DEBIT', 'Schedule 9 — Utilities', 'UTIL', 'INCOME_STATEMENT', 0, 0, 'Tagihan air bersih PDAM dan pajak air tanah.'],
             ['65030', 'Utilities - Gas & Generator Fuel (Solar)', 'EXPENSE', '65000', null, 3, 0, 'DEBIT', 'Schedule 9 — Utilities', 'UTIL', 'INCOME_STATEMENT', 0, 0, 'BBM solar genset, boiler pemanas air, dan utilitas gas sentral.'],
             ['65040', 'Utilities - Waste & Sewage Disposal',      'EXPENSE', '65000', null, 3, 0, 'DEBIT', 'Schedule 9 — Utilities', 'UTIL', 'INCOME_STATEMENT', 0, 0, 'Biaya pengangkutan sampah, limbah B3, dan pemeliharaan STP/IPAL.'],
-
-            // --- 71000 Schedule 10: Management Fees ---
-            ['71010', 'Base Management Fee',                      'EXPENSE', '71000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Imbalan manajemen dasar operator hotel (% dari Total Operating Revenue).'],
-            ['71020', 'Incentive Management Fee',                 'EXPENSE', '71000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Imbalan insentif manajemen (% dari Gross Operating Profit / GOP).'],
-            ['71030', 'Franchise & Brand Royalty Fee',            'EXPENSE', '71000', null, 3, 0, 'DEBIT', 'Schedule 10 — Management Fees', 'MGMT', 'INCOME_STATEMENT', 0, 0, 'Biaya royalti merek / waralaba jaringan hotel.'],
-
-            // --- 72000 Schedule 11: Non-Operating & Fixed Charges ---
-            ['72010', 'Property Tax (PBB) & Land/Building Rent',  'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Pajak Bumi dan Bangunan (PBB) serta sewa tanah/gedung.'],
-            ['72020', 'Property & Liability Insurance',           'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban asuransi kebakaran, gempa bumi, dan public liability hotel.'],
-            ['72030', 'Depreciation & Amortization Expense',      'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban penyusutan bangunan, FF&E, kendaraan, IT, dan amortisasi.'],
-            ['72040', 'Interest Expense on Loans',                'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban bunga pinjaman bank / obligasi pembiayaan hotel.'],
-            ['72050', 'Corporate Income Tax Expense',             'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Beban Pajak Penghasilan Badan (PPh Badan).'],
-            ['72060', 'Reserve for Replacement (FF&E Reserve)',   'EXPENSE', '72000', null, 3, 0, 'DEBIT', 'Schedule 11 — Non-Operating Income & Expenses', 'FIXED', 'INCOME_STATEMENT', 0, 0, 'Penyisihan cadangan penggantian FF&E (umumnya 3%–5% dari revenue).'],
         ];
     }
 
@@ -355,6 +338,18 @@ class UsaliCoaSeeder extends Seeder
                 $db->table('pms_coa')
                     ->where('id', $coaIdByCode[$code])
                     ->update(['parent_id' => $coaIdByCode[$pCode]]);
+            }
+        }
+
+        // Clean up superseded default expense groups so Expense stays cleanly in 4 groups (Cost, PTEB, Other Expenses, Utilities)
+        $obsoleteExpenseGroupCodes = ['53000', '62000', '63000', '64000', '71000', '72000'];
+        foreach ($obsoleteExpenseGroupCodes as $obsCode) {
+            $obs = $db->table('pms_coa_groups')->where('code', $obsCode)->get()->getRowArray();
+            if ($obs) {
+                $stillUsed = $db->table('pms_coa')->where('group_id', (int) $obs['id'])->where('deleted_at', null)->countAllResults();
+                if ($stillUsed === 0) {
+                    $db->table('pms_coa_groups')->where('id', (int) $obs['id'])->delete();
+                }
             }
         }
 
