@@ -797,41 +797,8 @@ class OnePmsSeeder extends Seeder
 
     private function seedAccountingMaster(): void
     {
-        $coaList = [
-            ['code' => '11010', 'name' => 'Cash on Hand', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '11020', 'name' => 'Accounts Receivable - Guest Ledger', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '11030', 'name' => 'Accounts Receivable - City Ledger', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '21010', 'name' => 'Tax Payable (VAT)', 'category' => 'LIABILITY', 'is_active' => 1],
-            ['code' => '41010', 'name' => 'Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '41020', 'name' => 'F&B Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '41030', 'name' => 'Other Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '11011', 'name' => 'Cash Outlet', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '11040', 'name' => 'Bank - BCA', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '11041', 'name' => 'Bank - Mandiri', 'category' => 'ASSET', 'is_active' => 1],
-            ['code' => '21011', 'name' => 'FB Tax', 'category' => 'LIABILITY', 'is_active' => 1],
-            ['code' => '21020', 'name' => 'Service Charge - Room', 'category' => 'LIABILITY', 'is_active' => 1],
-            ['code' => '21021', 'name' => 'Service Charge - FB', 'category' => 'LIABILITY', 'is_active' => 1],
-            ['code' => '41011', 'name' => 'Transient Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '41012', 'name' => 'Group Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '41013', 'name' => 'Other Room Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '42011', 'name' => 'Restaurant Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '42012', 'name' => 'Room Service Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '42013', 'name' => 'Banquet Food Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '42021', 'name' => 'Restaurant Bev Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '42022', 'name' => 'Room Service Bev Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '43011', 'name' => 'Laundry Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '43012', 'name' => 'Spa & Massage Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-            ['code' => '43013', 'name' => 'Miscellaneous Revenue', 'category' => 'REVENUE', 'is_active' => 1],
-        ];
-
-        foreach ($coaList as $row) {
-            if ($this->db->table('pms_coa')->where('code', $row['code'])->countAllResults() === 0) {
-                $this->db->table('pms_coa')->insert($row);
-            }
-        }
-
-        // Seed full USALI (Uniform System of Accounts for the Lodging Industry) Groups & Detail COA
-        \App\Models\COAModel::seedUsaliStandard();
+        // Seed full USALI (Uniform System of Accounts for the Lodging Industry) Groups (21) & Detail COA (123)
+        $this->call(UsaliCoaSeeder::class);
 
         $coaMap = array_column(
             $this->db->table('pms_coa')->select('id, code')->get()->getResultArray(),
@@ -1259,17 +1226,18 @@ class OnePmsSeeder extends Seeder
             }
         }
 
-        // 9. Default Room Rates (Tarif Kamar per Tipe & Rate Plan)
-        $rtMap = array_column($this->db->table('pms_room_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
-        $rpMap = array_column($this->db->table('pms_rate_plans')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        // 9. Default Room Rates (Tarif Kamar per Tipe & Rate Plan — mapped to USALI Room Revenue COA)
+        $rtMap  = array_column($this->db->table('pms_room_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $rpMap  = array_column($this->db->table('pms_rate_plans')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $coaMap = array_column($this->db->table('pms_coa')->select('id, code')->get()->getResultArray(), 'id', 'code');
 
         $roomRates = [
-            ['code' => 'STD-RO', 'name' => 'Standard Room — Room Only',      'rt' => 'STD', 'rp' => 'RO', 'season_type' => 'regular', 'weekday_rate' => 550000,  'weekend_rate' => 650000,  'extra_bed_rate' => 200000, 'is_tax_inclusive' => 0],
-            ['code' => 'STD-BB', 'name' => 'Standard Room — Bed & Breakfast','rt' => 'STD', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 675000,  'weekend_rate' => 775000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
-            ['code' => 'SUP-BB', 'name' => 'Superior Room — Bed & Breakfast','rt' => 'SUP', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 775000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
-            ['code' => 'DLX-RO', 'name' => 'Deluxe Room — Room Only',        'rt' => 'DLX', 'rp' => 'RO', 'season_type' => 'regular', 'weekday_rate' => 750000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
-            ['code' => 'DLX-BB', 'name' => 'Deluxe Room — Bed & Breakfast',  'rt' => 'DLX', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 875000,  'weekend_rate' => 995000,  'extra_bed_rate' => 300000, 'is_tax_inclusive' => 0],
-            ['code' => 'SUI-BB', 'name' => 'Suite Room — Bed & Breakfast',   'rt' => 'SUI', 'rp' => 'BB', 'season_type' => 'regular', 'weekday_rate' => 1450000, 'weekend_rate' => 1650000, 'extra_bed_rate' => 350000, 'is_tax_inclusive' => 1],
+            ['code' => 'STD-RO', 'name' => 'Standard Room — Room Only',      'rt' => 'STD', 'rp' => 'RO', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 550000,  'weekend_rate' => 650000,  'extra_bed_rate' => 200000, 'is_tax_inclusive' => 0],
+            ['code' => 'STD-BB', 'name' => 'Standard Room — Bed & Breakfast','rt' => 'STD', 'rp' => 'BB', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 675000,  'weekend_rate' => 775000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'SUP-BB', 'name' => 'Superior Room — Bed & Breakfast','rt' => 'SUP', 'rp' => 'BB', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 775000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'DLX-RO', 'name' => 'Deluxe Room — Room Only',        'rt' => 'DLX', 'rp' => 'RO', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 750000,  'weekend_rate' => 875000,  'extra_bed_rate' => 250000, 'is_tax_inclusive' => 0],
+            ['code' => 'DLX-BB', 'name' => 'Deluxe Room — Bed & Breakfast',  'rt' => 'DLX', 'rp' => 'BB', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 875000,  'weekend_rate' => 995000,  'extra_bed_rate' => 300000, 'is_tax_inclusive' => 0],
+            ['code' => 'SUI-BB', 'name' => 'Suite Room — Bed & Breakfast',   'rt' => 'SUI', 'rp' => 'BB', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 1450000, 'weekend_rate' => 1650000, 'extra_bed_rate' => 350000, 'is_tax_inclusive' => 1],
         ];
 
         foreach ($roomRates as $rr) {
@@ -1283,6 +1251,7 @@ class OnePmsSeeder extends Seeder
                     'name'             => $rr['name'],
                     'room_type_id'     => $rtId,
                     'rate_plan_id'     => $rpMap[$rr['rp']] ?? null,
+                    'coa_id'           => $coaMap[$rr['coa']] ?? null,
                     'season_type'      => $rr['season_type'],
                     'weekday_rate'     => $rr['weekday_rate'],
                     'weekend_rate'     => $rr['weekend_rate'],
@@ -1295,17 +1264,17 @@ class OnePmsSeeder extends Seeder
             }
         }
 
-        // 10. Default Extra Charges (Biaya Tambahan — linked directly to accounting Transaction Types)
+        // 10. Default Extra Charges (Biaya Tambahan — linked directly to Transaction Types & USALI Revenue COA)
         $txMap = array_column($this->db->table('pms_transaction_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
         $extraCharges = [
-            ['code' => 'EXB',      'name' => 'Extra Bed (Rollaway)',         'category' => 'room',      'price' => 250000, 'charge_unit' => 'per_night', 'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'is_taxable' => 1, 'description' => 'Ranjang tambahan lengkap linen & bantal.',        'sort_order' => 1],
-            ['code' => 'BF-ADD',   'name' => 'Additional Breakfast Buffet',  'category' => 'fnb',       'price' => 125000, 'charge_unit' => 'per_pax',   'transaction_type_id' => $txMap['FNB'] ?? null,        'is_taxable' => 1, 'description' => 'Sarapan tambahan dewasa di restoran utama.',      'sort_order' => 2],
-            ['code' => 'LCO',      'name' => 'Late Check-Out (Per Hour)',    'category' => 'room',      'price' => 100000, 'charge_unit' => 'per_hour',  'transaction_type_id' => $txMap['LATE_CO'] ?? null,    'is_taxable' => 1, 'description' => 'Perpanjangan jam check-out setelah 13:00 WIB.',   'sort_order' => 3],
-            ['code' => 'ECI',      'name' => 'Early Check-In Fee',           'category' => 'room',      'price' => 150000, 'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EARLY_CI'] ?? null,   'is_taxable' => 1, 'description' => 'Check-in lebih awal sebelum pukul 10:00 WIB.',    'sort_order' => 4],
-            ['code' => 'APT-PU',   'name' => 'Airport Pick-Up / Drop-Off',   'category' => 'transport', 'price' => 350000, 'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'is_taxable' => 0, 'description' => 'Antar-jemput bandara menggunakan mobil MPV.',     'sort_order' => 5],
-            ['code' => 'LAU-EX',   'name' => 'Laundry Express Service',      'category' => 'laundry',   'price' => 75000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['LAUNDRY'] ?? null,    'is_taxable' => 1, 'description' => 'Layanan cuci & setrika kilat 4 jam selesai.',     'sort_order' => 6],
-            ['code' => 'BCOT',     'name' => 'Baby Cot / Crib',              'category' => 'facility',  'price' => 0,      'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'is_taxable' => 0, 'description' => 'Tempat tidur bayi (gratis sesuai ketersediaan).', 'sort_order' => 7],
-            ['code' => 'KEY-LOST', 'name' => 'Lost Key Card Replacement',    'category' => 'other',     'price' => 50000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'is_taxable' => 0, 'description' => 'Biaya penggantian kartu akses kamar hilang.',     'sort_order' => 8],
+            ['code' => 'EXB',      'name' => 'Extra Bed (Rollaway)',         'category' => 'room',      'price' => 250000, 'charge_unit' => 'per_night', 'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'coa_id' => $coaMap['41013'] ?? null, 'is_taxable' => 1, 'description' => 'Ranjang tambahan lengkap linen & bantal.',        'sort_order' => 1],
+            ['code' => 'BF-ADD',   'name' => 'Additional Breakfast Buffet',  'category' => 'fnb',       'price' => 125000, 'charge_unit' => 'per_pax',   'transaction_type_id' => $txMap['FNB'] ?? null,        'coa_id' => $coaMap['42011'] ?? null, 'is_taxable' => 1, 'description' => 'Sarapan tambahan dewasa di restoran utama.',      'sort_order' => 2],
+            ['code' => 'LCO',      'name' => 'Late Check-Out (Per Hour)',    'category' => 'room',      'price' => 100000, 'charge_unit' => 'per_hour',  'transaction_type_id' => $txMap['LATE_CO'] ?? null,    'coa_id' => $coaMap['41013'] ?? null, 'is_taxable' => 1, 'description' => 'Perpanjangan jam check-out setelah 13:00 WIB.',   'sort_order' => 3],
+            ['code' => 'ECI',      'name' => 'Early Check-In Fee',           'category' => 'room',      'price' => 150000, 'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EARLY_CI'] ?? null,   'coa_id' => $coaMap['41013'] ?? null, 'is_taxable' => 1, 'description' => 'Check-in lebih awal sebelum pukul 10:00 WIB.',    'sort_order' => 4],
+            ['code' => 'APT-PU',   'name' => 'Airport Pick-Up / Drop-Off',   'category' => 'transport', 'price' => 350000, 'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'coa_id' => $coaMap['43014'] ?? null, 'is_taxable' => 0, 'description' => 'Antar-jemput bandara menggunakan mobil MPV.',     'sort_order' => 5],
+            ['code' => 'LAU-EX',   'name' => 'Laundry Express Service',      'category' => 'laundry',   'price' => 75000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['LAUNDRY'] ?? null,    'coa_id' => $coaMap['43011'] ?? null, 'is_taxable' => 1, 'description' => 'Layanan cuci & setrika kilat 4 jam selesai.',     'sort_order' => 6],
+            ['code' => 'BCOT',     'name' => 'Baby Cot / Crib',              'category' => 'facility',  'price' => 0,      'charge_unit' => 'per_stay',  'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'coa_id' => $coaMap['41013'] ?? null, 'is_taxable' => 0, 'description' => 'Tempat tidur bayi (gratis sesuai ketersediaan).', 'sort_order' => 7],
+            ['code' => 'KEY-LOST', 'name' => 'Lost Key Card Replacement',    'category' => 'other',     'price' => 50000,  'charge_unit' => 'per_item',  'transaction_type_id' => $txMap['MISC_OTHER'] ?? null, 'coa_id' => $coaMap['43013'] ?? null, 'is_taxable' => 0, 'description' => 'Biaya penggantian kartu akses kamar hilang.',     'sort_order' => 8],
         ];
 
         foreach ($extraCharges as $ec) {
