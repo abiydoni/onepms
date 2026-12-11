@@ -318,18 +318,55 @@ class InitialOnePmsSchema extends Migration
         $this->forge->createTable('pms_rate_plans', true);
 
         // -----------------------------------------------------------------
-        // 12. pms_coa
+        // 11b. pms_coa_groups (USALI Chart of Accounts Groups & Schedules)
         // -----------------------------------------------------------------
         $this->forge->addField([
-            'id'         => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
-            'code'       => ['type' => 'VARCHAR', 'constraint' => 20, 'unique' => true],
-            'name'       => ['type' => 'VARCHAR', 'constraint' => 100],
-            'category'   => ['type' => 'ENUM', 'constraint' => ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE']],
-            'is_active'  => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
-            'created_at' => ['type' => 'DATETIME', 'null' => true],
-            'updated_at' => ['type' => 'DATETIME', 'null' => true],
+            'id'              => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
+            'code'            => ['type' => 'VARCHAR', 'constraint' => 20, 'unique' => true],
+            'name'            => ['type' => 'VARCHAR', 'constraint' => 120],
+            'category'        => ['type' => 'ENUM', 'constraint' => ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE']],
+            'normal_balance'  => ['type' => 'ENUM', 'constraint' => ['DEBIT', 'CREDIT'], 'default' => 'DEBIT'],
+            'usali_schedule'  => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'report_type'     => ['type' => 'ENUM', 'constraint' => ['BALANCE_SHEET', 'INCOME_STATEMENT'], 'default' => 'BALANCE_SHEET'],
+            'department_code' => ['type' => 'VARCHAR', 'constraint' => 30, 'null' => true],
+            'sort_order'      => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
+            'description'     => ['type' => 'TEXT', 'null' => true],
+            'is_active'       => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
+            'created_at'      => ['type' => 'DATETIME', 'null' => true],
+            'updated_at'      => ['type' => 'DATETIME', 'null' => true],
+            'deleted_at'      => ['type' => 'DATETIME', 'null' => true],
         ]);
         $this->forge->addKey('id', true);
+        $this->forge->addKey('category');
+        $this->forge->createTable('pms_coa_groups', true);
+
+        // -----------------------------------------------------------------
+        // 12. pms_coa (USALI Detailed Chart of Accounts)
+        // -----------------------------------------------------------------
+        $this->forge->addField([
+            'id'              => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'auto_increment' => true],
+            'group_id'        => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'parent_id'       => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true, 'null' => true],
+            'code'            => ['type' => 'VARCHAR', 'constraint' => 20, 'unique' => true],
+            'name'            => ['type' => 'VARCHAR', 'constraint' => 100],
+            'category'        => ['type' => 'ENUM', 'constraint' => ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE']],
+            'account_level'   => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 3],
+            'is_header'       => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
+            'normal_balance'  => ['type' => 'ENUM', 'constraint' => ['DEBIT', 'CREDIT'], 'default' => 'DEBIT'],
+            'usali_schedule'  => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            'department_code' => ['type' => 'VARCHAR', 'constraint' => 30, 'null' => true],
+            'report_type'     => ['type' => 'ENUM', 'constraint' => ['BALANCE_SHEET', 'INCOME_STATEMENT'], 'default' => 'BALANCE_SHEET'],
+            'is_cash_flow'    => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
+            'is_system'       => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 0],
+            'description'     => ['type' => 'TEXT', 'null' => true],
+            'is_active'       => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1],
+            'created_at'      => ['type' => 'DATETIME', 'null' => true],
+            'updated_at'      => ['type' => 'DATETIME', 'null' => true],
+            'deleted_at'      => ['type' => 'DATETIME', 'null' => true],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addKey('group_id');
+        $this->forge->addKey('parent_id');
         $this->forge->createTable('pms_coa', true);
 
         // -----------------------------------------------------------------
@@ -1158,7 +1195,8 @@ class InitialOnePmsSchema extends Migration
         // Ensure ALL pms_* operational/master tables track created_by, updated_by, deleted_by (+ updated_at)
         $tablesToAudit = [
             'pms_bank_accounts', 'pms_banquet_packages', 'pms_bed_types', 'pms_branches',
-            'pms_coa', 'pms_companies', 'pms_departments', 'pms_drr_items', 'pms_extra_charges',
+            'pms_coa',
+            'pms_coa_groups', 'pms_companies', 'pms_departments', 'pms_drr_items', 'pms_extra_charges',
             'pms_floors_wings', 'pms_fo_companies', 'pms_folios', 'pms_guest_types', 'pms_guests',
             'pms_hk_tasks', 'pms_invoice_templates', 'pms_journal_entries', 'pms_menu_items',
             'pms_modules', 'pms_night_audit_logs', 'pms_payment_types', 'pms_payments',
@@ -1228,6 +1266,7 @@ class InitialOnePmsSchema extends Migration
             'pms_payment_types',
             'pms_transaction_types',
             'pms_coa',
+            'pms_coa_groups',
             'pms_rate_plans',
             'pms_room_type_features',
             'pms_room_features',

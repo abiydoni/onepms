@@ -830,6 +830,9 @@ class OnePmsSeeder extends Seeder
             }
         }
 
+        // Seed full USALI (Uniform System of Accounts for the Lodging Industry) Groups & Detail COA
+        \App\Models\COAModel::seedUsaliStandard();
+
         $coaMap = array_column(
             $this->db->table('pms_coa')->select('id, code')->get()->getResultArray(),
             'id',

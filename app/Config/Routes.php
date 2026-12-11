@@ -40,6 +40,21 @@ $routes->group('accounting', function ($routes) {
     $routes->get('cashier',     'Accounting\CashierController::index');
     $routes->get('income-audit','Accounting\IncomeAuditController::index');
     $routes->get('gl',          'Accounting\GLController::index');
+
+    // Master COA Detail & USALI Account Groups
+    $routes->get('coa-list',                     'Accounting\CoaController::index');
+    $routes->post('coa-list/store',              'Accounting\CoaController::store');
+    $routes->post('coa-list/update/(:num)',      'Accounting\CoaController::update/$1');
+    $routes->post('coa-list/toggle/(:num)',      'Accounting\CoaController::toggle/$1');
+    $routes->post('coa-list/delete/(:num)',      'Accounting\CoaController::delete/$1');
+    $routes->post('coa-list/seed-usali',         'Accounting\CoaController::seedUsali');
+    $routes->get('coa-list/export',              'Accounting\CoaController::exportCsv');
+
+    $routes->get('coa-groups',                   'Accounting\CoaController::groups');
+    $routes->post('coa-groups/store',            'Accounting\CoaController::storeGroup');
+    $routes->post('coa-groups/update/(:num)',    'Accounting\CoaController::updateGroup/$1');
+    $routes->post('coa-groups/toggle/(:num)',    'Accounting\CoaController::toggleGroup/$1');
+    $routes->post('coa-groups/delete/(:num)',    'Accounting\CoaController::deleteGroup/$1');
 });
 
 // ---------------------------------------------------------------
@@ -387,8 +402,6 @@ $routes->get('accounting/ar-payment', 'AccountingController::arPayment');
 $routes->get('accounting/purchase-invoice', 'AccountingController::purchaseInvoice');
 $routes->get('accounting/vendor-list', 'AccountingController::vendorList');
 $routes->get('accounting/payment-voucher', 'AccountingController::paymentVoucher');
-$routes->get('accounting/coa-list', 'AccountingController::coaList');
-$routes->get('accounting/coa-groups', 'AccountingController::coaGroups');
 $routes->get('accounting/journal-entry', 'AccountingController::journalEntry');
 $routes->get('accounting/journal-list', 'AccountingController::journalList');
 $routes->get('accounting/journal-approve', 'AccountingController::journalApprove');
