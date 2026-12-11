@@ -1311,4 +1311,16 @@ return [
     'yes_proceed'                  => 'Ya, Lanjutkan',
     'attention'                    => 'Perhatian',
     'checkin_remark'               => 'Check-In Remark',
+
+    // Login Redesign (Dashboard-Matched)
+    'login_hero_title'             => 'Operasional Hotel Terpadu Dalam Satu Dasbor',
+    'login_hero_desc'              => 'Kelola reservasi tamu, status kamar tata graha, F&B, hingga night audit dan jurnal akuntansi secara real-time.',
+    'login_mod_fo_desc'            => 'Reservasi, Check-In, Folio & Kasir',
+    'login_mod_hk_desc'            => 'Status Kamar, Tugas HK & Linen',
+    'login_mod_fnb_desc'           => 'Outlet POS, Ruang Meeting & Banquet',
+    'login_mod_acc_desc'           => 'Night Audit, COA & Jurnal GL',
+    'business_date_lbl'            => 'Tanggal Bisnis',
+    'login_welcome'                => 'Selamat Datang',
+    'login_subtitle'               => 'Masuk menggunakan akun staf hotel Anda untuk mengakses sistem.',
+    'login_user_placeholder'       => 'Masukkan username atau email...',
 ];

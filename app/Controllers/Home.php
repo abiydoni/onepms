@@ -9,8 +9,47 @@ class Home extends BaseController
         // Debug: Cek apakah session tersimpan
         $userId = session('pms_user_id');
         
-        if (!$userId) {
-            return view('welcome_message');
+        if (! $userId) {
+            $company     = [];
+            $propSetting = [];
+            $roomCount   = 0;
+
+            try {
+                $db      = \Config\Database::connect();
+                $company = $db->table('pms_companies')
+                    ->where('deleted_at', null)
+                    ->where('is_active', 1)
+                    ->orderBy('is_default', 'DESC')
+                    ->orderBy('id', 'ASC')
+                    ->limit(1)
+                    ->get()
+                    ->getRowArray() ?: [];
+
+                $propSetting = $db->table('pms_property_settings ps')
+                    ->select('ps.business_date, ps.check_in_time, ps.check_out_time, b.name AS branch_name')
+                    ->join('pms_branches b', 'b.id = ps.branch_id', 'left')
+                    ->orderBy('b.is_main', 'DESC')
+                    ->orderBy('ps.id', 'ASC')
+                    ->limit(1)
+                    ->get()
+                    ->getRowArray() ?: [];
+
+                $roomCount = (int) $db->table('pms_rooms')
+                    ->where('deleted_at', null)
+                    ->where('is_active', 1)
+                    ->countAllResults();
+            } catch (\Throwable $e) {
+                // Keep login screen accessible even before setup/DB readiness
+            }
+
+            return view('welcome_message', [
+                'company'       => $company,
+                'branch_name'   => $propSetting['branch_name'] ?? 'Main Property',
+                'business_date' => $propSetting['business_date'] ?? date('Y-m-d'),
+                'ci_time'       => $propSetting['check_in_time'] ?? ($company['check_in_time'] ?? '14:00:00'),
+                'co_time'       => $propSetting['check_out_time'] ?? ($company['check_out_time'] ?? '12:00:00'),
+                'room_count'    => $roomCount,
+            ]);
         }
         return view('dashboard', $this->viewData);
     }

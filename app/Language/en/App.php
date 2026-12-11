@@ -1295,4 +1295,16 @@ return [
     'yes_proceed'                  => 'Yes, Proceed',
     'attention'                    => 'Attention',
     'checkin_remark'               => 'Check-In Remark',
+
+    // Login Redesign (Dashboard-Matched)
+    'login_hero_title'             => 'Unified Hotel Operations in One Dashboard',
+    'login_hero_desc'              => 'Manage guest reservations, housekeeping room readiness, F&B outlets, night audit, and GL accounting in real time.',
+    'login_mod_fo_desc'            => 'Reservations, Check-In, Folio & Cashier',
+    'login_mod_hk_desc'            => 'Room Status, HK Tasks & Linen',
+    'login_mod_fnb_desc'           => 'Outlet POS, Venues & Banquet',
+    'login_mod_acc_desc'           => 'Night Audit, COA & GL Journals',
+    'business_date_lbl'            => 'Business Date',
+    'login_welcome'                => 'Welcome Back',
+    'login_subtitle'               => 'Sign in with your hotel staff credentials to access the workspace.',
+    'login_user_placeholder'       => 'Enter username or email...',
 ];
