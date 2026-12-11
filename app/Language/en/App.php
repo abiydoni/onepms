@@ -1407,4 +1407,15 @@ return [
     'drr_mode_live'                => 'Live (+ Draft)',
     'drr_draft_banner_posted'      => 'Official Mode: Showing finalized (Posted) revenue only. There are {count} Temporary (Draft) journal lines awaiting Night Audit.',
     'drr_draft_banner_live'        => 'Live Preview Mode: Including {count} Temporary (Draft) journal lines not yet finalized by Night Audit.',
+
+    // Transaction Types Master — Debit & Credit COA Auto-Journal Mapping
+    'tx_auto_journal_rule_title'   => 'Transaction Type Auto-Journal Rule',
+    'tx_auto_journal_rule_desc'    => 'Every transaction using a Transaction Type automatically creates a Temporary Journal (DRAFT) using the Debit & Credit COA pair below, except Item Charges / Rate Codes that define their own specific COA.',
+    'tx_coa_debit'                 => 'Debit COA (DR)',
+    'tx_coa_credit'                => 'Credit COA (CR)',
+    'tx_auto_payment_coa'          => 'Auto: Payment Method COA',
+    'tx_payment_reserved_note'     => 'Auto 21040 (Advance Deposit) while reservation is Reserved',
+    'tx_journal_pair_title'        => 'Journal Entry Account Pair (Double-Entry COA)',
+    'tx_coa_auto_opt'              => '— Auto from Payment Method / System Default —',
+    'tx_journal_override_hint'     => 'For charges (DEBIT): typically DR = 11020 AR Guest Ledger and CR = Revenue COA. When an Item Charge / Rate Code with its own COA is selected, that item COA overrides the revenue leg automatically.',
 ];

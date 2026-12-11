@@ -524,8 +524,13 @@ class FolioController extends BaseController
         }
         if ($txTypeId > 0) {
             $tt = $this->transactionTypeModel->find($txTypeId);
-            if (! $resolvedCoaId && ! empty($tt['coa_id'])) {
-                $resolvedCoaId = (int) $tt['coa_id'];
+            if (! $resolvedCoaId && $tt) {
+                $ttPrimary = (($tt['type'] ?? 'DEBIT') === 'CREDIT')
+                    ? ($tt['debit_coa_id'] ?? $tt['coa_id'] ?? null)
+                    : ($tt['credit_coa_id'] ?? $tt['coa_id'] ?? null);
+                if (! empty($ttPrimary)) {
+                    $resolvedCoaId = (int) $ttPrimary;
+                }
             }
             if ($extraChargeId <= 0) {
                 $code = strtoupper((string) ($tt['code'] ?? ''));

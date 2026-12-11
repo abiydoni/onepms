@@ -18,16 +18,26 @@ class TransactionTypeController extends BaseController
     {
         $filterType = $this->request->getGet('type');
         $coaList    = \Config\Database::connect()->table('pms_coa')
+            ->where('deleted_at', null)
             ->where('is_active', 1)
+            ->where('is_header', 0)
             ->orderBy('code', 'ASC')
             ->get()
             ->getResultArray();
 
+        $arGuestCoa = \Config\Database::connect()->table('pms_coa')
+            ->select('id')
+            ->where('code', '11020')
+            ->where('deleted_at', null)
+            ->get()
+            ->getRowArray();
+
         return view('setup/transaction_type/index', array_merge($this->viewData, [
-            'title'       => ld('App.transaction_types_title'),
-            'types'       => $this->transactionTypeModel->getAllWithCoa($filterType ?: null),
-            'active_type' => $filterType ?: '',
-            'coa_list'    => $coaList,
+            'title'            => ld('App.transaction_types_title'),
+            'types'            => $this->transactionTypeModel->getAllWithCoa($filterType ?: null),
+            'active_type'      => $filterType ?: '',
+            'coa_list'         => $coaList,
+            'ar_guest_coa_id'  => (int) ($arGuestCoa['id'] ?? 0),
         ]));
     }
 
@@ -46,12 +56,20 @@ class TransactionTypeController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $coaId   = (int) ($this->request->getPost('coa_id') ?: 0);
+        $debitCoaId  = (int) ($this->request->getPost('debit_coa_id') ?: 0);
+        $creditCoaId = (int) ($this->request->getPost('credit_coa_id') ?: 0);
+        // Keep legacy coa_id synced with primary revenue/offset COA (CR for DEBIT charges, DR for CREDIT allowances)
+        $legacyCoaId = ($type === 'DEBIT')
+            ? ($creditCoaId ?: (int) ($this->request->getPost('coa_id') ?: 0))
+            : ($debitCoaId ?: ($creditCoaId ?: (int) ($this->request->getPost('coa_id') ?: 0)));
+
         $payload = [
-            'code'   => $code,
-            'name'   => $name,
-            'type'   => $type,
-            'coa_id' => $coaId > 0 ? $coaId : null,
+            'code'          => $code,
+            'name'          => $name,
+            'type'          => $type,
+            'coa_id'        => $legacyCoaId > 0 ? $legacyCoaId : null,
+            'debit_coa_id'  => $debitCoaId > 0 ? $debitCoaId : null,
+            'credit_coa_id' => $creditCoaId > 0 ? $creditCoaId : null,
         ];
 
         if ($exists && ! empty($exists['deleted_at'])) {
@@ -85,13 +103,19 @@ class TransactionTypeController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_code_exists'));
         }
 
-        $coaId = (int) ($this->request->getPost('coa_id') ?: 0);
+        $debitCoaId  = (int) ($this->request->getPost('debit_coa_id') ?: 0);
+        $creditCoaId = (int) ($this->request->getPost('credit_coa_id') ?: 0);
+        $legacyCoaId = ($type === 'DEBIT')
+            ? ($creditCoaId ?: (int) ($this->request->getPost('coa_id') ?: 0))
+            : ($debitCoaId ?: ($creditCoaId ?: (int) ($this->request->getPost('coa_id') ?: 0)));
 
         $this->transactionTypeModel->update($id, [
-            'code'   => $code,
-            'name'   => $name,
-            'type'   => $type,
-            'coa_id' => $coaId > 0 ? $coaId : null,
+            'code'          => $code,
+            'name'          => $name,
+            'type'          => $type,
+            'coa_id'        => $legacyCoaId > 0 ? $legacyCoaId : null,
+            'debit_coa_id'  => $debitCoaId > 0 ? $debitCoaId : null,
+            'credit_coa_id' => $creditCoaId > 0 ? $creditCoaId : null,
         ]);
 
         return redirect()->to('setup/finance/transaction-types')->with('success', ld('App.tx_type_updated'));

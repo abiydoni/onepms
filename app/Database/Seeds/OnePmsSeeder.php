@@ -807,30 +807,34 @@ class OnePmsSeeder extends Seeder
         );
 
         $transactionTypes = [
-            ['code' => 'ROOM_CHARGE', 'name' => 'Room Charge', 'type' => 'DEBIT', 'coa_code' => '41010'],
-            ['code' => 'FNB', 'name' => 'Food & Beverage', 'type' => 'DEBIT', 'coa_code' => '41020'],
-            ['code' => 'LAUNDRY', 'name' => 'Laundry Service', 'type' => 'DEBIT', 'coa_code' => '43011'],
-            ['code' => 'EXTRA_BED', 'name' => 'Extra Bed', 'type' => 'DEBIT', 'coa_code' => '41030'],
-            ['code' => 'LATE_CO', 'name' => 'Late Check-out Penalty', 'type' => 'DEBIT', 'coa_code' => '41013'],
-            ['code' => 'EARLY_CI', 'name' => 'Early Check-in Fee', 'type' => 'DEBIT', 'coa_code' => '41013'],
-            ['code' => 'MISC_OTHER', 'name' => 'Other / Miscellaneous Charge', 'type' => 'DEBIT', 'coa_code' => '43013'],
-            ['code' => 'DISCOUNT', 'name' => 'Discount', 'type' => 'CREDIT', 'coa_code' => null],
-            ['code' => 'PAYMENT', 'name' => 'Payment / Deposit', 'type' => 'CREDIT', 'coa_code' => null],
-            ['code' => 'ROOM_TRANSIENT', 'name' => 'Transient Room Revenue', 'type' => 'DEBIT', 'coa_code' => '41011'],
-            ['code' => 'ROOM_GROUP', 'name' => 'Group Room Revenue', 'type' => 'DEBIT', 'coa_code' => '41012'],
-            ['code' => 'FNB_RESTAURANT', 'name' => 'Restaurant Food', 'type' => 'DEBIT', 'coa_code' => '42011'],
-            ['code' => 'FNB_RS', 'name' => 'Room Service Food', 'type' => 'DEBIT', 'coa_code' => '42012'],
-            ['code' => 'SPA', 'name' => 'Spa & Massage', 'type' => 'DEBIT', 'coa_code' => '43012'],
+            ['code' => 'ROOM_CHARGE',    'name' => 'Room Charge',                  'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41011', 'coa' => '41011'],
+            ['code' => 'ROOM_TRANSIENT', 'name' => 'Transient Room Revenue',       'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41011', 'coa' => '41011'],
+            ['code' => 'ROOM_GROUP',     'name' => 'Group Room Revenue',           'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41012', 'coa' => '41012'],
+            ['code' => 'EXTRA_BED',      'name' => 'Extra Bed',                    'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41013', 'coa' => '41013'],
+            ['code' => 'LATE_CO',        'name' => 'Late Check-out Penalty',       'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41013', 'coa' => '41013'],
+            ['code' => 'EARLY_CI',       'name' => 'Early Check-in Fee',           'type' => 'DEBIT',  'dr' => '11020', 'cr' => '41013', 'coa' => '41013'],
+            ['code' => 'FNB',            'name' => 'Food & Beverage',              'type' => 'DEBIT',  'dr' => '11020', 'cr' => '42011', 'coa' => '42011'],
+            ['code' => 'FNB_RESTAURANT', 'name' => 'Restaurant Food',              'type' => 'DEBIT',  'dr' => '11020', 'cr' => '42011', 'coa' => '42011'],
+            ['code' => 'FNB_RS',         'name' => 'Room Service Food',            'type' => 'DEBIT',  'dr' => '11020', 'cr' => '42012', 'coa' => '42012'],
+            ['code' => 'LAUNDRY',        'name' => 'Laundry Service',              'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43011', 'coa' => '43011'],
+            ['code' => 'SPA',            'name' => 'Spa & Massage',                'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43012', 'coa' => '43012'],
+            ['code' => 'MISC_OTHER',     'name' => 'Other / Miscellaneous Charge', 'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43013', 'coa' => '43013'],
+            ['code' => 'DISCOUNT',       'name' => 'Discount',                     'type' => 'CREDIT', 'dr' => '41019', 'cr' => '11020', 'coa' => '41019'],
+            ['code' => 'PAYMENT',        'name' => 'Payment / Deposit',            'type' => 'CREDIT', 'dr' => null,    'cr' => '11020', 'coa' => '11020'],
         ];
 
         foreach ($transactionTypes as $row) {
-            $coaId = $row['coa_code'] ? ($coaMap[$row['coa_code']] ?? null) : null;
+            $coaId = $row['coa'] ? ($coaMap[$row['coa']] ?? null) : null;
+            $drId  = $row['dr']  ? ($coaMap[$row['dr']]  ?? null) : null;
+            $crId  = $row['cr']  ? ($coaMap[$row['cr']]  ?? null) : null;
             if ($this->db->table('pms_transaction_types')->where('code', $row['code'])->countAllResults() === 0) {
                 $this->db->table('pms_transaction_types')->insert([
-                    'code'   => $row['code'],
-                    'name'   => $row['name'],
-                    'type'   => $row['type'],
-                    'coa_id' => $coaId,
+                    'code'          => $row['code'],
+                    'name'          => $row['name'],
+                    'type'          => $row['type'],
+                    'coa_id'        => $coaId,
+                    'debit_coa_id'  => $drId,
+                    'credit_coa_id' => $crId,
                 ]);
             }
         }

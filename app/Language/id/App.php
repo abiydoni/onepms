@@ -1423,4 +1423,15 @@ return [
     'drr_mode_live'                => 'Live (+ Sementara)',
     'drr_draft_banner_posted'      => 'Mode Resmi: Menampilkan revenue yang sudah disahkan (Posted). Terdapat {count} baris Jurnal Sementara yang menunggu Running Sistem (Night Audit).',
     'drr_draft_banner_live'        => 'Mode Live Preview: Menyertakan {count} baris Jurnal Sementara (Draft) yang belum disahkan oleh Running Sistem (Night Audit).',
+
+    // Transaction Types Master — Debit & Credit COA Auto-Journal Mapping
+    'tx_auto_journal_rule_title'   => 'Aturan Auto-Jurnal Tipe Transaksi',
+    'tx_auto_journal_rule_desc'    => 'Setiap transaksi yang menggunakan Tipe Transaksi ini otomatis membentuk Jurnal Sementara (DRAFT) sesuai pasangan COA Debit & Kredit di bawah, kecuali transaksi dari Master Item Charge / Rate Code yang memiliki setting COA sendiri.',
+    'tx_coa_debit'                 => 'COA Debit (DR)',
+    'tx_coa_credit'                => 'COA Kredit (CR)',
+    'tx_auto_payment_coa'          => 'Auto: COA Metode Pembayaran',
+    'tx_payment_reserved_note'     => 'Otomatis 21040 (Advance Deposit) jika reservasi masih Reserved',
+    'tx_journal_pair_title'        => 'Pasangan Akun Jurnal (Double-Entry COA)',
+    'tx_coa_auto_opt'              => '— Otomatis sesuai Metode Pembayaran / Default Sistem —',
+    'tx_journal_override_hint'     => 'Untuk tagihan (DEBIT): umumnya DR = 11020 AR Guest Ledger dan CR = Akun Pendapatan. Jika item dipilih dari Master Item Charge / Rate Code ber-COA khusus, akun pendapatan otomatis mengikuti COA item tersebut.',
 ];

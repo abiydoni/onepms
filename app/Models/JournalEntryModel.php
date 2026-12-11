@@ -88,6 +88,7 @@ class JournalEntryModel extends PmsBaseModel
 
         $folio = $db->table('pms_folios f')
             ->select('f.*, tt.code AS tx_code, tt.name AS tx_name, tt.type AS tx_type, tt.coa_id AS tt_coa_id,
+                tt.debit_coa_id AS tt_debit_coa_id, tt.credit_coa_id AS tt_credit_coa_id,
                 ec.code AS ec_code, ec.category AS ec_category, ec.coa_id AS ec_coa_id,
                 r.booking_code, r.is_group,
                 rm.room_number')
@@ -118,14 +119,23 @@ class JournalEntryModel extends PmsBaseModel
             return 0;
         }
 
-        // Resolve Revenue / Item Charge COA in priority order:
-        // 1. Explicit override (e.g. Room Rate COA)
-        // 2. Folio's stored coa_id
-        // 3. Master Extra Charge (Item Charge) coa_id
-        // 4. Transaction Type coa_id
-        // 5. Category / Transaction Code smart default
+        // Resolve Debit & Credit COA pair following exact priority:
+        // - For DEBIT charges:
+        //     * Debit COA  = Transaction Type debit_coa_id -> fallback 11020 (AR Guest Ledger)
+        //     * Credit COA = Item Charge / Rate Code override ($overrideCoaId -> f.coa_id -> ec.coa_id)
+        //                    -> Transaction Type credit_coa_id -> tt.coa_id -> smart USALI default
+        // - For CREDIT non-payment (Discount / Allowance / Rebate):
+        //     * Debit COA  = Item override -> Transaction Type debit_coa_id -> tt.coa_id -> 41019 / 42099
+        //     * Credit COA = Transaction Type credit_coa_id -> fallback 11020 (AR Guest Ledger)
+        $debitSideCoaId  = ! empty($folio['tt_debit_coa_id']) ? (int) $folio['tt_debit_coa_id'] : $arCoaId;
+        $creditSideCoaId = ! empty($folio['tt_credit_coa_id']) ? (int) $folio['tt_credit_coa_id'] : $arCoaId;
+
         $revCoaId = null;
-        foreach ([$overrideCoaId, (int) ($folio['coa_id'] ?? 0), (int) ($folio['ec_coa_id'] ?? 0), (int) ($folio['tt_coa_id'] ?? 0)] as $cand) {
+        $revCandidates = ($txType === 'CREDIT')
+            ? [$overrideCoaId, (int) ($folio['coa_id'] ?? 0), (int) ($folio['ec_coa_id'] ?? 0), (int) ($folio['tt_debit_coa_id'] ?? 0), (int) ($folio['tt_coa_id'] ?? 0)]
+            : [$overrideCoaId, (int) ($folio['coa_id'] ?? 0), (int) ($folio['ec_coa_id'] ?? 0), (int) ($folio['tt_credit_coa_id'] ?? 0), (int) ($folio['tt_coa_id'] ?? 0)];
+
+        foreach ($revCandidates as $cand) {
             if ($cand && $cand > 0) {
                 $revCoaId = (int) $cand;
                 break;
@@ -192,7 +202,7 @@ class JournalEntryModel extends PmsBaseModel
             ]);
             $model->insert([
                 'audit_date'     => $postDate,
-                'coa_id'         => $arCoaId,
+                'coa_id'         => $creditSideCoaId,
                 'reference_id'   => $folioId,
                 'reference_type' => 'FOLIO',
                 'description'    => 'AR Guest Ledger Credit: ' . $refTag,
@@ -208,14 +218,14 @@ class JournalEntryModel extends PmsBaseModel
             return 2;
         }
 
-        // Standard DEBIT charge: DEBIT AR Guest Ledger, CREDIT Revenue COA + CREDIT Service/Tax COA(s)
+        // Standard DEBIT charge: DEBIT Configured Debit COA (default 11020 AR Guest Ledger), CREDIT Revenue COA + CREDIT Service/Tax COA(s)
         $taxTotal = min($total, max(0.0, round((float) ($folio['tax_amount'] ?? 0), 2)));
         $netRev   = round($total - $taxTotal, 2);
 
-        // 1. DEBIT: AR Guest Ledger
+        // 1. DEBIT: Configured Debit COA (from Transaction Type debit_coa_id, default 11020 AR Guest Ledger)
         $model->insert([
             'audit_date'     => $postDate,
-            'coa_id'         => $arCoaId,
+            'coa_id'         => $debitSideCoaId,
             'reference_id'   => $folioId,
             'reference_type' => 'FOLIO',
             'description'    => 'AR Guest Ledger: ' . $refTag . ' — ' . $descBase,
