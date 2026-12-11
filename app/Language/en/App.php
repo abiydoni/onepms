@@ -1307,4 +1307,12 @@ return [
     'login_welcome'                => 'Welcome Back',
     'login_subtitle'               => 'Sign in with your hotel staff credentials to access the workspace.',
     'login_user_placeholder'       => 'Enter username or email...',
+
+    // Reports (DRR / Daily Flash, Room Statistics, Segment Production)
+    'rpt_drr_title'                => 'Daily Flash Report (DRR)',
+    'rpt_room_stat_title'          => 'Room Statistic Report',
+    'rpt_room_stat_short'          => 'Room Statistics',
+    'rpt_segment_title'            => 'Statistic by Segment & Dimensions',
+    'rpt_segment_short'            => 'Statistic by Segment',
+    'rpt_copied_ok'                => 'Report table copied to clipboard (ready to paste into Excel).',
 ];

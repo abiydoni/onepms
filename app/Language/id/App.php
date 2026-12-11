@@ -1323,4 +1323,12 @@ return [
     'login_welcome'                => 'Selamat Datang',
     'login_subtitle'               => 'Masuk menggunakan akun staf hotel Anda untuk mengakses sistem.',
     'login_user_placeholder'       => 'Masukkan username atau email...',
+
+    // Reports (DRR / Daily Flash, Room Statistics, Segment Production)
+    'rpt_drr_title'                => 'Daily Flash Report (DRR)',
+    'rpt_room_stat_title'          => 'Laporan Statistik Kamar (Room Statistic Report)',
+    'rpt_room_stat_short'          => 'Room Statistics',
+    'rpt_segment_title'            => 'Statistik Produksi per Segmen & Dimensi',
+    'rpt_segment_short'            => 'Statistic by Segment',
+    'rpt_copied_ok'                => 'Tabel laporan disalin ke clipboard (siap paste ke Excel).',
 ];

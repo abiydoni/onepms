@@ -19,7 +19,7 @@ $routes->group('dashboard', function ($routes) {
     $routes->get('hotel-news', 'DashboardController::hotelNews');
     $routes->get('global-event', 'DashboardController::globalEvent');
     $routes->get('policy-update', 'DashboardController::policyUpdate');
-    $routes->get('room-statistics', 'DashboardController::roomStatistics');
+    $routes->get('room-statistics', 'Reports\ReportController::roomStatistics');
     $routes->get('revenue-stats', 'DashboardController::revenueStats');
     $routes->get('occupancy-rate', 'DashboardController::occupancyRate');
     $routes->get('daily-chart', 'DashboardController::dailyChart');
@@ -347,6 +347,15 @@ $routes->group('setup', function ($routes) {
         $routes->post('rates/breakdown/store/(:num)', 'Setup\RatePlanController::storeBreakdown/$1');
         $routes->post('rates/breakdown/delete/(:num)', 'Setup\RatePlanController::deleteBreakdown/$1');
     });
+});
+
+// ---------------------------------------------------------------
+// Reports (DRR / Daily Flash, Room Statistic, Statistic by Segment)
+// ---------------------------------------------------------------
+$routes->group('reports', function ($routes) {
+    $routes->get('daily-flash',        'Reports\ReportController::dailyFlash');
+    $routes->get('manager-daily',      'Reports\ReportController::roomStatistics');
+    $routes->get('segment-production', 'Reports\ReportController::segmentProduction');
 });
 
 // --- Generated Placeholders ---
