@@ -22,6 +22,7 @@ class ExtraChargeModel extends PmsBaseModel
         'transaction_type_id',
         'coa_id',
         'is_taxable',
+        'is_serviceable',
         'is_tax_inclusive',
         'description',
         'sort_order',

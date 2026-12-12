@@ -134,13 +134,8 @@
                         <div class="font-bold text-slate-800">FD: Rp <?= number_format((float) $v['full_day_rate'], 0, ',', '.') ?></div>
                         <div class="text-[10px] text-slate-400">HD: Rp <?= number_format((float) $v['half_day_rate'], 0, ',', '.') ?></div>
                         <div class="mt-0.5 flex flex-wrap justify-end gap-1">
-                            <?php if (empty($v['is_taxable'])): ?>
-                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
-                            <?php elseif (! empty($v['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold"><?= ! empty($v['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?></span>
-                            <?php else: ?>
-                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
-                            <?php endif; ?>
+                            <?php $vnBadge = \App\Models\TaxServiceModel::formatTaxBadge($v, ! empty($global_tax_inclusive)); ?>
+                            <span class="px-1.5 py-0.5 rounded <?= esc($vnBadge['class']) ?> text-[9px] font-bold"><?= esc($vnBadge['label']) ?></span>
                             <?php if (! empty($v['coa_code'])): ?>
                                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[9px] font-bold" title="<?= esc($v['coa_name'] ?? '') ?>">COA <?= esc($v['coa_code']) ?></span>
                             <?php endif; ?>
@@ -283,14 +278,18 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
                     <input type="checkbox" name="is_taxable" id="vn-taxable" value="1" onchange="syncVenueTaxBoxes()" class="w-4 h-4 rounded accent-pms-primary">
-                    <span><?= ld('App.taxable_badge') ?></span>
+                    <span><?= service('request')->getLocale() === 'id' ? 'Tax (Pajak)' : 'Tax (PB1)' ?></span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_serviceable" id="vn-serviceable" value="1" onchange="syncVenueTaxBoxes()" class="w-4 h-4 rounded accent-indigo-600">
+                    <span>Service Charge</span>
                 </label>
                 <label id="vn-inclusive-wrap" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
                     <input type="checkbox" name="is_tax_inclusive" id="vn-inclusive" value="1" class="w-4 h-4 rounded accent-emerald-600">
-                    <span><?= ld('App.tax_inclusive_nett') ?></span>
+                    <span>Inclusive (Nett)</span>
                 </label>
             </div>
 
@@ -355,11 +354,13 @@ var pmsGlobalTaxIncl = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
 
 function syncVenueTaxBoxes() {
     var taxable = document.getElementById('vn-taxable');
+    var service = document.getElementById('vn-serviceable');
     var incl    = document.getElementById('vn-inclusive');
     var wrap    = document.getElementById('vn-inclusive-wrap');
-    if (!taxable || !incl || !wrap) return;
-    incl.disabled = !taxable.checked;
-    wrap.classList.toggle('opacity-50', !taxable.checked);
+    if (!taxable || !service || !incl || !wrap) return;
+    var hasAny = taxable.checked || service.checked;
+    incl.disabled = !hasAny;
+    wrap.classList.toggle('opacity-50', !hasAny);
 }
 
 function openVenueModal(v) {
@@ -383,8 +384,11 @@ function openVenueModal(v) {
         document.getElementById('vn-hd').value        = parseFloat(v.half_day_rate || 0);
         document.getElementById('vn-fd').value        = parseFloat(v.full_day_rate || 0);
         document.getElementById('vn-hr').value        = parseFloat(v.hourly_rate || 0);
-        document.getElementById('vn-taxable').checked   = parseInt(v.is_taxable !== undefined ? v.is_taxable : 1) === 1;
-        document.getElementById('vn-inclusive').checked = parseInt(v.is_tax_inclusive || 0) === 1;
+        var vTax = parseInt(v.is_taxable !== undefined && v.is_taxable !== null ? v.is_taxable : 1, 10) === 1;
+        var vSvc = (v.is_serviceable !== undefined && v.is_serviceable !== null) ? parseInt(v.is_serviceable, 10) === 1 : vTax;
+        document.getElementById('vn-taxable').checked     = vTax;
+        document.getElementById('vn-serviceable').checked = vSvc;
+        document.getElementById('vn-inclusive').checked   = parseInt(v.is_tax_inclusive || 0) === 1;
         document.getElementById('vn-branch').value = v.branch_id || '';
         document.getElementById('vn-coa').value    = v.coa_id || '';
         document.getElementById('vn-sort').value   = v.sort_order || 0;
@@ -398,8 +402,9 @@ function openVenueModal(v) {
         document.getElementById('vn-coa').value    = '';
         document.getElementById('vn-sort').value   = 1;
         document.getElementById('vn-active').value = '1';
-        document.getElementById('vn-taxable').checked   = true;
-        document.getElementById('vn-inclusive').checked = pmsGlobalTaxIncl;
+        document.getElementById('vn-taxable').checked     = true;
+        document.getElementById('vn-serviceable').checked = true;
+        document.getElementById('vn-inclusive').checked   = pmsGlobalTaxIncl;
     }
 
     syncVenueTaxBoxes();

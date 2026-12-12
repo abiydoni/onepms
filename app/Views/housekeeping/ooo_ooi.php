@@ -161,14 +161,18 @@
                 </div>
             </div>
 
+            <?php
+            $hkBizStart = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d');
+            $hkBizEnd   = date('Y-m-d', strtotime($hkBizStart . ' +1 day'));
+            ?>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.start_date') ?> <span class="text-rose-500">*</span></label>
-                    <input type="date" name="start_date" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="start_date" required value="<?= esc($hkBizStart) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.end_date') ?> <span class="text-rose-500">*</span></label>
-                    <input type="date" name="end_date" required value="<?= date('Y-m-d', strtotime('+1 day')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="end_date" required value="<?= esc($hkBizEnd) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
 

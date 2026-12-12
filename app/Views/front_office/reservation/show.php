@@ -230,12 +230,24 @@
 </div>
 
 <!-- Booked Rooms & Room Assignment Row Table -->
+<?php
+    $isId = service('request')->getLocale() === 'id';
+    $canEditSchedule = in_array($reservation['status'], ['Reserved', 'Checked-In'], true);
+?>
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+    <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">
             <i class="cil-bed mr-1.5 text-pms-primary"></i><?= ld('App.rooms_booked') ?> &amp; <?= ld('App.room_assignment') ?>
         </h3>
-        <span class="text-[11px] font-bold text-slate-500"><?= count($rooms ?? []) ?> <?= ld('App.rooms_unit') ?></span>
+        <div class="flex items-center gap-2">
+            <?php if ($canEditSchedule && count($rooms ?? []) > 1): ?>
+                <button type="button" onclick="openDailyRateModal(0, 'all_rooms')"
+                        class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-bold text-[11px] inline-flex items-center gap-1">
+                    <i class="cil-calendar"></i> <?= $isId ? 'Atur Tarif/Malam (Semua Kamar)' : 'Set Daily Rates (All Rooms)' ?>
+                </button>
+            <?php endif; ?>
+            <span class="text-[11px] font-bold text-slate-500"><?= count($rooms ?? []) ?> <?= ld('App.rooms_unit') ?></span>
+        </div>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
@@ -248,15 +260,19 @@
                     <th class="py-2.5 px-3 text-right"><?= ld('App.price_per_night') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.assigned_room') ?></th>
                     <th class="py-2.5 px-3 w-24"><?= ld('App.status') ?></th>
-                    <?php if ($reservation['status'] === 'Reserved'): ?>
-                        <th class="py-2.5 px-3 w-28 text-right"><?= ld('App.actions') ?></th>
+                    <?php if ($canEditSchedule): ?>
+                        <th class="py-2.5 px-3 text-right"><?= ld('App.actions') ?></th>
                     <?php endif; ?>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-xs">
                 <?php $no = 1; ?>
                 <?php foreach ($rooms ?? [] as $rm): ?>
-                <?php $availList = $avail_by_type[(int) $rm['room_type_id']] ?? []; ?>
+                <?php
+                    $availList = $avail_by_type[(int) $rm['room_type_id']] ?? [];
+                    $rmSched   = $daily_schedules[(int) $rm['id']] ?? [];
+                    $hasOv     = ! empty(array_filter($rmSched, static fn ($s) => ! empty($s['is_override'])));
+                ?>
                 <tr class="hover:bg-slate-50/70">
                     <td class="py-2.5 px-3 text-slate-400"><?= $no++ ?></td>
                     <td class="py-2.5 px-3">
@@ -274,10 +290,22 @@
                         <?php else: ?>
                             <span class="text-slate-400">—</span>
                         <?php endif; ?>
+                        <?php if ($hasOv && count($rmSched) > 0): ?>
+                            <div class="mt-1 flex flex-wrap gap-1">
+                                <?php foreach ($rmSched as $ns): ?>
+                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[9.5px] font-mono font-bold">
+                                        <?= date('d/m', strtotime($ns['stay_date'])) ?>: <?= esc($ns['room_rate_code'] ?: 'Custom') ?> (Rp <?= number_format((float) $ns['price_per_night'], 0, ',', '.') ?>)
+                                    </span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </td>
                     <td class="py-2.5 px-3 text-slate-600"><?= (int) $rm['adults'] ?>A / <?= (int) $rm['children'] ?>C</td>
                     <td class="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
                         Rp <?= number_format((float) $rm['price_per_night'], 0, ',', '.') ?>
+                        <?php if ($hasOv): ?>
+                            <div class="text-[9.5px] font-normal text-indigo-600"><?= $isId ? 'Rata-rata/mlm' : 'Avg/night' ?></div>
+                        <?php endif; ?>
                     </td>
                     <td class="py-2.5 px-3">
                         <?php if ($reservation['status'] === 'Reserved'): ?>
@@ -311,14 +339,24 @@
                     <td class="py-2.5 px-3">
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700"><?= esc($rm['status']) ?></span>
                     </td>
-                    <?php if ($reservation['status'] === 'Reserved'): ?>
+                    <?php if ($canEditSchedule): ?>
                     <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button type="button"
-                                onclick="openEditResRoomModal(<?= (int) $rm['id'] ?>, <?= (int) $rm['room_type_id'] ?>, <?= (int) ($rm['room_rate_id'] ?? 0) ?>, <?= (int) ($rm['adults'] ?? 1) ?>, <?= (int) ($rm['children'] ?? 0) ?>, '<?= esc((string) ($rm['guest_names'] ?? ''), 'js') ?>')"
-                                class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 font-bold text-[11px] inline-flex items-center gap-1"
-                                title="<?= esc(ld('App.res_edit_room_btn')) ?>">
-                            <i class="cil-pencil"></i> <?= ld('App.res_edit_room_btn') ?>
-                        </button>
+                        <div class="inline-flex items-center gap-1">
+                            <button type="button"
+                                    onclick="openDailyRateModal(<?= (int) $rm['id'] ?>, 'single')"
+                                    class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-bold text-[11px] inline-flex items-center gap-1"
+                                    title="<?= $isId ? 'Atur tarif & breakdown berbeda per malam' : 'Set different rate & breakdown per night' ?>">
+                                <i class="cil-calendar"></i> <?= $isId ? 'Tarif/Malam' : 'Daily Rate' ?>
+                            </button>
+                            <?php if ($reservation['status'] === 'Reserved'): ?>
+                            <button type="button"
+                                    onclick="openEditResRoomModal(<?= (int) $rm['id'] ?>, <?= (int) $rm['room_type_id'] ?>, <?= (int) ($rm['room_rate_id'] ?? 0) ?>, <?= (int) ($rm['adults'] ?? 1) ?>, <?= (int) ($rm['children'] ?? 0) ?>, '<?= esc((string) ($rm['guest_names'] ?? ''), 'js') ?>')"
+                                    class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 font-bold text-[11px] inline-flex items-center gap-1"
+                                    title="<?= esc(ld('App.res_edit_room_btn')) ?>">
+                                <i class="cil-pencil"></i> <?= ld('App.res_edit_room_btn') ?>
+                            </button>
+                            <?php endif; ?>
+                        </div>
                     </td>
                     <?php endif; ?>
                 </tr>
@@ -331,6 +369,68 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('extra_content') ?>
+<!-- Modal: Daily Rate Schedule (Atur Tarif & Breakdown Berbeda per Malam) -->
+<div id="modal-daily-rates" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-indigo-50/70 shrink-0">
+            <div>
+                <h3 id="dr-modal-title" class="font-black text-slate-800 text-sm flex items-center gap-1.5">
+                    <i class="cil-calendar text-indigo-600"></i>
+                    <span><?= $isId ? 'Jadwal Tarif & Breakdown per Malam' : 'Daily Rate & Breakdown Schedule' ?></span>
+                </h3>
+                <div id="dr-modal-subtitle" class="text-[11px] text-slate-500 mt-0.5"></div>
+            </div>
+            <button type="button" onclick="pmsCloseModal('modal-daily-rates')" class="text-slate-400 hover:text-slate-700"><i class="cil-x text-base"></i></button>
+        </div>
+
+        <form id="form-daily-rates" method="post" action="<?= base_url('front-office/reservation/save-daily-rates/' . (int) $reservation['id']) ?>" class="flex flex-col flex-1 min-h-0">
+            <?= csrf_field() ?>
+            <input type="hidden" name="apply_mode" id="dr-apply-mode" value="single">
+            <input type="hidden" name="reservation_room_id" id="dr-rr-id" value="">
+
+            <div class="p-5 overflow-y-auto flex-1 space-y-3 text-xs">
+                <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-[11px] text-blue-800 flex items-start gap-2">
+                    <i class="cil-info text-sm text-blue-600 shrink-0 mt-0.5"></i>
+                    <span id="dr-mode-hint">
+                        <?= $isId
+                            ? 'Pilih Room Rate berbeda untuk tiap tanggal menginap (misal Malam 1 Fullboard, Malam 2 Room Breakfast). Saat Night Audit Running per malam, Jurnal USALI otomatis memecah breakdown sesuai paket tanggal tersebut.'
+                            : 'Pick a different Room Rate for each stay night (e.g. Night 1 Fullboard, Night 2 Bed & Breakfast). During Night Audit, USALI journals automatically split each night according to that night\'s package breakdown.' ?>
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-3 py-2 w-36"><?= $isId ? 'Tanggal Malam' : 'Stay Night' ?></th>
+                                <th class="px-3 py-2 min-w-[230px]"><?= $isId ? 'Room Rate (Paket Malam Ini)' : 'Room Rate (Package)' ?></th>
+                                <th class="px-3 py-2 min-w-[180px]"><?= $isId ? 'Preview Breakdown' : 'Breakdown Preview' ?></th>
+                                <th class="px-3 py-2 w-36 text-right"><?= $isId ? 'Harga / Malam (Rp)' : 'Price / Night' ?></th>
+                            </tr>
+                        </thead>
+                        <tbody id="dr-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+                <div id="dr-total-wrap" class="font-bold text-slate-700">
+                    <?= $isId ? 'Total Kamar Ini:' : 'Room Stay Total:' ?>
+                    <span id="dr-total-val" class="font-mono font-black text-pms-primary text-sm ml-1">Rp 0</span>
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="pmsCloseModal('modal-daily-rates')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold hover:bg-slate-100">
+                        <?= ld('App.cancel') ?>
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1.5">
+                        <i class="cil-check"></i> <?= $isId ? 'Simpan Jadwal Tarif' : 'Save Daily Schedule' ?>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal: Edit Room Type / Rate -->
 <div id="modal-edit-res-room" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
@@ -352,7 +452,8 @@
                 <select name="room_type_id" id="edit-rr-type" required onchange="onEditResRoomTypeChange()"
                         class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                     <?php
-                    $isTodayCi = ($reservation['check_in_date'] <= date('Y-m-d'));
+                    $bizTodayStr = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d');
+                    $isTodayCi = ($reservation['check_in_date'] <= $bizTodayStr);
                     foreach ($room_types ?? [] as $rt):
                         $av = $availability_map[(int) $rt['id']] ?? null;
                         $avLabel = '';
@@ -541,7 +642,7 @@
 (function() {
     var allRates = <?= json_encode($room_rates ?? []) ?>;
     var availMap = <?= json_encode($availability_map ?? []) ?>;
-    var isTodayCi = <?= json_encode($reservation['check_in_date'] <= date('Y-m-d')) ?>;
+    var isTodayCi = <?= json_encode($reservation['check_in_date'] <= (! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d'))) ?>;
     var rateNotSetTxt = <?= json_encode(ld('App.rate_not_set')) ?>;
     var avI18n = {
         noPhysical: <?= json_encode(ld('App.avail_no_physical_room')) ?>,
@@ -626,6 +727,139 @@
 
     var m = document.getElementById('modal-cancel-res');
     if (m) m.onclick = function(e) { if (e.target === m) pmsCloseModal('modal-cancel-res'); };
+
+    // =========================================================================
+    // Daily Rate Schedule Modal (Per-Night Different Room Rate & Breakdown)
+    // =========================================================================
+    var drIsId            = <?= json_encode($isId) ?>;
+    var drRoomsData       = <?= json_encode($rooms ?? []) ?>;
+    var drDailySchedules  = <?= json_encode($daily_schedules ?? []) ?>;
+    var drStayDates       = <?= json_encode($stay_dates ?? []) ?>;
+    var drMasterRates     = <?= json_encode($master_rates ?? []) ?>;
+    var drBreakdownsByRr  = <?= json_encode($room_rate_breakdowns ?? []) ?>;
+    var drCurrentMode     = 'single';
+    var drCurrentRoomType = 0;
+
+    function drFormatDateLabel(iso) {
+        var d = new Date(iso + 'T00:00:00');
+        var daysId = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        var daysEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        var dow = d.getDay();
+        var isWe = (dow === 5 || dow === 6);
+        var dayNm = (drIsId ? daysId : daysEn)[dow];
+        var dd = String(d.getDate()).padStart(2, '0');
+        var mm = String(d.getMonth() + 1).padStart(2, '0');
+        var badge = isWe
+            ? '<span class="px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 text-[9px] font-black ml-1">WE</span>'
+            : '<span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 text-[9px] font-bold ml-1">WD</span>';
+        return { html: '<div class="font-mono font-bold text-slate-800">' + dd + '/' + mm + '/' + d.getFullYear() + '</div><div class="text-[10px] text-slate-500">' + dayNm + badge + '</div>', isWe: isWe };
+    }
+
+    function drRenderBreakdownHtml(rateId) {
+        var list = drBreakdownsByRr[String(rateId)] || [];
+        if (!list.length) {
+            return '<span class="text-[10px] text-slate-400 italic">' + (drIsId ? '100% Room Revenue' : '100% Room Revenue') + '</span>';
+        }
+        return '<div class="flex flex-wrap gap-1">' + list.map(function(pk) {
+            var q = Math.max(1, parseInt(pk.qty || 1, 10));
+            var lbl = (q > 1 ? q + '× ' : '') + (pk.pkg_name || pk.pkg_code || 'Pkg');
+            var val = parseInt(pk.is_percentage || 0, 10) === 1 ? (Number(pk.amount) * q + '%') : fmtRp(Number(pk.amount) * q);
+            return '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 text-[9.5px] font-semibold">' + lbl + ' ' + val + '</span>';
+        }).join('') + '</div>';
+    }
+
+    window.drOnRateChange = function(sel) {
+        var tr = sel.closest('tr.dr-night-row');
+        if (!tr) return;
+        var dt   = tr.dataset.date;
+        var isWe = tr.dataset.isWe === '1';
+        var rid  = parseInt(sel.value || '0', 10);
+
+        var brEl = tr.querySelector('.dr-br-preview');
+        if (brEl) brEl.innerHTML = drRenderBreakdownHtml(rid);
+
+        if (drCurrentMode === 'single') {
+            var match = allRates.find(function(r) {
+                return Number(r.id) === rid && Number(r.room_type_id) === Number(drCurrentRoomType);
+            });
+            var priceInp = tr.querySelector('.dr-price-inp');
+            if (match && priceInp) {
+                var wd = parseFloat(match.weekday_rate || 0);
+                var we = parseFloat(match.weekend_rate || wd);
+                priceInp.value = isWe ? (we > 0 ? we : wd) : wd;
+            }
+            drRecalcTotal();
+        }
+    };
+
+    window.drRecalcTotal = function() {
+        var sum = 0;
+        document.querySelectorAll('#dr-tbody .dr-price-inp').forEach(function(inp) {
+            sum += Math.max(0, parseFloat(inp.value || 0));
+        });
+        var el = document.getElementById('dr-total-val');
+        if (el) el.textContent = fmtRp(sum);
+    };
+
+    window.openDailyRateModal = function(rrId, mode) {
+        drCurrentMode = (mode === 'all_rooms') ? 'all_rooms' : 'single';
+        document.getElementById('dr-apply-mode').value = drCurrentMode;
+        document.getElementById('dr-rr-id').value = rrId ? String(rrId) : '';
+
+        var tbody = document.getElementById('dr-tbody');
+        var totalWrap = document.getElementById('dr-total-wrap');
+        var subEl = document.getElementById('dr-modal-subtitle');
+
+        var sched = [];
+        var rateChoices = [];
+
+        if (drCurrentMode === 'all_rooms') {
+            drCurrentRoomType = 0;
+            var firstRm = drRoomsData[0] || null;
+            sched = firstRm ? (drDailySchedules[String(firstRm.id)] || []) : [];
+            rateChoices = drMasterRates;
+            if (subEl) subEl.textContent = (drIsId ? 'Terapkan ke semua ' : 'Apply to all ') + drRoomsData.length + (drIsId ? ' kamar (harga otomatis sesuai tipe kamar masing-masing)' : ' rooms (prices auto-resolve per room type)');
+            if (totalWrap) totalWrap.classList.add('hidden');
+        } else {
+            var rmObj = drRoomsData.find(function(x) { return Number(x.id) === Number(rrId); });
+            drCurrentRoomType = rmObj ? Number(rmObj.room_type_id) : 0;
+            sched = drDailySchedules[String(rrId)] || [];
+            rateChoices = allRates.filter(function(r) { return Number(r.room_type_id) === drCurrentRoomType; });
+            if (subEl && rmObj) {
+                subEl.textContent = (rmObj.room_type_name || 'Room') + (rmObj.room_number ? ' • #' + rmObj.room_number : '') + (rmObj.guest_names ? ' (' + rmObj.guest_names + ')' : '');
+            }
+            if (totalWrap) totalWrap.classList.remove('hidden');
+        }
+
+        tbody.innerHTML = drStayDates.map(function(dt, i) {
+            var rowInfo = sched[i] || { stay_date: dt, room_rate_id: 0, price_per_night: 0 };
+            var dtMeta  = drFormatDateLabel(dt);
+            var curRid  = parseInt(rowInfo.room_rate_id || 0, 10);
+
+            var optsHtml = '<option value="">— ' + (drIsId ? 'Pilih Room Rate' : 'Select Room Rate') + ' —</option>'
+                + rateChoices.map(function(r) {
+                    var sel = (Number(r.id) === curRid) ? ' selected' : '';
+                    var priceTag = drCurrentMode === 'all_rooms'
+                        ? ''
+                        : (' (' + fmtRp(dtMeta.isWe ? (r.weekend_rate || r.weekday_rate) : r.weekday_rate) + ')');
+                    return '<option value="' + r.id + '"' + sel + '>' + r.code + ' — ' + r.name + priceTag + '</option>';
+                }).join('');
+
+            var priceCell = drCurrentMode === 'all_rooms'
+                ? '<span class="text-[10.5px] text-indigo-700 font-semibold italic">' + (drIsId ? 'Otomatis per tipe kamar' : 'Auto per room type') + '</span>'
+                : '<input type="number" name="daily[' + dt + '][price_per_night]" value="' + parseFloat(rowInfo.price_per_night || 0) + '" min="0" step="5000" oninput="drRecalcTotal()" class="dr-price-inp w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white font-mono font-bold text-right text-slate-800">';
+
+            return '<tr class="dr-night-row hover:bg-slate-50/70" data-date="' + dt + '" data-is-we="' + (dtMeta.isWe ? '1' : '0') + '">'
+                + '<td class="px-3 py-2 whitespace-nowrap">' + dtMeta.html + '</td>'
+                + '<td class="px-3 py-2"><select name="daily[' + dt + '][room_rate_id]" data-pms-search="1" onchange="drOnRateChange(this)" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-semibold">' + optsHtml + '</select></td>'
+                + '<td class="px-3 py-2 dr-br-preview">' + drRenderBreakdownHtml(curRid) + '</td>'
+                + '<td class="px-3 py-2 text-right">' + priceCell + '</td>'
+                + '</tr>';
+        }).join('');
+
+        drRecalcTotal();
+        pmsOpenModal('modal-daily-rates');
+    };
 })();
 </script>
 <?= $this->endSection() ?>

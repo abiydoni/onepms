@@ -135,14 +135,14 @@ class DrrItemModel extends PmsBaseModel
             ['HDR_LIAB', 'Liabilities & Payable Share', 'LIABILITIES', 'HEADER', 'NONE', null, null, 0, 1, 'slate'],
             ['SVC_ROOM', 'Rooms Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21020', null, 1, 0, null],
             ['SVC_FB', 'FB Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21021', null, 1, 0, null],
-            ['SVC_OOD', 'MOD Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'OOD', null, 1, 0, null],
-            ['SVC_MISC', 'Miscellaneous Service Charge', 'LIABILITIES', 'LINE', 'SERVICE_DEPT', 'MISC', null, 1, 0, null],
+            ['SVC_OOD', 'MOD Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21022', null, 1, 0, null],
+            ['SVC_MISC', 'Miscellaneous Service Charge', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21023', null, 1, 0, null],
             ['TOT_SVC', 'Service Collection', 'LIABILITIES', 'SUBTOTAL', 'NONE', null, 'SUM(SVC_ROOM, SVC_FB, SVC_OOD, SVC_MISC)', 0, 1, 'slate'],
 
             ['TAX_ROOM', 'Room Tax (PB1)', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21010', null, 1, 0, null],
             ['TAX_FB', 'FB Tax (PB1)', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21011', null, 1, 0, null],
-            ['TAX_OOD', 'MOD Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'OOD', null, 1, 0, null],
-            ['TAX_MISC', 'Miscellaneous Tax', 'LIABILITIES', 'LINE', 'TAX_DEPT', 'MISC', null, 1, 0, null],
+            ['TAX_OOD', 'MOD Tax', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21013', null, 1, 0, null],
+            ['TAX_MISC', 'Miscellaneous Tax', 'LIABILITIES', 'LINE', 'COA_ACCOUNT', '21014', null, 1, 0, null],
             ['TOT_TAX', 'Tax Collection', 'LIABILITIES', 'SUBTOTAL', 'NONE', null, 'SUM(TAX_ROOM, TAX_FB, TAX_OOD, TAX_MISC)', 0, 1, 'slate'],
 
             ['TOT_LIAB', 'Total Liabilities', 'LIABILITIES', 'FORMULA', 'NONE', null, 'TOT_SVC + TOT_TAX', 0, 1, 'slate'],

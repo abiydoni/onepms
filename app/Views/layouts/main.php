@@ -388,6 +388,190 @@
             background-color: var(--pms-primary-10) !important;
             color: var(--pms-primary) !important;
         }
+
+        /* Global Native-Preserving Searchable Select (PmsSearchSelect) */
+        .pms-ss-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+            max-width: 100%;
+        }
+        .pms-ss-wrap.pms-ss-full {
+            display: flex;
+            width: 100%;
+        }
+        .pms-ss-native {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        .pms-ss-btn {
+            width: 100%;
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.35;
+            color: #1e293b;
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            overflow: hidden;
+        }
+        .pms-ss-btn:hover:not(:disabled) {
+            border-color: #cbd5e1;
+        }
+        .pms-ss-btn:focus,
+        .pms-ss-btn.is-open {
+            outline: none;
+            border-color: var(--pms-primary, #3b82f6);
+            box-shadow: 0 0 0 3px var(--pms-primary-10, rgba(59, 130, 246, 0.12));
+        }
+        .pms-ss-btn:disabled {
+            background-color: #f8fafc;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .pms-ss-btn.pms-ss-compact {
+            min-height: 30px;
+            padding: 4px 8px;
+            font-size: 11px;
+            border-radius: 0.5rem;
+        }
+        .pms-ss-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pms-ss-label.is-placeholder {
+            color: #64748b;
+            font-weight: 500;
+        }
+        .pms-ss-caret {
+            flex-shrink: 0;
+            color: #94a3b8;
+            font-size: 10px;
+            transition: transform 0.15s ease;
+        }
+        .pms-ss-btn.is-open .pms-ss-caret {
+            transform: rotate(180deg);
+            color: var(--pms-primary, #3b82f6);
+        }
+        .pms-ss-panel {
+            position: fixed;
+            z-index: 9999;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.75rem;
+            box-shadow: 0 18px 36px -8px rgba(15, 23, 42, 0.2), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 220px;
+        }
+        .pms-ss-search-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 9px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #f8fafc;
+        }
+        .pms-ss-search-input {
+            width: 100%;
+            font-size: 12px;
+            font-weight: 500;
+            color: #0f172a;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            padding: 5px 8px;
+            outline: none;
+        }
+        .pms-ss-search-input:focus {
+            border-color: var(--pms-primary, #3b82f6);
+            box-shadow: 0 0 0 2px var(--pms-primary-10, rgba(59, 130, 246, 0.12));
+        }
+        .pms-ss-list {
+            max-height: 240px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+        .pms-ss-group-label {
+            padding: 5px 8px 2px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            background: #f8fafc;
+            border-radius: 0.375rem;
+            margin-top: 3px;
+        }
+        .pms-ss-opt {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            width: 100%;
+            text-align: left;
+            padding: 6px 9px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #1e293b;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+        }
+        .pms-ss-opt:hover:not(.is-disabled),
+        .pms-ss-opt.is-highlighted:not(.is-disabled) {
+            background-color: var(--pms-primary-10, rgba(59, 130, 246, 0.1));
+            color: var(--pms-primary-text, #1e40af);
+        }
+        .pms-ss-opt.is-selected {
+            background-color: var(--pms-primary-10, rgba(59, 130, 246, 0.12));
+            color: var(--pms-primary-text, #1e40af);
+            font-weight: 700;
+        }
+        .pms-ss-opt.is-disabled {
+            color: #94a3b8;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .pms-ss-empty {
+            padding: 14px 10px;
+            text-align: center;
+            font-size: 11px;
+            color: #94a3b8;
+            font-style: italic;
+        }
+        .pms-ss-footer {
+            padding: 4px 9px;
+            font-size: 10px;
+            color: #94a3b8;
+            border-top: 1px solid #f1f5f9;
+            background: #f8fafc;
+            display: flex;
+            justify-content: space-between;
+        }
     </style>
     
     <script>

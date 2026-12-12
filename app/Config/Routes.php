@@ -129,6 +129,7 @@ $routes->group('front-office', function ($routes) {
     $routes->get('reservation/availability-check',     'FrontOffice\ReservationController::availabilityCheck');
     $routes->post('reservation/assign-room', 'FrontOffice\ReservationController::assignRoom');
     $routes->post('reservation/update-room/(:num)', 'FrontOffice\ReservationController::updateRoom/$1');
+    $routes->post('reservation/save-daily-rates/(:num)', 'FrontOffice\ReservationController::saveDailyRates/$1');
     $routes->post('reservation/update-remarks/(:num)', 'FrontOffice\ReservationController::updateRemarks/$1');
     $routes->post('reservation/check-in/(:num)', 'FrontOffice\ReservationController::checkIn/$1');
     $routes->post('reservation/check-out/(:num)', 'FrontOffice\ReservationController::checkOut/$1');
@@ -161,15 +162,20 @@ $routes->group('front-office', function ($routes) {
     $routes->post('check-in/walk-in-store',       'FrontOffice\CheckInController::walkInStore');
     $routes->get('cashier',                       'FrontOffice\FolioController::index');
 
-    // Group CI (Kedatangan Grup, Rooming List, Check-In Grup, Check-Out Grup)
-    $routes->get('group-arrival',                       'FrontOffice\GroupCiController::arrival');
-    $routes->get('group-rooming-list',                  'FrontOffice\GroupCiController::roomingList');
-    $routes->post('group-rooming-list/save',            'FrontOffice\GroupCiController::saveRoomingList');
+    // Group CI (Reservasi Grup Cepat, Kedatangan Grup, Rooming List, Check-In Grup, Check-Out Grup)
+    $routes->get('group-booking/create',                   'FrontOffice\GroupCiController::quickCreate');
+    $routes->post('group-booking/store',                   'FrontOffice\GroupCiController::quickStore');
+    $routes->get('group-booking/available-rooms',          'FrontOffice\GroupCiController::availableRoomsAjax');
+    $routes->get('group-arrival',                          'FrontOffice\GroupCiController::arrival');
+    $routes->get('group-rooming-list',                     'FrontOffice\GroupCiController::roomingList');
+    $routes->post('group-rooming-list/save',               'FrontOffice\GroupCiController::saveRoomingList');
     $routes->post('group-rooming-list/auto-assign/(:num)', 'FrontOffice\GroupCiController::autoAssignVr/$1');
-    $routes->get('group-check-in',                      'FrontOffice\GroupCiController::groupCheckIn');
-    $routes->post('group-check-in/process/(:num)',      'FrontOffice\GroupCiController::processCheckIn/$1');
-    $routes->get('group-check-out',                     'FrontOffice\GroupCiController::groupCheckOut');
-    $routes->post('group-check-out/process/(:num)',     'FrontOffice\GroupCiController::processCheckOut/$1');
+    $routes->get('group-check-in',                         'FrontOffice\GroupCiController::groupCheckIn');
+    $routes->get('group-check-in/preview/(:num)',          'FrontOffice\GroupCiController::checkInPreview/$1');
+    $routes->post('group-check-in/process/(:num)',         'FrontOffice\GroupCiController::processCheckIn/$1');
+    $routes->get('group-check-out',                        'FrontOffice\GroupCiController::groupCheckOut');
+    $routes->get('group-check-out/preview/(:num)',         'FrontOffice\GroupCiController::checkOutPreview/$1');
+    $routes->post('group-check-out/process/(:num)',        'FrontOffice\GroupCiController::processCheckOut/$1');
 
     // Night Audit (Posting Room Charge, Checklist, Laporan)
     $routes->get('room-charge-posting',                 'FrontOffice\NightAuditController::roomChargePosting');
@@ -195,7 +201,9 @@ $routes->group('housekeeping', function ($routes) {
 // ---------------------------------------------------------------
 $routes->group('accounting', function ($routes) {
     $routes->get('audit', 'Accounting\AuditController::index');
+    $routes->get('audit/check-step', 'Accounting\AuditController::checkStep');
     $routes->post('audit/run', 'Accounting\AuditController::run');
+    $routes->post('audit/reset-sandbox', 'Accounting\AuditController::resetSandbox');
     $routes->get('income-audit', 'Accounting\IncomeAuditController::index');
 });
 
@@ -333,7 +341,13 @@ $routes->group('setup', function ($routes) {
     $routes->post('guest-blacklist/add',            'Setup\GuestMasterController::addToBlacklist');
     $routes->post('guest-blacklist/remove/(:num)',  'Setup\GuestMasterController::removeFromBlacklist/$1');
 
-    // Rate Master Setup (Tarif Kamar & Biaya Tambahan)
+    // Rate Master Setup (Master Breakdown / Package, Tarif Kamar & Biaya Tambahan)
+    $routes->get('package-breakdown',               'Setup\RateMasterController::packageBreakdowns');
+    $routes->post('package-breakdown/store',        'Setup\RateMasterController::storePackageBreakdown');
+    $routes->post('package-breakdown/update/(:num)','Setup\RateMasterController::updatePackageBreakdown/$1');
+    $routes->post('package-breakdown/toggle/(:num)','Setup\RateMasterController::togglePackageBreakdown/$1');
+    $routes->post('package-breakdown/delete/(:num)','Setup\RateMasterController::deletePackageBreakdown/$1');
+
     $routes->get('room-rate',                       'Setup\RateMasterController::roomRates');
     $routes->post('room-rate/store',                'Setup\RateMasterController::storeRoomRate');
     $routes->post('room-rate/update/(:num)',        'Setup\RateMasterController::updateRoomRate/$1');
@@ -369,6 +383,7 @@ $routes->group('setup', function ($routes) {
 // ---------------------------------------------------------------
 $routes->group('reports', function ($routes) {
     $routes->get('daily-flash',                        'Reports\ReportController::dailyFlash');
+    $routes->get('daily-flash/detail',                 'Reports\ReportController::dailyFlashDetail');
     $routes->get('manager-daily',                      'Reports\ReportController::drrSetup');
     $routes->post('manager-daily/store',               'Reports\ReportController::storeDrrItem');
     $routes->post('manager-daily/update/(:num)',       'Reports\ReportController::updateDrrItem/$1');
@@ -403,7 +418,8 @@ $routes->get('accounting/purchase-invoice', 'AccountingController::purchaseInvoi
 $routes->get('accounting/vendor-list', 'AccountingController::vendorList');
 $routes->get('accounting/payment-voucher', 'AccountingController::paymentVoucher');
 $routes->get('accounting/journal-entry', 'AccountingController::journalEntry');
-$routes->get('accounting/journal-list', 'AccountingController::journalList');
+$routes->get('accounting/journal-list', 'Accounting\JournalController::index');
+$routes->post('accounting/journal-list/sync', 'Accounting\JournalController::syncMissing');
 $routes->get('accounting/journal-approve', 'AccountingController::journalApprove');
 $routes->get('accounting/general-ledger', 'AccountingController::generalLedger');
 $routes->get('accounting/trial-balance', 'AccountingController::trialBalance');

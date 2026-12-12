@@ -240,6 +240,9 @@ class CompanyController extends BaseController
             $db->table('pms_extra_charges')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
             $db->table('pms_venues')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
             $db->table('pms_banquet_packages')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+            if ($db->fieldExists('is_tax_inclusive', 'pms_package_breakdowns')) {
+                $db->table('pms_package_breakdowns')->where('deleted_at', null)->update(['is_tax_inclusive' => $globalIncl]);
+            }
         }
 
         return redirect()->to('setup/tax-service')->with(

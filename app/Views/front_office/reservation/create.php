@@ -98,16 +98,20 @@
                 <i class="cil-calendar mr-1.5 text-pms-primary"></i>2. <?= ld('App.stay_dates') ?> &amp; <?= ld('App.booking_source') ?>
             </h3>
 
+            <?php
+            $resDefaultCi = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d');
+            $resDefaultCo = date('Y-m-d', strtotime($resDefaultCi . ' +1 day'));
+            ?>
             <!-- Row 1: Check-In, Check-Out, Booking Source -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.check_in_date') ?> <span class="text-rose-500">*</span></label>
-                    <input type="date" name="check_in_date" id="res-ci" value="<?= date('Y-m-d') ?>" required onchange="onResDatesChange()"
+                    <input type="date" name="check_in_date" id="res-ci" value="<?= esc($resDefaultCi) ?>" required onchange="onResDatesChange()"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
                 <div class="min-w-0">
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.check_out_date') ?> <span class="text-rose-500">*</span></label>
-                    <input type="date" name="check_out_date" id="res-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="onResDatesChange()"
+                    <input type="date" name="check_out_date" id="res-co" value="<?= esc($resDefaultCo) ?>" required onchange="onResDatesChange()"
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 </div>
                 <div class="min-w-0">
@@ -460,7 +464,7 @@ window.pmsRoomTypes = <?= json_encode($room_types ?? []) ?>;
 window.pmsRoomRates = <?= json_encode($room_rates ?? []) ?>;
 window.pmsTaxItems  = <?= json_encode($tax_items ?? []) ?>;
 window.pmsAvailMap  = <?= json_encode($availability_map ?? []) ?>;
-window.pmsTodayStr  = <?= json_encode(date('Y-m-d')) ?>;
+window.pmsTodayStr  = <?= json_encode(! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d')) ?>;
 window.pmsResRowIdx = 0;
 window.pmsHasOverbook = false;
 window.pmsOverbookBypass = false;
@@ -871,8 +875,12 @@ function buildRateOptions(rtId) {
         return '<option value="">-- <?= esc(ld('App.rate_not_set'), 'js') ?> --</option>';
     }
     return rates.map(function(r) {
-        var tag = (parseInt(r.is_tax_inclusive || 0) === 1 || globalNett) ? 'Nett' : '++';
-        return '<option value="' + r.id + '" data-rp="' + (r.rate_plan_id || '') + '" data-wd="' + r.weekday_rate + '" data-we="' + r.weekend_rate + '" data-nett="' + ((parseInt(r.is_tax_inclusive || 0) === 1 || globalNett) ? 1 : 0) + '">'
+        var rTax = (r.is_taxable !== undefined && r.is_taxable !== null) ? parseInt(r.is_taxable, 10) === 1 : true;
+        var rSvc = (r.is_serviceable !== undefined && r.is_serviceable !== null) ? parseInt(r.is_serviceable, 10) === 1 : rTax;
+        var isNett = (parseInt(r.is_tax_inclusive || 0, 10) === 1 || globalNett);
+        var mode = isNett ? 'Nett' : '++';
+        var tag = (!rTax && !rSvc) ? 'Non-Tax' : ((rTax && rSvc) ? mode : (rTax ? ('Tax ' + mode) : ('Svc ' + mode)));
+        return '<option value="' + r.id + '" data-rp="' + (r.rate_plan_id || '') + '" data-wd="' + r.weekday_rate + '" data-we="' + r.weekend_rate + '" data-tax="' + (rTax ? 1 : 0) + '" data-svc="' + (rSvc ? 1 : 0) + '" data-nett="' + (isNett ? 1 : 0) + '">'
             + r.code + ' — ' + r.name + ' (WD ' + formatRp(r.weekday_rate) + ' / WE ' + formatRp(r.weekend_rate) + ' ' + tag + ')</option>';
     }).join('');
 }
@@ -1162,11 +1170,15 @@ function computeNightsBreakdown(ciStr, coStr) {
     return { nights: nights, wd: wd, we: we };
 }
 
-function simulateTax(baseAmount) {
-    if (baseAmount <= 0) return 0;
+function simulateTax(baseAmount, applyTax, applySvc) {
+    if (applyTax === undefined) applyTax = true;
+    if (applySvc === undefined) applySvc = applyTax;
+    if (baseAmount <= 0 || (!applyTax && !applySvc)) return 0;
     var running = baseAmount, added = 0;
     (window.pmsTaxItems || []).forEach(function(item) {
-        if (parseInt(item.is_inclusive || 0) === 1) return;
+        var isSvc = String(item.category || 'TAX').toUpperCase() === 'SERVICE';
+        if (isSvc && !applySvc) return;
+        if (!isSvc && !applyTax) return;
         var basis = parseInt(item.is_compound || 0) === 1 ? running : baseAmount;
         var amt = item.calculation_type === 'FIXED' ? parseFloat(item.rate) : Math.round(basis * (parseFloat(item.rate) / 100));
         running += amt;
@@ -1183,6 +1195,7 @@ function recalcReservation() {
     var totalRooms = 0;
     var taxableSub = 0;
     var nettSub    = 0;
+    var tax        = 0;
 
     document.querySelectorAll('#res-rooms-container .res-room-row').forEach(function(row) {
         var qty = Math.max(1, parseInt(row.querySelector('.rr-qty')?.value || '1', 10));
@@ -1194,6 +1207,8 @@ function recalcReservation() {
 
         var roomSub = 0;
         var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+        var isTax   = opt && opt.dataset.tax !== undefined ? (opt.dataset.tax === '1') : true;
+        var isSvc   = opt && opt.dataset.svc !== undefined ? (opt.dataset.svc === '1') : isTax;
         var isNett  = globalNett || (opt && opt.dataset.nett === '1');
 
         if (customVal !== '' && !isNaN(parseFloat(customVal))) {
@@ -1204,11 +1219,15 @@ function recalcReservation() {
             roomSub = (nb.wd * wdRate) + (nb.we * weRate);
         }
 
-        if (isNett) nettSub += roomSub * qty;
-        else taxableSub += roomSub * qty;
+        var lineTotalSub = roomSub * qty;
+        if (isNett || (!isTax && !isSvc)) {
+            nettSub += lineTotalSub;
+        } else {
+            taxableSub += lineTotalSub;
+            tax += simulateTax(lineTotalSub, isTax, isSvc);
+        }
     });
 
-    var tax      = simulateTax(taxableSub);
     var subtotal = taxableSub + nettSub;
     var discount = Math.max(0, parseFloat(document.getElementById('res-discount')?.value || '0') || 0);
     var total    = Math.max(0, subtotal + tax - discount);

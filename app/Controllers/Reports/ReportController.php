@@ -32,9 +32,7 @@ class ReportController extends BaseController
 
     public function dailyFlash(): string
     {
-        $date      = $this->resolveBusinessDate($this->request->getGet('date'));
-        $prevDate  = date('Y-m-d', strtotime($date . ' -1 day'));
-        $nextDate  = date('Y-m-d', strtotime($date . ' +1 day'));
+        $rawDate   = trim((string) ($this->request->getGet('date') ?? ''));
         $todayDate = $this->resolveBusinessDate(null);
 
         $mode = strtolower(trim((string) ($this->request->getGet('mode') ?? 'posted')));
@@ -44,9 +42,44 @@ class ReportController extends BaseController
         $includeDraft = ($mode === 'live');
 
         $db = \Config\Database::connect();
+
+        // Official DRR strictly shows closed dates ONLY (<= business_date - 1; cannot view active business_date in Official mode).
+        // Live mode allows viewing up to active business_date (current operational day).
+        $yesterdayBizDate = date('Y-m-d', strtotime($todayDate . ' -1 day'));
+        $maxAllowedDate   = ($mode === 'live') ? $todayDate : $yesterdayBizDate;
+        $reportTodayDate  = $maxAllowedDate;
+
+        $lastPostedRow = $db->table('pms_journal_entries')
+            ->selectMax('audit_date', 'last_date')
+            ->where('status', 'POSTED')
+            ->where('audit_date <=', $yesterdayBizDate)
+            ->get()
+            ->getRowArray();
+        $lastAuditedDate = ! empty($lastPostedRow['last_date']) ? (string) $lastPostedRow['last_date'] : null;
+
+        $dateWasClamped = false;
+        if ($rawDate !== '') {
+            $date = $this->resolveBusinessDate($rawDate);
+            if ($date > $maxAllowedDate) {
+                $date           = $maxAllowedDate;
+                $dateWasClamped = true;
+            }
+        } else {
+            $date = $reportTodayDate;
+        }
+
+        $prevDate = date('Y-m-d', strtotime($date . ' -1 day'));
+        $nextDate = date('Y-m-d', strtotime($date . ' +1 day'));
+        $canNext  = ($nextDate <= $maxAllowedDate);
+
         $draftJournalCount = $db->table('pms_journal_entries')
             ->where('status', 'DRAFT')
-            ->where('audit_date <=', $date)
+            ->where('audit_date <=', $todayDate)
+            ->countAllResults();
+
+        $postedOnDateCount = $db->table('pms_journal_entries')
+            ->where('status', 'POSTED')
+            ->where('audit_date', $date)
             ->countAllResults();
 
         $drrModel = new DrrItemModel();
@@ -55,15 +88,491 @@ class ReportController extends BaseController
         $evaluatedRows = $this->evaluateDrrRows($date, true, $includeDraft);
 
         return view('reports/daily_flash', array_merge($this->viewData, [
-            'title'               => ld('App.rpt_drr_title'),
-            'date'                => $date,
-            'today_date'          => $todayDate,
-            'prev_date'           => $prevDate,
-            'next_date'           => $nextDate,
-            'drr_rows'            => $evaluatedRows,
-            'drr_mode'            => $mode,
-            'draft_journal_count' => $draftJournalCount,
+            'title'                    => ld('App.rpt_drr_title'),
+            'date'                     => $date,
+            'today_date'               => $todayDate,
+            'report_today_date'        => $reportTodayDate,
+            'max_allowed_date'         => $maxAllowedDate,
+            'date_was_clamped'         => $dateWasClamped,
+            'can_next'                 => $canNext,
+            'prev_date'                => $prevDate,
+            'next_date'                => $nextDate,
+            'last_audited_date'        => $lastAuditedDate,
+            'auto_switched_last_audit' => false,
+            'posted_on_date_count'     => (int) $postedOnDateCount,
+            'drr_rows'                 => $evaluatedRows,
+            'drr_mode'                 => $mode,
+            'draft_journal_count'      => $draftJournalCount,
         ]));
+    }
+
+    /**
+     * AJAX: Drill-down transaction details when user double-clicks a DRR row (supports LINE, SUBTOTAL, and FORMULA rows).
+     */
+    public function dailyFlashDetail()
+    {
+        $code  = strtoupper(trim((string) ($this->request->getGet('code') ?? '')));
+        $date  = $this->resolveBusinessDate($this->request->getGet('date'));
+        $scope = strtolower(trim((string) ($this->request->getGet('scope') ?? 'today')));
+        $mode  = strtolower(trim((string) ($this->request->getGet('mode') ?? 'posted')));
+
+        if (! in_array($scope, ['today', 'mtd', 'ytd'], true)) {
+            $scope = 'today';
+        }
+        if (! in_array($mode, ['posted', 'live'], true)) {
+            $mode = 'posted';
+        }
+        $includeDraft = ($mode === 'live');
+
+        $startDate = match ($scope) {
+            'mtd'   => date('Y-m-01', strtotime($date)),
+            'ytd'   => date('Y-01-01', strtotime($date)),
+            default => $date,
+        };
+        $endDate = $date;
+
+        $drrModel = new DrrItemModel();
+        $allItems = $drrModel->getOrderedItems(false);
+        $byCode   = [];
+        $ordered  = [];
+        foreach ($allItems as $it) {
+            $c = strtoupper((string) $it['code']);
+            $byCode[$c] = $it;
+            $ordered[]  = $c;
+        }
+
+        if ($code === '' || ! isset($byCode[$code])) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status'  => 'error',
+                'message' => 'DRR item not found.',
+            ]);
+        }
+
+        $targetItem = $byCode[$code];
+        $leafItems  = $this->resolveDrrLeafItems($code, $byCode, $ordered);
+
+        $db           = \Config\Database::connect();
+        $transactions = [];
+        $seenKeys     = [];
+
+        // Active Tax vs Service ratio for SERVICE_DEPT / TAX_DEPT fallback items
+        $taxRules   = $db->table('pms_tax_services')->where('deleted_at', null)->where('is_active', 1)->get()->getResultArray();
+        $svcRateSum = 0.0;
+        $taxRateSum = 0.0;
+        foreach ($taxRules as $tr) {
+            if (($tr['calculation_type'] ?? 'PERCENTAGE') !== 'PERCENTAGE') {
+                continue;
+            }
+            if (($tr['category'] ?? '') === 'SERVICE') {
+                $svcRateSum += (float) $tr['rate'];
+            } else {
+                $taxRateSum += (float) $tr['rate'];
+            }
+        }
+        $totalPctRatio = $svcRateSum + $taxRateSum;
+        $svcShare      = $totalPctRatio > 0 ? ($svcRateSum / $totalPctRatio) : 0.0;
+
+        $pushTx = static function (array $tx) use (&$transactions, &$seenKeys): void {
+            $k = ($tx['dedup_key'] ?? '');
+            if ($k !== '' && isset($seenKeys[$k])) {
+                return;
+            }
+            if ($k !== '') {
+                $seenKeys[$k] = true;
+            }
+            unset($tx['dedup_key']);
+            $transactions[] = $tx;
+        };
+
+        foreach ($leafItems as $leaf) {
+            $srcType  = strtoupper((string) ($leaf['source_type'] ?? 'NONE'));
+            $rawCodes = array_values(array_filter(array_map(
+                static fn ($c) => strtoupper(trim($c)),
+                explode(',', (string) ($leaf['source_codes'] ?? ''))
+            )));
+
+            if ($srcType === 'COA_ACCOUNT' && ! empty($rawCodes)) {
+                $qb = $db->table('pms_journal_entries j')
+                    ->select('j.id, j.audit_date, j.reference_type, j.reference_id, j.description, j.debit, j.credit, j.status,
+                        c.code AS coa_code, c.name AS coa_name,
+                        COALESCE(f.reservation_id, p.reservation_id) AS reservation_id,
+                        r.booking_code, r.group_name,
+                        rm.room_number,
+                        g.first_name, g.last_name,
+                        u.username AS posted_by')
+                    ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
+                    ->join('pms_folios f', "f.id = j.reference_id AND j.reference_type = 'FOLIO'", 'left')
+                    ->join('pms_payments p', "p.id = j.reference_id AND j.reference_type = 'PAYMENT'", 'left')
+                    ->join('pms_reservations r', 'r.id = COALESCE(f.reservation_id, p.reservation_id)', 'left')
+                    ->join('pms_rooms rm', 'rm.id = f.room_id', 'left')
+                    ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                    ->join('pms_users u', 'u.id = j.created_by', 'left')
+                    ->whereIn('c.code', $rawCodes)
+                    ->where('j.audit_date >=', $startDate)
+                    ->where('j.audit_date <=', $endDate);
+                if ($includeDraft) {
+                    $qb->whereIn('j.status', ['POSTED', 'DRAFT']);
+                } else {
+                    $qb->where('j.status', 'POSTED');
+                }
+                $rows = $qb->orderBy('j.audit_date', 'DESC')->orderBy('j.id', 'DESC')->get()->getResultArray();
+
+                foreach ($rows as $r) {
+                    $amt = round((float) $r['credit'] - (float) $r['debit'], 2);
+                    if (abs($amt) < 0.005) {
+                        continue;
+                    }
+                    $guestName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    if (! empty($r['group_name'])) {
+                        $guestName = $r['group_name'] . ($guestName !== '' ? ' (' . $guestName . ')' : '');
+                    }
+                    $pushTx([
+                        'dedup_key'      => 'JE:' . $r['id'],
+                        'tx_date'        => (string) $r['audit_date'],
+                        'booking_code'   => (string) ($r['booking_code'] ?? ''),
+                        'reservation_id' => ! empty($r['reservation_id']) ? (int) $r['reservation_id'] : null,
+                        'room_number'    => (string) ($r['room_number'] ?? ''),
+                        'guest_name'     => $guestName,
+                        'coa_code'       => (string) ($r['coa_code'] ?? ''),
+                        'coa_name'       => (string) ($r['coa_name'] ?? ''),
+                        'ref_label'      => ($r['reference_type'] ?? 'JE') . ' #' . ($r['reference_id'] ?? $r['id']),
+                        'description'    => (string) ($r['description'] ?? ''),
+                        'status'         => (string) ($r['status'] ?? 'POSTED'),
+                        'amount'         => $amt,
+                        'posted_by'      => (string) ($r['posted_by'] ?? ''),
+                    ]);
+                }
+            } elseif ($srcType === 'PRIOR_BALANCE') {
+                $beforeDate = $scope === 'today' ? $date : ($scope === 'mtd' ? date('Y-m-01', strtotime($date)) : date('Y-01-01', strtotime($date)));
+                $qb = $db->table('pms_journal_entries j')
+                    ->select('j.id, j.audit_date, j.reference_type, j.reference_id, j.description, j.debit, j.credit, j.status,
+                        c.code AS coa_code, c.name AS coa_name,
+                        COALESCE(f.reservation_id, p.reservation_id) AS reservation_id,
+                        r.booking_code, r.group_name,
+                        rm.room_number,
+                        g.first_name, g.last_name,
+                        u.username AS posted_by')
+                    ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
+                    ->join('pms_folios f', "f.id = j.reference_id AND j.reference_type = 'FOLIO'", 'left')
+                    ->join('pms_payments p', "p.id = j.reference_id AND j.reference_type = 'PAYMENT'", 'left')
+                    ->join('pms_reservations r', 'r.id = COALESCE(f.reservation_id, p.reservation_id)', 'left')
+                    ->join('pms_rooms rm', 'rm.id = f.room_id', 'left')
+                    ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                    ->join('pms_users u', 'u.id = j.created_by', 'left')
+                    ->where('c.code', '11020')
+                    ->where('j.audit_date <', $beforeDate);
+                if ($includeDraft) {
+                    $qb->whereIn('j.status', ['POSTED', 'DRAFT']);
+                } else {
+                    $qb->where('j.status', 'POSTED');
+                }
+                $rows = $qb->orderBy('j.audit_date', 'DESC')->orderBy('j.id', 'DESC')->limit(200)->get()->getResultArray();
+
+                foreach ($rows as $r) {
+                    $amt = round((float) $r['debit'] - (float) $r['credit'], 2);
+                    if (abs($amt) < 0.005) {
+                        continue;
+                    }
+                    $guestName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    if (! empty($r['group_name'])) {
+                        $guestName = $r['group_name'] . ($guestName !== '' ? ' (' . $guestName . ')' : '');
+                    }
+                    $pushTx([
+                        'dedup_key'      => 'PRIOR:' . $r['id'],
+                        'tx_date'        => (string) $r['audit_date'],
+                        'booking_code'   => (string) ($r['booking_code'] ?? ''),
+                        'reservation_id' => ! empty($r['reservation_id']) ? (int) $r['reservation_id'] : null,
+                        'room_number'    => (string) ($r['room_number'] ?? ''),
+                        'guest_name'     => $guestName,
+                        'coa_code'       => (string) ($r['coa_code'] ?? '11020'),
+                        'coa_name'       => (string) ($r['coa_name'] ?? 'AR Guest Ledger'),
+                        'ref_label'      => ($r['reference_type'] ?? 'JE') . ' #' . ($r['reference_id'] ?? $r['id']),
+                        'description'    => (string) ($r['description'] ?? ''),
+                        'status'         => (string) ($r['status'] ?? 'POSTED'),
+                        'amount'         => $amt,
+                        'posted_by'      => (string) ($r['posted_by'] ?? ''),
+                    ]);
+                }
+            } elseif (in_array($srcType, ['FOLIO_DEBIT', 'FOLIO_CREDIT', 'EXTRA_CHARGE'], true) && ! empty($rawCodes)) {
+                $qb = $db->table('pms_folios f')
+                    ->select('f.id, f.reservation_id, f.description, f.total_amount, f.tax_amount, DATE(f.created_at) AS tx_date,
+                        tt.code AS tx_code, tt.name AS tx_name, tt.type AS tx_type,
+                        ec.code AS ec_code,
+                        r.booking_code, r.group_name, r.is_group,
+                        rm.room_number,
+                        g.first_name, g.last_name,
+                        u.username AS posted_by')
+                    ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+                    ->join('pms_extra_charges ec', 'ec.id = f.extra_charge_id', 'left')
+                    ->join('pms_reservations r', 'r.id = f.reservation_id', 'left')
+                    ->join('pms_rooms rm', 'rm.id = f.room_id', 'left')
+                    ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                    ->join('pms_users u', 'u.id = f.created_by', 'left')
+                    ->where('f.deleted_at', null)
+                    ->where('DATE(f.created_at) >=', $startDate)
+                    ->where('DATE(f.created_at) <=', $endDate);
+
+                if ($srcType === 'EXTRA_CHARGE') {
+                    $qb->whereIn('ec.code', $rawCodes);
+                } elseif ($srcType === 'FOLIO_CREDIT') {
+                    $qb->where('tt.type', 'CREDIT')->whereIn('tt.code', $rawCodes);
+                } else {
+                    $qb->where('tt.type', 'DEBIT')->whereIn('tt.code', $rawCodes);
+                }
+
+                $rows = $qb->orderBy('f.created_at', 'DESC')->orderBy('f.id', 'DESC')->get()->getResultArray();
+                foreach ($rows as $r) {
+                    $total  = (float) ($r['total_amount'] ?? 0);
+                    $taxAmt = (float) ($r['tax_amount'] ?? 0);
+                    $amt    = $srcType === 'FOLIO_CREDIT' ? -$total : round($total - $taxAmt, 2);
+                    if (abs($amt) < 0.005) {
+                        continue;
+                    }
+                    $guestName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    if (! empty($r['group_name'])) {
+                        $guestName = $r['group_name'] . ($guestName !== '' ? ' (' . $guestName . ')' : '');
+                    }
+                    $pushTx([
+                        'dedup_key'      => 'FOLIO:' . $r['id'],
+                        'tx_date'        => (string) $r['tx_date'],
+                        'booking_code'   => (string) ($r['booking_code'] ?? ''),
+                        'reservation_id' => ! empty($r['reservation_id']) ? (int) $r['reservation_id'] : null,
+                        'room_number'    => (string) ($r['room_number'] ?? ''),
+                        'guest_name'     => $guestName,
+                        'coa_code'       => (string) ($r['tx_code'] ?: ($r['ec_code'] ?? '')),
+                        'coa_name'       => (string) ($r['tx_name'] ?? ''),
+                        'ref_label'      => 'FOLIO #' . $r['id'],
+                        'description'    => (string) ($r['description'] ?? ''),
+                        'status'         => 'FOLIO',
+                        'amount'         => $amt,
+                        'posted_by'      => (string) ($r['posted_by'] ?? ''),
+                    ]);
+                }
+            } elseif (in_array($srcType, ['PAYMENT_TYPE', 'PAID_OUT'], true)) {
+                $qb = $db->table('pms_payments p')
+                    ->select('p.id, p.reservation_id, p.amount, p.ref_number, p.remarks, DATE(COALESCE(p.payment_date, p.created_at)) AS pay_date,
+                        pt.code AS pt_code, pt.name AS pt_name,
+                        r.booking_code, r.group_name,
+                        g.first_name, g.last_name,
+                        u.username AS posted_by')
+                    ->join('pms_payment_types pt', 'pt.id = p.payment_type_id', 'left')
+                    ->join('pms_reservations r', 'r.id = p.reservation_id', 'left')
+                    ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                    ->join('pms_users u', 'u.id = p.created_by', 'left')
+                    ->where('p.deleted_at', null)
+                    ->where('DATE(COALESCE(p.payment_date, p.created_at)) >=', $startDate)
+                    ->where('DATE(COALESCE(p.payment_date, p.created_at)) <=', $endDate);
+
+                if ($srcType === 'PAID_OUT') {
+                    $qb->where('p.amount <', 0);
+                } elseif (! empty($rawCodes)) {
+                    $qb->where('p.amount >=', 0)->whereIn('pt.code', $rawCodes);
+                }
+
+                $rows = $qb->orderBy('pay_date', 'DESC')->orderBy('p.id', 'DESC')->get()->getResultArray();
+                foreach ($rows as $r) {
+                    $rawAmt = (float) ($r['amount'] ?? 0);
+                    $amt    = $srcType === 'PAID_OUT' ? abs($rawAmt) : -$rawAmt;
+                    if (abs($amt) < 0.005) {
+                        continue;
+                    }
+                    $guestName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    if (! empty($r['group_name'])) {
+                        $guestName = $r['group_name'] . ($guestName !== '' ? ' (' . $guestName . ')' : '');
+                    }
+                    $descParts = array_filter([
+                        (string) ($r['pt_name'] ?? 'Payment'),
+                        ! empty($r['ref_number']) ? 'Ref: ' . $r['ref_number'] : '',
+                        (string) ($r['remarks'] ?? ''),
+                    ]);
+                    $pushTx([
+                        'dedup_key'      => 'PAY:' . $r['id'],
+                        'tx_date'        => (string) $r['pay_date'],
+                        'booking_code'   => (string) ($r['booking_code'] ?? ''),
+                        'reservation_id' => ! empty($r['reservation_id']) ? (int) $r['reservation_id'] : null,
+                        'room_number'    => '',
+                        'guest_name'     => $guestName,
+                        'coa_code'       => (string) ($r['pt_code'] ?? 'PAYMENT'),
+                        'coa_name'       => (string) ($r['pt_name'] ?? 'Payment'),
+                        'ref_label'      => 'PAY #' . $r['id'],
+                        'description'    => implode(' • ', $descParts),
+                        'status'         => 'PAID',
+                        'amount'         => round($amt, 2),
+                        'posted_by'      => (string) ($r['posted_by'] ?? ''),
+                    ]);
+                }
+            } elseif (in_array($srcType, ['SERVICE_DEPT', 'TAX_DEPT'], true) && ! empty($rawCodes)) {
+                $rows = $db->table('pms_folios f')
+                    ->select('f.id, f.reservation_id, f.description, f.tax_amount, DATE(f.created_at) AS tx_date,
+                        tt.code AS tx_code, tt.name AS tx_name,
+                        r.booking_code, r.group_name,
+                        rm.room_number,
+                        g.first_name, g.last_name,
+                        u.username AS posted_by')
+                    ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+                    ->join('pms_reservations r', 'r.id = f.reservation_id', 'left')
+                    ->join('pms_rooms rm', 'rm.id = f.room_id', 'left')
+                    ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                    ->join('pms_users u', 'u.id = f.created_by', 'left')
+                    ->where('f.deleted_at', null)
+                    ->where('tt.type', 'DEBIT')
+                    ->where('f.tax_amount !=', 0)
+                    ->where('DATE(f.created_at) >=', $startDate)
+                    ->where('DATE(f.created_at) <=', $endDate)
+                    ->orderBy('f.created_at', 'DESC')
+                    ->get()->getResultArray();
+
+                foreach ($rows as $r) {
+                    $txCode = strtoupper(trim((string) ($r['tx_code'] ?? '')));
+                    $dept   = 'MISC';
+                    if (in_array($txCode, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'ROOM_CONTRACT', 'EXTRA_BED', 'LATE_CO', 'EARLY_CI', 'ROOM_OTHER', 'ROOM_SHARE'], true)) {
+                        $dept = 'ROOM';
+                    } elseif (str_starts_with($txCode, 'FNB') || str_starts_with($txCode, 'BEV_') || str_starts_with($txCode, 'FB_') || str_starts_with($txCode, 'MINIBAR') || in_array($txCode, ['RESTAURANT', 'ROOM_SERVICE', 'BANQUET'], true)) {
+                        $dept = 'FB';
+                    } elseif (str_starts_with($txCode, 'LAUNDRY') || in_array($txCode, ['TOBACCO', 'DRUGSTORE'], true)) {
+                        $dept = 'OOD';
+                    }
+                    if (! in_array($dept, $rawCodes, true)) {
+                        continue;
+                    }
+                    $taxAmt  = (float) ($r['tax_amount'] ?? 0);
+                    $svcPart = round($taxAmt * $svcShare, 2);
+                    $taxPart = round($taxAmt - $svcPart, 2);
+                    $amt     = ($srcType === 'SERVICE_DEPT') ? $svcPart : $taxPart;
+                    if (abs($amt) < 0.005) {
+                        continue;
+                    }
+                    $guestName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    $pushTx([
+                        'dedup_key'      => $srcType . ':' . $r['id'],
+                        'tx_date'        => (string) $r['tx_date'],
+                        'booking_code'   => (string) ($r['booking_code'] ?? ''),
+                        'reservation_id' => ! empty($r['reservation_id']) ? (int) $r['reservation_id'] : null,
+                        'room_number'    => (string) ($r['room_number'] ?? ''),
+                        'guest_name'     => $guestName,
+                        'coa_code'       => $dept,
+                        'coa_name'       => $srcType === 'SERVICE_DEPT' ? 'Service Charge' : 'Tax (PB1)',
+                        'ref_label'      => 'FOLIO #' . $r['id'],
+                        'description'    => (string) ($r['description'] ?? ''),
+                        'status'         => 'FOLIO',
+                        'amount'         => $amt,
+                        'posted_by'      => (string) ($r['posted_by'] ?? ''),
+                    ]);
+                }
+            }
+        }
+
+        // Sort transactions newest date first, then ref_label descending
+        usort($transactions, static function ($a, $b) {
+            $cmp = strcmp((string) $b['tx_date'], (string) $a['tx_date']);
+            return $cmp !== 0 ? $cmp : strcmp((string) $b['ref_label'], (string) $a['ref_label']);
+        });
+
+        $totalAmt = 0.0;
+        $byGroup  = [];
+        foreach ($transactions as $t) {
+            $totalAmt += (float) $t['amount'];
+            $gk = trim((string) ($t['coa_code'] ?: 'OTHER'));
+            if (! isset($byGroup[$gk])) {
+                $byGroup[$gk] = ['code' => $gk, 'name' => (string) ($t['coa_name'] ?: $gk), 'amount' => 0.0, 'count' => 0];
+            }
+            $byGroup[$gk]['amount'] += (float) $t['amount'];
+            $byGroup[$gk]['count']++;
+        }
+        foreach ($byGroup as &$bg) {
+            $bg['amount'] = round($bg['amount'], 2);
+        }
+        unset($bg);
+
+        $periodLabel = match ($scope) {
+            'mtd'   => 'MTD (' . date('d M', strtotime($startDate)) . ' – ' . date('d M Y', strtotime($endDate)) . ')',
+            'ytd'   => 'YTD (' . date('d M', strtotime($startDate)) . ' – ' . date('d M Y', strtotime($endDate)) . ')',
+            default => date('D, d M Y', strtotime($date)),
+        };
+
+        return $this->response->setJSON([
+            'status'         => 'success',
+            'item'           => [
+                'code'         => (string) $targetItem['code'],
+                'name'         => (string) $targetItem['name'],
+                'section'      => (string) $targetItem['section'],
+                'row_type'     => (string) $targetItem['row_type'],
+                'source_type'  => (string) ($targetItem['source_type'] ?? 'NONE'),
+                'source_codes' => (string) ($targetItem['source_codes'] ?? ''),
+                'formula'      => (string) ($targetItem['formula'] ?? ''),
+            ],
+            'scope'          => $scope,
+            'mode'           => $mode,
+            'date'           => $date,
+            'start_date'     => $startDate,
+            'end_date'       => $endDate,
+            'period_label'   => $periodLabel,
+            'tx_count'       => count($transactions),
+            'total_amount'   => round($totalAmt, 2),
+            'summary_groups' => array_values($byGroup),
+            'transactions'   => $transactions,
+        ]);
+    }
+
+    /**
+     * Recursively expand any DRR row (LINE, SUBTOTAL, or FORMULA) into its constituent LINE items.
+     */
+    private function resolveDrrLeafItems(string $code, array $byCode, array $orderedCodes, array &$visited = []): array
+    {
+        $code = strtoupper($code);
+        if (isset($visited[$code]) || ! isset($byCode[$code])) {
+            return [];
+        }
+        $visited[$code] = true;
+        $item = $byCode[$code];
+
+        if (($item['row_type'] ?? '') === 'LINE') {
+            return [$item];
+        }
+
+        $formula = strtoupper(trim((string) ($item['formula'] ?? '')));
+        if ($formula === '') {
+            return [];
+        }
+
+        $referencedCodes = [];
+
+        // 1. Expand SUM(START:END) ranges
+        if (preg_match_all('/SUM\(\s*([A-Z0-9_]+)\s*:\s*([A-Z0-9_]+)\s*\)/', $formula, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $m) {
+                $iStart = array_search($m[1], $orderedCodes, true);
+                $iEnd   = array_search($m[2], $orderedCodes, true);
+                if ($iStart !== false && $iEnd !== false) {
+                    $lo = min($iStart, $iEnd);
+                    $hi = max($iStart, $iEnd);
+                    for ($i = $lo; $i <= $hi; $i++) {
+                        $c = $orderedCodes[$i];
+                        if (($byCode[$c]['row_type'] ?? '') === 'LINE') {
+                            $referencedCodes[$c] = true;
+                        }
+                    }
+                }
+            }
+            $formula = preg_replace('/SUM\(\s*[A-Z0-9_]+\s*:\s*[A-Z0-9_]+\s*\)/', '', $formula);
+        }
+
+        // 2. Match any remaining item code tokens in the formula
+        if (preg_match_all('/\b([A-Z][A-Z0-9_]{2,})\b/', (string) $formula, $tokMatches)) {
+            foreach ($tokMatches[1] as $tok) {
+                if (isset($byCode[$tok])) {
+                    $referencedCodes[$tok] = true;
+                }
+            }
+        }
+
+        $leaves = [];
+        foreach (array_keys($referencedCodes) as $refCode) {
+            foreach ($this->resolveDrrLeafItems($refCode, $byCode, $orderedCodes, $visited) as $leaf) {
+                $leaves[$leaf['code']] = $leaf;
+            }
+        }
+
+        return array_values($leaves);
     }
 
     /**
@@ -233,32 +742,22 @@ class ReportController extends BaseController
             $add3($payByCode, $ptCode, $pDate, -$amt);
         }
 
-        // Prior Guest Ledger Balance helper
-        $calcPriorBalance = function (string $beforeDate) use ($db): float {
-            $debit = (float) ($db->table('pms_folios f')
-                ->select('COALESCE(SUM(f.total_amount), 0) AS s')
-                ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
-                ->where('f.deleted_at', null)
-                ->where('tt.type', 'DEBIT')
-                ->where('DATE(f.created_at) <', $beforeDate)
-                ->get()->getRowArray()['s'] ?? 0);
+        // Prior Guest Ledger Balance helper — computed from AR Guest Ledger (11020) journal entries by audit_date
+        // so Yesterday Balance always reconciles 100% with prior day's Today Balance even when Night Audit runs past midnight.
+        $calcPriorBalance = function (string $beforeDate) use ($db, $includeDraft): float {
+            $qb = $db->table('pms_journal_entries j')
+                ->select('COALESCE(SUM(j.debit - j.credit), 0) AS bal')
+                ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
+                ->where('c.code', '11020')
+                ->where('j.audit_date <', $beforeDate);
+            if ($includeDraft) {
+                $qb->whereIn('j.status', ['POSTED', 'DRAFT']);
+            } else {
+                $qb->where('j.status', 'POSTED');
+            }
+            $row = $qb->get()->getRowArray();
 
-            $disc = (float) ($db->table('pms_folios f')
-                ->select('COALESCE(SUM(f.total_amount), 0) AS s')
-                ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
-                ->where('f.deleted_at', null)
-                ->where('tt.type', 'CREDIT')
-                ->where('tt.code', 'DISCOUNT')
-                ->where('DATE(f.created_at) <', $beforeDate)
-                ->get()->getRowArray()['s'] ?? 0);
-
-            $pay = (float) ($db->table('pms_payments p')
-                ->select('COALESCE(SUM(p.amount), 0) AS s')
-                ->where('p.deleted_at', null)
-                ->where('DATE(COALESCE(p.payment_date, p.created_at)) <', $beforeDate)
-                ->get()->getRowArray()['s'] ?? 0);
-
-            return round($debit - $disc - $pay, 2);
+            return round((float) ($row['bal'] ?? 0), 2);
         };
 
         $priorBal = null;
@@ -683,70 +1182,180 @@ class ReportController extends BaseController
 
     public function roomStatistics(): string
     {
-        $date      = $this->resolveBusinessDate($this->request->getGet('date'));
-        $mtdStart  = date('Y-m-01', strtotime($date));
-        $ytdStart  = date('Y-01-01', strtotime($date));
-        $prevDate  = date('Y-m-d', strtotime($date . ' -1 day'));
-        $nextDate  = date('Y-m-d', strtotime($date . ' +1 day'));
+        $rawDate   = trim((string) ($this->request->getGet('date') ?? ''));
         $todayDate = $this->resolveBusinessDate(null);
 
-        // Last Month same day (e.g., 10 Nov 2026) & Last Year same date (e.g., 10 Dec 2025)
+        $mode = strtolower(trim((string) ($this->request->getGet('mode') ?? 'posted')));
+        if (! in_array($mode, ['posted', 'live'], true)) {
+            $mode = 'posted';
+        }
+        $includeDraft = ($mode === 'live');
+
+        $db = \Config\Database::connect();
+        // Same strict rule as DRR: Official Room Statistic Report ONLY shows closed dates (<= business_date - 1).
+        // Active business_date is ONLY viewable in Live mode!
+        $yesterdayBizDate = date('Y-m-d', strtotime($todayDate . ' -1 day'));
+        $maxAllowedDate   = ($mode === 'live') ? $todayDate : $yesterdayBizDate;
+        $reportTodayDate  = $maxAllowedDate;
+
+        $lastPostedRow = $db->table('pms_journal_entries')
+            ->selectMax('audit_date', 'last_date')
+            ->where('status', 'POSTED')
+            ->where('audit_date <=', $yesterdayBizDate)
+            ->get()
+            ->getRowArray();
+        $lastAuditedDate = ! empty($lastPostedRow['last_date']) ? (string) $lastPostedRow['last_date'] : null;
+
+        $dateWasClamped = false;
+        if ($rawDate !== '') {
+            $date = $this->resolveBusinessDate($rawDate);
+            if ($date > $maxAllowedDate) {
+                $date           = $maxAllowedDate;
+                $dateWasClamped = true;
+            }
+        } else {
+            $date = $reportTodayDate;
+        }
+
+        $mtdStart = date('Y-m-01', strtotime($date));
+        $ytdStart = date('Y-01-01', strtotime($date));
+        $prevDate = date('Y-m-d', strtotime($date . ' -1 day'));
+        $nextDate = date('Y-m-d', strtotime($date . ' +1 day'));
+        $canNext  = ($nextDate <= $maxAllowedDate);
+
+        // Last Month same day MTD (e.g., 01–10 Nov 2026) & Last Year same date YTD (e.g., 01 Jan–10 Dec 2025)
         $lmEnd   = date('Y-m-d', strtotime($date . ' -1 month'));
         $lmStart = date('Y-m-01', strtotime($lmEnd));
         $lyEnd   = date('Y-m-d', strtotime($date . ' -1 year'));
         $lyStart = date('Y-01-01', strtotime($lyEnd));
 
-        $todayStats = $this->computeRoomPeriodStats($date, $date);
-        $mtdStats   = $this->computeRoomPeriodStats($mtdStart, $date);
-        $ytdStats   = $this->computeRoomPeriodStats($ytdStart, $date);
-        $lmStats    = $this->computeRoomPeriodStats($lmStart, $lmEnd);
-        $lyStats    = $this->computeRoomPeriodStats($lyStart, $lyEnd);
+        $todayStats = $this->computeRoomPeriodStats($date, $date, $includeDraft, $todayDate);
+        $mtdStats   = $this->computeRoomPeriodStats($mtdStart, $date, $includeDraft, $todayDate);
+        $ytdStats   = $this->computeRoomPeriodStats($ytdStart, $date, $includeDraft, $todayDate);
+        $lmStats    = $this->computeRoomPeriodStats($lmStart, $lmEnd, $includeDraft, $todayDate);
+        $lyStats    = $this->computeRoomPeriodStats($lyStart, $lyEnd, $includeDraft, $todayDate);
 
         return view('reports/room_statistics', array_merge($this->viewData, [
-            'title'       => ld('App.rpt_room_stat_title'),
-            'date'        => $date,
-            'today_date'  => $todayDate,
-            'prev_date'   => $prevDate,
-            'next_date'   => $nextDate,
-            'lm_label'    => date('d M Y', strtotime($lmEnd)),
-            'ly_label'    => date('d M Y', strtotime($lyEnd)),
-            'today_stats' => $todayStats,
-            'mtd_stats'   => $mtdStats,
-            'ytd_stats'   => $ytdStats,
-            'lm_stats'    => $lmStats,
-            'ly_stats'    => $lyStats,
+            'title'                    => ld('App.rpt_room_stat_title'),
+            'date'                     => $date,
+            'today_date'               => $todayDate,
+            'report_today_date'        => $reportTodayDate,
+            'max_allowed_date'         => $maxAllowedDate,
+            'date_was_clamped'         => $dateWasClamped,
+            'can_next'                 => $canNext,
+            'prev_date'                => $prevDate,
+            'next_date'                => $nextDate,
+            'last_audited_date'        => $lastAuditedDate,
+            'auto_switched_last_audit' => false,
+            'stat_mode'                => $mode,
+            'lm_label'                 => 'MTD ' . date('d M y', strtotime($lmEnd)),
+            'ly_label'                 => 'YTD ' . date('d M y', strtotime($lyEnd)),
+            'today_stats'              => $todayStats,
+            'mtd_stats'                => $mtdStats,
+            'ytd_stats'                => $ytdStats,
+            'lm_stats'                 => $lmStats,
+            'ly_stats'                 => $lyStats,
         ]));
     }
 
-    private function computeRoomPeriodStats(string $startDate, string $endDate): array
+    private function computeRoomPeriodStats(string $startDate, string $endDate, bool $includeDraft = false, ?string $activeBizDate = null): array
     {
-        $db   = \Config\Database::connect();
-        $days = max(1, (int) round((strtotime($endDate) - strtotime($startDate)) / 86400) + 1);
+        $db       = \Config\Database::connect();
+        $todayStr = $activeBizDate ?: $this->resolveBusinessDate(null);
+
+        // Build exact operational dates to include:
+        // - Official (POSTED) mode: ONLY dates that have completed Night Audit (pms_night_audit_logs) inside [startDate, endDate]
+        // - Live mode: audited dates + active business_date (if inside [startDate, endDate])
+        // This guarantees zero phantom inventory/vacant numbers on unaudited days, Last Month, or Last Year!
+        $auditRows = $db->table('pms_night_audit_logs')
+            ->select('DISTINCT business_date', false)
+            ->where('business_date >=', $startDate)
+            ->where('business_date <=', $endDate)
+            ->orderBy('business_date', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $countedSet = [];
+        foreach ($auditRows as $ar) {
+            if (! empty($ar['business_date'])) {
+                $countedSet[(string) $ar['business_date']] = true;
+            }
+        }
+        if ($includeDraft && $todayStr >= $startDate && $todayStr <= $endDate) {
+            $countedSet[$todayStr] = true;
+        }
+
+        $countedDates = array_keys($countedSet);
+        sort($countedDates);
+        $countedDays = count($countedDates);
+
+        // If no audited/operational days exist in this period, return clean zeros (consistent with DRR)
+        if ($countedDays === 0) {
+            return [
+                'counted_days'     => 0,
+                'total_inventory'  => 0,
+                'not_available'    => 0,
+                'ooi'              => 0,
+                'house_use'        => 0,
+                'room_available'   => 0,
+                'room_sold'        => 0,
+                'occupancy_pct'    => 0.0,
+                'comp_occupied'    => 0,
+                'room_occupied'    => 0,
+                'vacant_room'      => 0,
+                'ooo'              => 0,
+                'unoccupied'       => 0,
+                'total_guest'      => 0,
+                'cancellation_tot' => 0,
+                'no_show'          => 0,
+                'cancelled_res'    => 0,
+                'cancelled_nights' => 0,
+                'arrival_tot'      => 0,
+                'arrival_res'      => 0,
+                'arrival_walkin'   => 0,
+                'departure_tot'    => 0,
+                'early_co'         => 0,
+                'departure'        => 0,
+                'day_use'          => 0,
+                'alos'             => 0.0,
+                'room_revenue'     => 0.0,
+                'revpar'           => 0.0,
+                'adr'              => 0.0,
+            ];
+        }
+
+        $minDate = $countedDates[0];
+        $maxDate = $countedDates[$countedDays - 1];
 
         $activeRooms = (int) $db->table('pms_rooms')
             ->where('deleted_at', null)
             ->where('is_active', 1)
             ->countAllResults();
 
-        $totalInventory = $activeRooms * $days;
+        $totalInventory = $activeRooms * $countedDays;
 
-        // OOO and OOI room-nights overlapping [startDate, endDate]
+        // OOO and OOI room-nights overlapping $countedDates ONLY
         $blocks = $db->table('pms_room_blocks')
             ->select('block_type, start_date, end_date')
             ->where('deleted_at', null)
             ->where('status !=', 'Cancelled')
-            ->where('start_date <=', $endDate)
-            ->where('end_date >=', $startDate)
+            ->where('start_date <=', $maxDate)
+            ->where('end_date >=', $minDate)
             ->get()
             ->getResultArray();
 
         $ooiNights = 0;
         $oooNights = 0;
         foreach ($blocks as $b) {
-            $oStart = max(strtotime($startDate), strtotime($b['start_date']));
-            $oEnd   = min(strtotime($endDate), strtotime($b['end_date']));
-            if ($oEnd >= $oStart) {
-                $n = (int) round(($oEnd - $oStart) / 86400) + 1;
+            $bStart = (string) $b['start_date'];
+            $bEnd   = (string) $b['end_date'];
+            $n      = 0;
+            foreach ($countedDates as $cd) {
+                if ($cd >= $bStart && $cd <= $bEnd) {
+                    $n++;
+                }
+            }
+            if ($n > 0) {
                 if ($b['block_type'] === 'OOI') {
                     $ooiNights += $n;
                 } else {
@@ -755,9 +1364,8 @@ class ReportController extends BaseController
             }
         }
 
-        // Fallback: if rooms are currently OOO/OOI without a block record and range includes today
-        $todayStr = date('Y-m-d');
-        if ($ooiNights === 0 && $oooNights === 0 && $startDate <= $todayStr && $endDate >= $todayStr) {
+        // Live fallback: if rooms are currently OOO/OOI without a block record and active business_date is being counted in Live mode
+        if ($includeDraft && $ooiNights === 0 && $oooNights === 0 && isset($countedSet[$todayStr])) {
             $stCounts = $db->table('pms_rooms r')
                 ->select('rs.code, COUNT(*) AS cnt')
                 ->join('pms_room_statuses rs', 'rs.id = r.status_id', 'left')
@@ -776,8 +1384,7 @@ class ReportController extends BaseController
             }
         }
 
-        // Query reservation rooms overlapping period [startDate, endDate]
-        $nextAfterEnd = date('Y-m-d', strtotime($endDate . ' +1 day'));
+        // Query reservation rooms overlapping [$minDate, $maxDate]
         $resRooms = $db->table('pms_reservation_rooms rr')
             ->select('rr.id, rr.reservation_id, rr.adults, rr.children, rr.price_per_night,
                 r.booking_code, r.status, r.source, r.check_in_date, r.check_out_date, r.actual_check_out,
@@ -786,8 +1393,8 @@ class ReportController extends BaseController
             ->join('pms_rate_plans rp', 'rp.id = rr.rate_plan_id', 'left')
             ->where('rr.deleted_at', null)
             ->where('r.deleted_at', null)
-            ->where('r.check_in_date <=', $endDate)
-            ->where('r.check_out_date >=', $startDate)
+            ->where('r.check_in_date <=', $maxDate)
+            ->where('r.check_out_date >=', $minDate)
             ->get()
             ->getResultArray();
 
@@ -805,28 +1412,36 @@ class ReportController extends BaseController
         $dayUse         = 0;
         $losTotalNights = 0;
         $losStayCount   = 0;
-        $bookedRoomRev  = 0.0;
 
-        $seenArrivalRes = [];
         $seenNoShowRes  = [];
 
         foreach ($resRooms as $rr) {
-            $status  = (string) ($rr['status'] ?? '');
-            $ci      = (string) ($rr['check_in_date'] ?? '');
-            $co      = (string) ($rr['check_out_date'] ?? '');
-            $resId   = (int) $rr['reservation_id'];
-            $rpCode  = strtoupper((string) ($rr['rate_plan_code'] ?? ''));
-            $isComp  = str_contains($rpCode, 'COMP');
-            $isHu    = str_contains($rpCode, 'HU') || str_contains($rpCode, 'HOUSE');
+            $status    = (string) ($rr['status'] ?? '');
+            $ci        = (string) ($rr['check_in_date'] ?? '');
+            $co        = (string) ($rr['check_out_date'] ?? '');
+            $actCoDate = ! empty($rr['actual_check_out']) ? date('Y-m-d', strtotime($rr['actual_check_out'])) : '';
+            $resId     = (int) $rr['reservation_id'];
+            $rpCode    = strtoupper((string) ($rr['rate_plan_code'] ?? ''));
+            $isComp    = str_contains($rpCode, 'COMP');
+            $isHu      = str_contains($rpCode, 'HU') || str_contains($rpCode, 'HOUSE');
 
-            // Compute nights of this room line overlapping [startDate, endDate] (checkout date is departure night, not occupied night, except day-use)
-            $stayNights = max(1, (int) round((strtotime($co) - strtotime($ci)) / 86400));
-            $oStart = max(strtotime($startDate), strtotime($ci));
-            $oEnd   = min(strtotime($nextAfterEnd), strtotime($co));
-            $overlapNights = ($oEnd > $oStart) ? (int) round(($oEnd - $oStart) / 86400) : 0;
+            // Effective checkout date: for Early Check-Out, rooms stop being occupied after actual_check_out date
+            $effCo = ($status === 'Checked-Out' && $actCoDate !== '' && $actCoDate >= $ci && $actCoDate < $co)
+                ? $actCoDate
+                : $co;
+
+            $stayNights = max(1, (int) round((strtotime($effCo) - strtotime($ci)) / 86400));
+
+            // Count exact nights overlapping $countedDates (checkout date is departure day, not occupied night)
+            $overlapNights = 0;
+            foreach ($countedDates as $cd) {
+                if ($cd >= $ci && $cd < $effCo) {
+                    $overlapNights++;
+                }
+            }
 
             if ($status === 'No-Show') {
-                if ($ci >= $startDate && $ci <= $endDate && ! isset($seenNoShowRes[$resId])) {
+                if (isset($countedSet[$ci]) && ! isset($seenNoShowRes[$resId])) {
                     $seenNoShowRes[$resId] = true;
                     $noShowCnt++;
                 }
@@ -834,14 +1449,13 @@ class ReportController extends BaseController
             }
 
             if ($status === 'Cancelled') {
-                if ($ci >= $startDate && $ci <= $endDate) {
+                if (isset($countedSet[$ci])) {
                     $cancelResIds[$resId] = true;
-                    $cancelNights += $stayNights;
+                    $cancelNights += max(1, (int) round((strtotime($co) - strtotime($ci)) / 86400));
                 }
                 continue;
             }
 
-            // Active/Completed stays (Checked-In, Checked-Out, or Reserved on future/same date)
             $isActualStay = in_array($status, ['Checked-In', 'Checked-Out'], true);
 
             if ($isActualStay && $overlapNights > 0) {
@@ -850,14 +1464,13 @@ class ReportController extends BaseController
                 } elseif ($isComp) {
                     $compOccupied += $overlapNights;
                 } else {
-                    $roomSold      += $overlapNights;
-                    $bookedRoomRev += $overlapNights * (float) ($rr['price_per_night'] ?? 0);
+                    $roomSold += $overlapNights;
                 }
                 $totalGuest += $overlapNights * ((int) ($rr['adults'] ?? 1) + (int) ($rr['children'] ?? 0));
             }
 
-            // Arrivals within [startDate, endDate]
-            if ($ci >= $startDate && $ci <= $endDate && $isActualStay) {
+            // Arrivals on counted dates
+            if (isset($countedSet[$ci]) && $isActualStay) {
                 $isWalkin = (strcasecmp((string) ($rr['source'] ?? ''), 'Walk-In') === 0)
                     || str_starts_with(strtoupper((string) ($rr['booking_code'] ?? '')), 'WLK-');
                 if ($isWalkin) {
@@ -868,49 +1481,50 @@ class ReportController extends BaseController
                 $losTotalNights += $stayNights;
                 $losStayCount++;
 
-                if ($ci === $co) {
+                if ($ci === $effCo) {
                     $dayUse++;
                 }
             }
 
-            // Departures within [startDate, endDate]
-            if ($co >= $startDate && $co <= $endDate && $isActualStay) {
-                $actCoDate = ! empty($rr['actual_check_out']) ? date('Y-m-d', strtotime($rr['actual_check_out'])) : '';
+            // Departures on counted dates
+            if ($isActualStay) {
                 if ($status === 'Checked-Out' && $actCoDate !== '' && $actCoDate < $co) {
-                    $earlyCo++;
-                } else {
+                    if (isset($countedSet[$actCoDate])) {
+                        $earlyCo++;
+                    }
+                } elseif (isset($countedSet[$co])) {
                     $departureCnt++;
                 }
             }
         }
 
-        // Actual Room Revenue from posted Folio Room Transactions in [startDate, endDate]
-        $folioRoomRevRow = $db->table('pms_folios f')
-            ->select('COALESCE(SUM(f.total_amount - f.tax_amount), 0) AS net_rev')
-            ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
-            ->where('f.deleted_at', null)
-            ->where('tt.type', 'DEBIT')
-            ->whereIn('tt.code', ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'ROOM_CONTRACT', 'EXTRA_BED', 'LATE_CO', 'EARLY_CI', 'ROOM_OTHER', 'ROOM_SHARE'])
-            ->where('DATE(f.created_at) >=', $startDate)
-            ->where('DATE(f.created_at) <=', $endDate)
-            ->get()
-            ->getRowArray();
-
-        $roomRevenue = round((float) ($folioRoomRevRow['net_rev'] ?? 0.0), 2);
-        if ($roomRevenue <= 0 && $bookedRoomRev > 0) {
-            $roomRevenue = round($bookedRoomRev, 2);
+        // Actual Net Room Revenue from Auto-Journal GL (COA 41010, 41011, 41012, 41013) on $countedDates
+        // Guarantees 100% reconciliation with DRR Total Room Revenue and strict Today <= MTD <= YTD consistency.
+        $revQb = $db->table('pms_journal_entries j')
+            ->select('COALESCE(SUM(j.credit - j.debit), 0) AS net_rev')
+            ->join('pms_coa c', 'c.id = j.coa_id', 'inner')
+            ->whereIn('c.code', ['41010', '41011', '41012', '41013'])
+            ->whereIn('j.audit_date', $countedDates);
+        if ($includeDraft) {
+            $revQb->whereIn('j.status', ['POSTED', 'DRAFT']);
+        } else {
+            $revQb->where('j.status', 'POSTED');
         }
+        $revRow      = $revQb->get()->getRowArray();
+        $roomRevenue = round((float) ($revRow['net_rev'] ?? 0.0), 2);
 
         $notAvailForSale = $ooiNights + $houseUseNights;
         $roomAvailable   = max(0, $totalInventory - $notAvailForSale);
         $roomOccupied    = $roomSold + $compOccupied;
         $vacantRoom      = max(0, $roomAvailable - $roomOccupied);
+        $unoccupiedRooms = max(0, $vacantRoom - $oooNights);
         $occPct          = $roomAvailable > 0 ? round(($roomSold / $roomAvailable) * 100, 2) : 0.0;
         $alos            = $losStayCount > 0 ? round($losTotalNights / $losStayCount, 2) : 0.0;
         $revPar          = $roomAvailable > 0 ? round($roomRevenue / $roomAvailable, 2) : 0.0;
         $adr             = $roomSold > 0 ? round($roomRevenue / $roomSold, 2) : 0.0;
 
         return [
+            'counted_days'     => $countedDays,
             'total_inventory'  => $totalInventory,
             'not_available'    => $notAvailForSale,
             'ooi'              => $ooiNights,
@@ -922,9 +1536,9 @@ class ReportController extends BaseController
             'room_occupied'    => $roomOccupied,
             'vacant_room'      => $vacantRoom,
             'ooo'              => $oooNights,
-            'unoccupied'       => $vacantRoom,
+            'unoccupied'       => $unoccupiedRooms,
             'total_guest'      => $totalGuest,
-            'cancellation_tot' => $noShowCnt + count($cancelResIds) + $cancelNights,
+            'cancellation_tot' => $noShowCnt + count($cancelResIds),
             'no_show'          => $noShowCnt,
             'cancelled_res'    => count($cancelResIds),
             'cancelled_nights' => $cancelNights,

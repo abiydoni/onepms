@@ -234,6 +234,8 @@ class ReservationModel extends PmsBaseModel
         }
 
         $isEffectiveNett = (new TaxServiceModel())->isEffectiveTaxInclusive(! empty($roomRate['is_tax_inclusive']));
+        $isTaxable       = array_key_exists('is_taxable', $roomRate) ? ((int) $roomRate['is_taxable'] === 1) : true;
+        $isServiceable   = array_key_exists('is_serviceable', $roomRate) ? ((int) $roomRate['is_serviceable'] === 1) : $isTaxable;
 
         return [
             'nights'           => $nights,
@@ -241,6 +243,8 @@ class ReservationModel extends PmsBaseModel
             'weekend_nights'   => $weekendNights,
             'subtotal'         => round($subtotal, 2),
             'avg_per_night'    => round($subtotal / $nights, 2),
+            'is_taxable'       => $isTaxable,
+            'is_serviceable'   => $isServiceable,
             'is_tax_inclusive' => $isEffectiveNett,
         ];
     }
@@ -315,7 +319,7 @@ class ReservationModel extends PmsBaseModel
             $busySub->where('r.id !=', $excludeReservationId);
         }
         $busyRoomIds = array_map('intval', array_column($busySub->get()->getResultArray(), 'room_id'));
-        $isSameDay   = ($checkIn <= date('Y-m-d'));
+        $isSameDay   = ($checkIn <= \App\Models\JournalEntryModel::getActiveBusinessDate());
 
         foreach ($rooms as $rm) {
             $tid = (int) $rm['room_type_id'];

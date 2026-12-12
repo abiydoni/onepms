@@ -48,7 +48,7 @@
                placeholder="<?= esc(ld('App.search_role_placeholder')) ?>"
                class="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pms-primary/30 focus:border-pms-primary">
     </div>
-    <select id="dept-filter" onchange="filterRoles()"
+    <select id="dept-filter" data-pms-search="1" onchange="filterRoles()"
             class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-pms-primary">
         <option value=""><?= ld('App.all_departments') ?></option>
         <option value="executive">Executive</option>

@@ -11,7 +11,7 @@ class IncomeAuditController extends BaseController
     public function index()
     {
         $db = \Config\Database::connect();
-        $date = $this->request->getGet('date') ?? date('Y-m-d');
+        $date = trim((string) ($this->request->getGet('date') ?? '')) ?: $this->getBusinessDate();
 
         // Fetch Journals aggregated by COA for the selected date
         $journals = $db->table('pms_journal_entries')

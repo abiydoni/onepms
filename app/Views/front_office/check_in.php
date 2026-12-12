@@ -170,7 +170,9 @@ $tabDefs = [
                                 $isCiToday   = ($tab === 'arrival' && $r['check_in_date'] === $today);
                                 $isCoOverdue = ($tab === 'inhouse' && $r['check_out_date'] < $today);
                                 $isCoToday   = ($tab === 'inhouse' && $r['check_out_date'] === $today);
-                                $fullName    = trim((! empty($r['guest_title']) ? $r['guest_title'] . '. ' : '') . ($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                                $fullName    = ! empty($r['display_guest_name'])
+                                    ? (string) $r['display_guest_name']
+                                    : trim((! empty($r['guest_title']) ? $r['guest_title'] . '. ' : '') . ($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
                                 $rsCode      = (string) ($r['room_status_code'] ?? '');
                                 $rsBadgeCls  = match ($rsCode) {
                                     'OD'    => 'bg-indigo-700 text-white',
@@ -369,7 +371,13 @@ $tabDefs = [
                                                    class="px-2 py-1 rounded bg-pms-primary/10 text-pms-primary hover:bg-pms-primary hover:text-white text-[10px] font-bold transition-colors">
                                                     Folio
                                                 </a>
-                                                <?php if (! empty($r['can_checkout'])): ?>
+                                                <?php if ($isGrp && (int) ($r['room_count'] ?? 1) > 1): ?>
+                                                    <a href="<?= base_url('front-office/group-check-out?q=' . urlencode((string) $r['booking_code'])) ?>"
+                                                       class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[10px] font-bold"
+                                                       title="<?= esc(ld('App.gci_tab_checkout')) ?>">
+                                                        Grp CO
+                                                    </a>
+                                                <?php elseif (! empty($r['can_checkout'])): ?>
                                                     <form method="post" action="<?= base_url('front-office/reservation/check-out/' . $r['id']) ?>" class="inline">
                                                         <?= csrf_field() ?>
                                                         <button type="button"
@@ -575,16 +583,20 @@ $tabDefs = [
                     </div>
                 </div>
 
+                <?php
+                $wkBizToday = ! empty($today) ? (string) $today : (! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d'));
+                $wkBizNext  = date('Y-m-d', strtotime($wkBizToday . ' +1 day'));
+                ?>
                 <!-- Dates, Pax, Source & Company -->
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_in_date')) ?> *</label>
-                        <input type="date" name="check_in_date" id="walkin-ci" value="<?= date('Y-m-d') ?>" required onchange="ciOnWalkInDatesChange()"
+                        <input type="date" name="check_in_date" id="walkin-ci" value="<?= esc($wkBizToday) ?>" required onchange="ciOnWalkInDatesChange()"
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.check_out_date')) ?> *</label>
-                        <input type="date" name="check_out_date" id="walkin-co" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required onchange="ciOnWalkInDatesChange()"
+                        <input type="date" name="check_out_date" id="walkin-co" value="<?= esc($wkBizNext) ?>" required onchange="ciOnWalkInDatesChange()"
                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
                     </div>
                     <div>
@@ -711,13 +723,18 @@ $tabDefs = [
                                 $rtTid     = (int) ($rt['room_type_id'] ?? 0);
                                 $vrCnt     = (int) ($wAvailMap[$rtTid]['vr_ready'] ?? 0);
                                 $isEffNett = ! empty($walk_in['global_tax_inclusive']) || (int) ($rt['is_tax_inclusive'] ?? 0) === 1;
-                                $baseLabel = '[' . $rt['code'] . '] ' . ($rt['room_type_name'] ?? $rt['name']) . ' — Rp ' . number_format((float) $rt['weekday_rate'], 0, ',', '.') . '/' . number_format((float) $rt['weekend_rate'], 0, ',', '.') . ' ' . ($isEffNett ? '(Nett)' : '(++)');
+                                $rHasTax   = array_key_exists('is_taxable', $rt) ? ((int) $rt['is_taxable'] === 1) : true;
+                                $rHasSvc   = array_key_exists('is_serviceable', $rt) ? ((int) $rt['is_serviceable'] === 1) : $rHasTax;
+                                $rtBadge   = \App\Models\TaxServiceModel::formatTaxBadge($rt, ! empty($walk_in['global_tax_inclusive']));
+                                $baseLabel = '[' . $rt['code'] . '] ' . ($rt['room_type_name'] ?? $rt['name']) . ' — Rp ' . number_format((float) $rt['weekday_rate'], 0, ',', '.') . '/' . number_format((float) $rt['weekend_rate'], 0, ',', '.') . ' (' . $rtBadge['label'] . ')';
                                 ?>
                                 <option value="<?= (int) $rt['id'] ?>"
                                         data-room-type-id="<?= $rtTid ?>"
                                         data-base-label="<?= esc($baseLabel) ?>"
                                         data-wd="<?= (float) $rt['weekday_rate'] ?>"
                                         data-we="<?= (float) $rt['weekend_rate'] ?>"
+                                        data-tax="<?= $rHasTax ? 1 : 0 ?>"
+                                        data-svc="<?= $rHasSvc ? 1 : 0 ?>"
                                         data-nett="<?= $isEffNett ? 1 : 0 ?>">
                                     <?= esc($baseLabel . ' • ' . $vrCnt . ' VR') ?>
                                 </option>
@@ -1255,6 +1272,8 @@ $tabDefs = [
         var wd = parseFloat(opt.getAttribute('data-wd') || '0');
         var we = parseFloat(opt.getAttribute('data-we') || '0');
         var globalNett = <?= ! empty($walk_in['global_tax_inclusive']) ? 'true' : 'false' ?>;
+        var hasTax = opt.getAttribute('data-tax') !== null ? (opt.getAttribute('data-tax') === '1') : true;
+        var hasSvc = opt.getAttribute('data-svc') !== null ? (opt.getAttribute('data-svc') === '1') : hasTax;
         var isNett = globalNett || (opt.getAttribute('data-nett') === '1');
 
         var subtotal = 0;
@@ -1266,15 +1285,16 @@ $tabDefs = [
         }
 
         var taxAdded = 0;
-        if (!isNett && subtotal > 0 && Array.isArray(roomTaxes)) {
-            var runningBase = subtotal;
+        if (!isNett && (hasTax || hasSvc) && subtotal > 0 && Array.isArray(roomTaxes)) {
             roomTaxes.forEach(function(t) {
+                var isSvcRule = String(t.category || 'TAX').toUpperCase() === 'SERVICE';
+                if (isSvcRule && !hasSvc) return;
+                if (!isSvcRule && !hasTax) return;
                 var rate = parseFloat(t.rate || '0');
-                var isIncl = parseInt(t.is_inclusive || '0', 10) === 1;
                 var isComp = parseInt(t.is_compound || '0', 10) === 1;
-                if (!isIncl && rate > 0) {
+                if (rate > 0) {
                     var base = isComp ? (subtotal + taxAdded) : subtotal;
-                    var amt = Math.round(base * (rate / 100));
+                    var amt = (String(t.calculation_type || '').toUpperCase() === 'FIXED') ? rate : Math.round(base * (rate / 100));
                     taxAdded += amt;
                 }
             });

@@ -431,6 +431,98 @@
                     </table>
                 </div>
 
+                <?php if (! empty($is_superadmin)): ?>
+                <?php
+                $sbIsId    = service('request')->getLocale() === 'id';
+                $sbBizDate = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d');
+                ?>
+                <!-- Sandbox Testing Reset & Backdate Card -->
+                <div class="mt-6 rounded-2xl border-2 border-rose-200 bg-rose-50/40 overflow-hidden">
+                    <div class="px-5 py-3.5 bg-rose-600 text-white flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-widest text-rose-200">
+                                <?= $sbIsId ? 'Utilitas Uji Coba (SuperAdmin)' : 'Testing Sandbox Utility (SuperAdmin)' ?>
+                            </div>
+                            <h3 class="text-sm font-black mt-0.5 flex items-center gap-1.5">
+                                <i class="cil-reload"></i>
+                                <?= $sbIsId ? 'Bersihkan Semua Transaksi, Jurnal & Backdate Tanggal Bisnis' : 'Clear All Transactions, Journals & Backdate Business Date' ?>
+                            </h3>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-white/15 font-mono text-[11px] font-bold">
+                            Biz Date: <?= date('d M Y', strtotime($sbBizDate)) ?>
+                        </span>
+                    </div>
+
+                    <form method="post" action="<?= base_url('accounting/audit/reset-sandbox') ?>" class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="return_url" value="setup/system?tab=backup">
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block font-black text-slate-700 mb-1.5">
+                                    <?= $sbIsId ? 'Pilih Tanggal Bisnis (Backdate)' : 'Select Business Date (Backdate)' ?> *
+                                </label>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="date" name="backdate_date" id="sys-sb-backdate" required value="<?= esc($sbBizDate) ?>"
+                                           class="flex-1 min-w-[160px] px-3 py-2 border border-slate-300 bg-white rounded-xl font-mono font-bold text-slate-900">
+                                    <button type="button" onclick="document.getElementById('sys-sb-backdate').value='<?= date('Y-m-01') ?>'"
+                                            class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-[11px]">
+                                        <?= $sbIsId ? 'Awal Bulan' : 'Month Start' ?>
+                                    </button>
+                                    <button type="button" onclick="document.getElementById('sys-sb-backdate').value='<?= date('Y-m-d', strtotime('-1 day')) ?>'"
+                                            class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-[11px]">
+                                        <?= $sbIsId ? 'Kemarin' : 'Yesterday' ?>
+                                    </button>
+                                    <button type="button" onclick="document.getElementById('sys-sb-backdate').value='<?= date('Y-m-d') ?>'"
+                                            class="px-2.5 py-2 rounded-lg bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">
+                                        <?= $sbIsId ? 'Hari Ini' : 'Today' ?>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
+                                <i class="cil-shield-alt text-emerald-600 mr-1"></i>
+                                <strong><?= $sbIsId ? 'Data Master 100% Aman:' : 'Master Data 100% Safe:' ?></strong>
+                                <?= $sbIsId
+                                    ? 'COA, Room Rate, Breakdown, Kamar, Pajak/Service, DRR Setup, Tamu, Company, dan User tetap utuh.'
+                                    : 'COA, Room Rates, Breakdowns, Rooms, Tax/Service, DRR Setup, Guests, Companies & Users stay untouched.' ?>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <label class="flex items-start gap-2 p-2.5 rounded-xl border border-rose-200 bg-white cursor-pointer">
+                                <input type="radio" name="reset_mode" value="full" checked
+                                       onchange="document.getElementById('sys-sb-revert').classList.add('hidden')" class="mt-0.5 text-rose-600">
+                                <div>
+                                    <div class="font-bold text-slate-900"><?= $sbIsId ? 'Hapus SEMUA Transaksi, Jurnal, Audit & Reservasi (Kamar → VR)' : 'Clear ALL Transactions, Journals, Audit & Reservations (Rooms → VR)' ?></div>
+                                </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer">
+                                <input type="radio" name="reset_mode" value="tx_only"
+                                       onchange="document.getElementById('sys-sb-revert').classList.remove('hidden')" class="mt-0.5 text-pms-primary">
+                                <div>
+                                    <div class="font-bold text-slate-900"><?= $sbIsId ? 'Hanya Hapus Jurnal, Folio, Payment & Audit (Pertahankan Reservasi)' : 'Clear Journals, Folios, Payments & Audit Only (Keep Reservations)' ?></div>
+                                </div>
+                            </label>
+                            <label id="sys-sb-revert" class="hidden flex items-center gap-2 pl-6 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                                <input type="checkbox" name="revert_reservations" value="1" class="rounded border-slate-300">
+                                <span><?= $sbIsId ? 'Kembalikan reservasi ke Reserved & kamar ke VR' : 'Revert reservations to Reserved & rooms to VR' ?></span>
+                            </label>
+
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <input type="text" name="confirm_text" required autocomplete="off"
+                                       placeholder="<?= $sbIsId ? 'Ketik RESET untuk konfirmasi' : 'Type RESET to confirm' ?>"
+                                       class="flex-1 min-w-[160px] px-3 py-2 border-2 border-rose-200 bg-white rounded-xl font-mono font-black uppercase text-rose-700 focus:border-rose-500 focus:outline-none">
+                                <button type="submit"
+                                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow inline-flex items-center gap-1.5">
+                                    <i class="cil-trash"></i> <?= $sbIsId ? 'Reset & Backdate' : 'Reset & Backdate' ?>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <?php endif; ?>
+
             <?php else: ?>
                 <div class="flex flex-col items-center justify-center py-20">
                     <img src="https://illustrations.popsy.co/slate/work-from-home.svg" class="w-64 h-64 mb-8 opacity-50 grayscale" alt="Under Construction">

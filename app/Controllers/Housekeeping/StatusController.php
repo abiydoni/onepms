@@ -40,7 +40,7 @@ class StatusController extends BaseController
             'date'          => trim((string) ($this->request->getGet('date') ?: '')),
         ];
 
-        $today    = date('Y-m-d');
+        $today    = $this->getBusinessDate();
         $db       = \Config\Database::connect();
         $allRooms = $this->roomModel->getDetailedRooms([]);
         $statuses = $this->roomStatusModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();

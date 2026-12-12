@@ -117,15 +117,10 @@
                         <?= $unitLabels[$ec['charge_unit']] ?? $ec['charge_unit'] ?>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
-                        <?php if (empty($ec['is_taxable'])): ?>
-                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold"><?= ld('App.non_taxable_badge') ?></span>
-                        <?php elseif (! empty($ec['is_tax_inclusive']) || ! empty($global_tax_inclusive)): ?>
-                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                                <?= ! empty($ec['is_tax_inclusive']) ? ld('App.nett_badge') : ld('App.global_nett_short') ?>
-                            </span>
-                        <?php else: ?>
-                            <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold"><?= ld('App.plus_tax_badge') ?></span>
-                        <?php endif; ?>
+                        <?php $ecBadge = \App\Models\TaxServiceModel::formatTaxBadge($ec, ! empty($global_tax_inclusive)); ?>
+                        <span class="px-2 py-0.5 rounded-md <?= esc($ecBadge['class']) ?> text-[10px] font-bold">
+                            <?= esc($ecBadge['label']) ?>
+                        </span>
                         <?php if (! empty($ec['coa_code'])): ?>
                             <div class="text-[10px] font-mono text-indigo-700 font-bold mt-0.5" title="<?= esc($ec['coa_name'] ?? '') ?>">
                                 COA <?= esc($ec['coa_code']) ?><?= ! empty($ec['tx_code']) ? ' · ' . esc($ec['tx_code']) : '' ?>
@@ -228,30 +223,34 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="sm:col-span-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.sort_order') ?></label>
                     <input type="number" name="sort_order" id="ec-sort" min="0" value="1" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
-                <div class="sm:col-span-1">
+                <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.status') ?></label>
                     <select name="is_active" id="ec-active" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <option value="1"><?= ld('App.active') ?></option>
                         <option value="0"><?= ld('App.inactive') ?></option>
                     </select>
                 </div>
-                <div class="sm:col-span-1 flex items-end">
-                    <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700 w-full">
-                        <input type="checkbox" name="is_taxable" id="ec-taxable" value="1" onchange="syncExtraChargeTaxBoxes()" class="w-4 h-4 rounded accent-pms-primary">
-                        <span><?= ld('App.taxable_badge') ?></span>
-                    </label>
-                </div>
             </div>
 
-            <label id="ec-inclusive-wrap" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
-                <input type="checkbox" name="is_tax_inclusive" id="ec-inclusive" value="1" class="w-4 h-4 rounded accent-emerald-600">
-                <span><?= ld('App.tax_inclusive_nett') ?></span>
-            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_taxable" id="ec-taxable" value="1" onchange="syncExtraChargeTaxBoxes()" class="w-4 h-4 rounded accent-pms-primary">
+                    <span><?= service('request')->getLocale() === 'id' ? 'Tax (Pajak)' : 'Tax (PB1)' ?></span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_serviceable" id="ec-serviceable" value="1" onchange="syncExtraChargeTaxBoxes()" class="w-4 h-4 rounded accent-indigo-600">
+                    <span>Service Charge</span>
+                </label>
+                <label id="ec-inclusive-wrap" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-semibold text-slate-700">
+                    <input type="checkbox" name="is_tax_inclusive" id="ec-inclusive" value="1" class="w-4 h-4 rounded accent-emerald-600">
+                    <span>Inclusive (Nett)</span>
+                </label>
+            </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -296,11 +295,13 @@ var pmsGlobalTaxIncl = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
 
 function syncExtraChargeTaxBoxes() {
     var taxable = document.getElementById('ec-taxable');
+    var service = document.getElementById('ec-serviceable');
     var incl    = document.getElementById('ec-inclusive');
     var wrap    = document.getElementById('ec-inclusive-wrap');
-    if (!taxable || !incl || !wrap) return;
-    incl.disabled = !taxable.checked;
-    wrap.classList.toggle('opacity-50', !taxable.checked);
+    if (!taxable || !service || !incl || !wrap) return;
+    var hasAny = taxable.checked || service.checked;
+    incl.disabled = !hasAny;
+    wrap.classList.toggle('opacity-50', !hasAny);
 }
 
 function syncExtraChargeCoa() {
@@ -328,8 +329,11 @@ function openExtraChargeModal(ec) {
         document.getElementById('ec-unit').value      = ec.charge_unit || 'per_item';
         document.getElementById('ec-sort').value      = ec.sort_order || 0;
         document.getElementById('ec-active').value    = parseInt(ec.is_active) === 1 ? '1' : '0';
-        document.getElementById('ec-taxable').checked   = parseInt(ec.is_taxable || 0) === 1;
-        document.getElementById('ec-inclusive').checked = parseInt(ec.is_tax_inclusive || 0) === 1;
+        var eTax = parseInt(ec.is_taxable || 0) === 1;
+        var eSvc = (ec.is_serviceable !== undefined && ec.is_serviceable !== null) ? parseInt(ec.is_serviceable, 10) === 1 : eTax;
+        document.getElementById('ec-taxable').checked     = eTax;
+        document.getElementById('ec-serviceable').checked = eSvc;
+        document.getElementById('ec-inclusive').checked   = parseInt(ec.is_tax_inclusive || 0) === 1;
         document.getElementById('ec-tx').value        = ec.transaction_type_id || '';
         document.getElementById('ec-coa').value       = ec.coa_id || '';
         document.getElementById('ec-desc').value      = ec.description || '';
@@ -340,8 +344,9 @@ function openExtraChargeModal(ec) {
         document.getElementById('ec-unit').value        = 'per_item';
         document.getElementById('ec-sort').value        = 1;
         document.getElementById('ec-active').value      = '1';
-        document.getElementById('ec-taxable').checked   = true;
-        document.getElementById('ec-inclusive').checked = pmsGlobalTaxIncl;
+        document.getElementById('ec-taxable').checked     = true;
+        document.getElementById('ec-serviceable').checked = true;
+        document.getElementById('ec-inclusive').checked   = pmsGlobalTaxIncl;
         document.getElementById('ec-coa').value         = '';
     }
 

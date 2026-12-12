@@ -20,7 +20,7 @@
            class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
             <i class="cil-address-book"></i> <?= ld('App.guest_directory') ?>
         </a>
-        <a href="<?= base_url('front-office/reservation/create?group=1') ?>"
+        <a href="<?= base_url('front-office/group-booking/create') ?>"
            class="bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-indigo-100 flex items-center gap-1.5">
             <i class="cil-people"></i> <?= ld('App.new_group_booking') ?>
         </a>
@@ -161,7 +161,7 @@
                     </td>
                 </tr>
                 <?php else: ?>
-                <?php $todayDate = date('Y-m-d'); ?>
+                <?php $todayDate = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d'); ?>
                 <?php foreach ($reservations as $idx => $res): ?>
                 <?php
                     $guestName   = trim(($res['first_name'] ?? '') . ' ' . ($res['last_name'] ?? '') . ($res['guest_title'] ? ', ' . $res['guest_title'] : ''));

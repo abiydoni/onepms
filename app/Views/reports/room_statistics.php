@@ -48,7 +48,7 @@ $renderStatRow = static function (string $label, string $key, array $t, array $m
 
 <?= $this->section('header_actions') ?>
     <div class="flex items-center gap-1.5 print:hidden">
-        <a href="<?= base_url('reports/daily-flash?date=' . esc($date)) ?>"
+        <a href="<?= base_url('reports/daily-flash?date=' . esc($date) . '&mode=' . esc($stat_mode ?? 'posted')) ?>"
            class="bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-slate-50">
             <i class="cil-spreadsheet mr-1"></i> Daily Flash (DRR)
         </a>
@@ -90,28 +90,66 @@ $renderStatRow = static function (string $label, string $key, array $t, array $m
                class="w-full pl-8 pr-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-pms-primary">
     </div>
 
-    <form method="get" action="<?= current_url() ?>" class="flex items-center gap-1.5">
+    <form method="get" action="<?= base_url('reports/room-statistics') ?>" class="flex items-center gap-1.5">
+        <input type="hidden" name="mode" value="<?= esc($stat_mode ?? 'posted') ?>">
         <label class="font-bold text-slate-500 text-[11px] uppercase"><?= ld('App.date') ?>:</label>
-        <input type="date" name="date" value="<?= esc($date) ?>" onchange="this.form.submit()"
+        <input type="date" name="date" value="<?= esc($date) ?>" max="<?= esc($max_allowed_date ?? $date) ?>" onchange="this.form.submit()"
                class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 bg-white">
+        <span class="hidden sm:inline text-[11px] font-bold text-pms-primary px-2 py-1 rounded-lg bg-blue-50">
+            <?= date('D, d M Y', strtotime($date)) ?>
+        </span>
     </form>
 
     <div class="flex items-center gap-1 border-l border-slate-200 pl-2">
-        <a href="<?= current_url() . '?date=' . esc($prev_date) ?>"
+        <a href="<?= base_url('reports/room-statistics?date=' . esc($prev_date) . '&mode=' . esc($stat_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">&lsaquo; Prior</a>
-        <a href="<?= current_url() . '?date=' . esc($today_date) ?>"
-           class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-bold hover:bg-blue-100"><?= ld('App.today') ?></a>
-        <a href="<?= current_url() . '?date=' . esc($next_date) ?>"
-           class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">Next &rsaquo;</a>
+        <?php $rsTodayTarget = $report_today_date ?? $today_date; ?>
+        <a href="<?= base_url('reports/room-statistics?date=' . esc($rsTodayTarget) . '&mode=' . esc($stat_mode ?? 'posted')) ?>"
+           class="px-2.5 py-1.5 rounded-lg <?= $date === $rsTodayTarget ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100' ?> font-bold"
+           title="<?= date('d M Y', strtotime($rsTodayTarget)) ?>"><?= ld('App.today') ?></a>
+        <?php if (! empty($can_next)): ?>
+            <a href="<?= base_url('reports/room-statistics?date=' . esc($next_date) . '&mode=' . esc($stat_mode ?? 'posted')) ?>"
+               class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">Next &rsaquo;</a>
+        <?php else: ?>
+            <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-300 font-bold cursor-not-allowed"
+                  title="<?= service('request')->getLocale() === 'id' ? 'Tanggal bisnis aktif belum ditutup Night Audit' : 'Active business date has not been closed by Night Audit' ?>">Next &rsaquo;</span>
+        <?php endif; ?>
+    </div>
+
+    <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+        <a href="<?= base_url('reports/room-statistics?mode=posted') ?>"
+           class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors <?= ($stat_mode ?? 'posted') === 'posted' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' ?>">
+            <?= esc(ld('App.drr_mode_posted')) ?>
+        </a>
+        <a href="<?= base_url('reports/room-statistics?date=' . esc($today_date) . '&mode=live') ?>"
+           class="px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors <?= ($stat_mode ?? 'posted') === 'live' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' ?>">
+            <?= esc(ld('App.drr_mode_live')) ?>
+        </a>
     </div>
 
     <div class="ml-auto flex items-center gap-2">
-        <a href="<?= current_url() . '?date=' . esc($date) ?>"
+        <a href="<?= base_url('reports/room-statistics?date=' . esc($date) . '&mode=' . esc($stat_mode ?? 'posted')) ?>"
            class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 flex items-center gap-1">
             <i class="cil-reload"></i> Refresh
         </a>
     </div>
 </div>
+
+<?php $rsIsId = service('request')->getLocale() === 'id'; ?>
+<?php if (($stat_mode ?? 'posted') === 'posted'): ?>
+<div class="mb-3 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs flex flex-wrap items-center justify-between gap-2 print:hidden">
+    <span>
+        <i class="cil-info text-pms-primary mr-1"></i>
+        <?= $rsIsId
+            ? 'Mode <strong>Official</strong> hanya menampilkan tanggal yang sudah ditutup Night Audit (maks. <strong>' . date('d M Y', strtotime($max_allowed_date ?? $date)) . '</strong>; Biz Date aktif <strong>' . date('d M Y', strtotime($today_date)) . '</strong> belum ditutup).'
+            : '<strong>Official</strong> mode only shows closed Night Audit dates (max <strong>' . date('d M Y', strtotime($max_allowed_date ?? $date)) . '</strong>; active Biz Date <strong>' . date('d M Y', strtotime($today_date)) . '</strong> is still open).' ?>
+    </span>
+    <a href="<?= base_url('reports/room-statistics?date=' . esc($today_date) . '&mode=live') ?>"
+       class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 font-bold text-[11px]">
+        <?= $rsIsId ? 'Preview Live (' . date('d M', strtotime($today_date)) . ') →' : 'Live Preview (' . date('d M', strtotime($today_date)) . ') →' ?>
+    </a>
+</div>
+<?php endif; ?>
 
 <!-- Room Statistic Report Table -->
 <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
@@ -119,9 +157,13 @@ $renderStatRow = static function (string $label, string $key, array $t, array $m
         <thead class="sticky top-0 z-10">
             <tr class="bg-slate-100 border-b border-slate-300 text-[11px] font-extrabold text-slate-700">
                 <th class="py-1.5 px-3 w-64">Description</th>
-                <th class="py-1.5 px-2 text-center bg-blue-50 text-blue-900">Today</th>
-                <th colspan="4" class="py-1.5 px-2 text-center bg-indigo-50/70 text-indigo-900">Month To Date</th>
-                <th colspan="4" class="py-1.5 px-2 text-center bg-emerald-50/70 text-emerald-900">Year To Date</th>
+                <th class="py-1.5 px-2 text-center bg-blue-50 text-blue-900 whitespace-nowrap">Today (<?= date('d M', strtotime($date)) ?>)</th>
+                <th colspan="4" class="py-1.5 px-2 text-center bg-indigo-50/70 text-indigo-900">
+                    Month To Date <span class="font-normal text-[10px] text-indigo-700">(<?= (int) ($mtd_stats['counted_days'] ?? 0) ?> <?= $rsIsId ? 'hari' : 'days' ?>)</span>
+                </th>
+                <th colspan="4" class="py-1.5 px-2 text-center bg-emerald-50/70 text-emerald-900">
+                    Year To Date <span class="font-normal text-[10px] text-emerald-700">(<?= (int) ($ytd_stats['counted_days'] ?? 0) ?> <?= $rsIsId ? 'hari' : 'days' ?>)</span>
+                </th>
                 <th class="py-1.5 px-2 text-center bg-slate-100">Last Month</th>
                 <th class="py-1.5 px-2 text-center bg-slate-100">Last Year</th>
             </tr>
@@ -174,8 +216,8 @@ $renderStatRow = static function (string $label, string $key, array $t, array $m
 
             <?= $renderStatRow('Day Use', 'day_use', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 0, false, 0) ?>
             <?= $renderStatRow('Average Length Of Stay', 'alos', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 2, true, 0) ?>
-            <?= $renderStatRow('Total Room Revenue', 'room_revenue', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 0, true, 0, 'bg-blue-50/60 border-t-2 border-slate-300') ?>
-            <?= $renderStatRow('Revenue per Available Rooms (RevPAR)', 'revpar', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 0, true, 0, 'bg-emerald-50/40') ?>
+            <?= $renderStatRow('Total Room Revenue', 'room_revenue', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 2, true, 0, 'bg-blue-50/60 border-t-2 border-slate-300') ?>
+            <?= $renderStatRow('Revenue per Available Rooms (RevPAR)', 'revpar', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 2, true, 0, 'bg-emerald-50/40') ?>
             <?= $renderStatRow('Average Daily Rate (ADR)', 'adr', $today_stats, $mtd_stats, $ytd_stats, $lm_stats, $ly_stats, 2, true, 0, 'bg-amber-50/40') ?>
         </tbody>
     </table>

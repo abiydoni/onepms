@@ -29,6 +29,7 @@ class VenueModel extends PmsBaseModel
         'full_day_rate',
         'hourly_rate',
         'is_taxable',
+        'is_serviceable',
         'is_tax_inclusive',
         'coa_id',
         'facilities',

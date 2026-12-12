@@ -26,6 +26,7 @@ class AuditController extends BaseController
         $auditDate    = ! empty($setting['business_date']) ? (string) $setting['business_date'] : date('Y-m-d');
         $naHelper     = new NightAuditController();
         $postingItems = $naHelper->buildDailyRoomPostingItems($auditDate);
+        $preAudit     = $naHelper->getPreAuditSummary($auditDate);
         $existingLog  = (new NightAuditLogModel())->where('business_date', $auditDate)->orderBy('id', 'DESC')->first();
 
         $unpostedCount = 0;
@@ -47,12 +48,47 @@ class AuditController extends BaseController
             ->orderBy('j.id', 'ASC')
             ->get()
             ->getResultArray();
+        $draftJournals = JournalEntryModel::orderLinesAsPairedVouchers($draftJournals, false);
 
         $draftDebit  = 0.0;
         $draftCredit = 0.0;
         foreach ($draftJournals as $dj) {
             $draftDebit  += (float) ($dj['debit'] ?? 0);
             $draftCredit += (float) ($dj['credit'] ?? 0);
+        }
+
+        $hardBlockers = [];
+        $isId         = service('request')->getLocale() === 'id';
+        if ($existingLog) {
+            $hardBlockers[] = $isId
+                ? "Night Audit untuk tanggal bisnis {$auditDate} sudah pernah dijalankan."
+                : "Night Audit for business date {$auditDate} has already been executed.";
+        }
+        if (! empty($preAudit['unassigned_in_house'])) {
+            $cnt = count($preAudit['unassigned_in_house']);
+            $hardBlockers[] = $isId
+                ? "Masih ada {$cnt} kamar In-House yang belum memiliki nomor kamar fisik."
+                : "{$cnt} In-House room(s) still have no assigned room number.";
+        }
+        if (empty($preAudit['draft_balance']['balanced'])) {
+            $diffFmt = number_format(abs((float) ($preAudit['draft_balance']['diff'] ?? 0)), 0, ',', '.');
+            $hardBlockers[] = $isId
+                ? "Jurnal Sementara (DRAFT) tidak seimbang (selisih Rp {$diffFmt}). Harap perbaiki sebelum tutup buku."
+                : "Pending DRAFT journals are unbalanced (diff Rp {$diffFmt}). Fix before closing the day.";
+        }
+
+        $softWarnings = [];
+        if (! empty($preAudit['due_outs'])) {
+            $cnt = count($preAudit['due_outs']);
+            $softWarnings[] = $isId
+                ? "Ada {$cnt} tamu Due-Out / Overdue (check-out ≤ {$auditDate}) yang masih berstatus Checked-In."
+                : "{$cnt} Due-Out / Overdue guest(s) (check-out ≤ {$auditDate}) are still Checked-In.";
+        }
+        if (! empty($preAudit['pending_arrivals'])) {
+            $cnt = count($preAudit['pending_arrivals']);
+            $softWarnings[] = $isId
+                ? "Ada {$cnt} reservasi Pending Arrival (check-in ≤ {$auditDate}) yang belum Check-In / No-Show."
+                : "{$cnt} Pending Arrival(s) (check-in ≤ {$auditDate}) have not Checked-In or been marked No-Show.";
         }
 
         return view('accounting/audit/index', array_merge($this->viewData, [
@@ -67,7 +103,186 @@ class AuditController extends BaseController
             'draftCount'     => count($draftJournals),
             'draftDebit'     => round($draftDebit, 2),
             'draftCredit'    => round($draftCredit, 2),
+            'preAudit'       => $preAudit,
+            'hardBlockers'   => $hardBlockers,
+            'softWarnings'   => $softWarnings,
         ]));
+    }
+
+    /**
+     * AJAX: Execute a single live pre-audit verification step (steps 1..5) for the automated Night Audit runner.
+     */
+    public function checkStep()
+    {
+        $step            = (int) ($this->request->getGet('step') ?? 0);
+        $confirmWarnings = (string) ($this->request->getGet('confirm_warnings') ?? '') === '1';
+        $isId            = service('request')->getLocale() === 'id';
+
+        $setting      = $this->getPropertySetting();
+        $auditDate    = ! empty($setting['business_date']) ? (string) $setting['business_date'] : date('Y-m-d');
+        $nextDate     = date('Y-m-d', strtotime($auditDate . ' +1 day'));
+        $naHelper     = new NightAuditController();
+        $logModel     = new NightAuditLogModel();
+
+        switch ($step) {
+            case 1:
+                // Step 1: Business Date & Anti Double-Run Check
+                $existing = $logModel->where('business_date', $auditDate)->first();
+                if ($existing) {
+                    return $this->response->setJSON([
+                        'status'  => 'error',
+                        'step'    => 1,
+                        'badge'   => $isId ? 'Sudah Diaudit' : 'Already Audited',
+                        'detail'  => $isId
+                            ? "Tanggal bisnis {$auditDate} sudah pernah ditutup Night Audit sebelumnya."
+                            : "Business date {$auditDate} has already been closed by Night Audit.",
+                    ]);
+                }
+                return $this->response->setJSON([
+                    'status'  => 'pass',
+                    'step'    => 1,
+                    'badge'   => date('d M Y', strtotime($auditDate)) . ' → ' . date('d M Y', strtotime($nextDate)),
+                    'detail'  => $isId
+                        ? "Tanggal bisnis aktif {$auditDate} valid dan siap ditutup menuju {$nextDate}."
+                        : "Active business date {$auditDate} is valid and ready to roll to {$nextDate}.",
+                ]);
+
+            case 2:
+                // Step 2: Pending Arrivals (Check-In <= auditDate) & Overdue/Due-Outs (Check-Out <= auditDate)
+                $pre    = $naHelper->getPreAuditSummary($auditDate);
+                $arrs   = $pre['pending_arrivals'] ?? [];
+                $dues   = $pre['due_outs'] ?? [];
+                $arrCnt = count($arrs);
+                $dueCnt = count($dues);
+
+                $snippets = [];
+                foreach (array_slice($arrs, 0, 3) as $pa) {
+                    $ciLbl = date('d M', strtotime((string) $pa['check_in_date']));
+                    $coLbl = date('d M', strtotime((string) $pa['check_out_date']));
+                    $snippets[] = ($isId ? 'Belum CI: ' : 'Pending CI: ') . $pa['booking_code'] . " (CI {$ciLbl} / CO {$coLbl})";
+                }
+                foreach (array_slice($dues, 0, 3) as $do) {
+                    $ciLbl = date('d M', strtotime((string) $do['check_in_date']));
+                    $coLbl = date('d M', strtotime((string) $do['check_out_date']));
+                    $rmLbl = ! empty($do['room_numbers']) ? 'RM ' . $do['room_numbers'] . ', ' : '';
+                    $snippets[] = 'Due-Out: ' . $do['booking_code'] . " ({$rmLbl}CI {$ciLbl} → CO {$coLbl})";
+                }
+                $snippetText = ! empty($snippets) ? ' [' . implode('; ', $snippets) . ']' : '';
+
+                if (($arrCnt > 0 || $dueCnt > 0) && ! $confirmWarnings) {
+                    return $this->response->setJSON([
+                        'status'     => 'warning',
+                        'step'       => 2,
+                        'badge'      => "{$arrCnt} Arrival • {$dueCnt} Due-Out",
+                        'detail'     => ($isId
+                            ? "Ditemukan {$arrCnt} belum Check-In & {$dueCnt} jatuh tempo Check-Out (≤ {$auditDate}).{$snippetText}"
+                            : "Found {$arrCnt} Pending Check-In & {$dueCnt} Due Check-Out (≤ {$auditDate}).{$snippetText}"),
+                        'can_bypass' => true,
+                    ]);
+                }
+                return $this->response->setJSON([
+                    'status'  => 'pass',
+                    'step'    => 2,
+                    'badge'   => ($arrCnt + $dueCnt) === 0
+                        ? ($isId ? 'CI/CO Bersih (0)' : 'CI/CO Clear (0)')
+                        : ($isId ? "Dikonfirmasi ({$arrCnt} CI / {$dueCnt} CO)" : "Confirmed ({$arrCnt} CI / {$dueCnt} CO)"),
+                    'detail'  => ($arrCnt + $dueCnt) === 0
+                        ? ($isId ? "Seluruh jadwal Check-In & Check-Out hingga {$auditDate} sudah bersih." : "All Check-In & Check-Out dates up to {$auditDate} are clear.")
+                        : ($isId ? "Peringatan tanggal Check-In ({$arrCnt}) & Check-Out ({$dueCnt}) telah dikonfirmasi auditor.{$snippetText}" : "Check-In ({$arrCnt}) & Check-Out ({$dueCnt}) warnings confirmed by auditor.{$snippetText}"),
+                ]);
+
+            case 3:
+                // Step 3: In-House Room Assignment & Eligible Room Charge Check
+                $pre          = $naHelper->getPreAuditSummary($auditDate);
+                $unassigned   = count($pre['unassigned_in_house'] ?? []);
+                $futureCi     = count($pre['future_checked_in'] ?? []);
+                $postingItems = $naHelper->buildDailyRoomPostingItems($auditDate);
+                $unposted     = 0;
+                $estRev       = 0.0;
+                foreach ($postingItems as $it) {
+                    if (! $it['is_posted']) {
+                        $unposted++;
+                        $estRev += (float) $it['line_total'];
+                    }
+                }
+                if ($unassigned > 0) {
+                    return $this->response->setJSON([
+                        'status'  => 'error',
+                        'step'    => 3,
+                        'badge'   => $isId ? "{$unassigned} Kamar Kosong" : "{$unassigned} Unassigned",
+                        'detail'  => $isId
+                            ? "Masih ada {$unassigned} kamar In-House yang belum memiliki nomor kamar fisik."
+                            : "{$unassigned} In-House room(s) still have no assigned physical room number.",
+                    ]);
+                }
+                $estFmt = 'Rp ' . number_format($estRev, 0, ',', '.');
+                return $this->response->setJSON([
+                    'status'  => 'pass',
+                    'step'    => 3,
+                    'badge'   => count($postingItems) . ' ' . ($isId ? 'Kamar' : 'Rooms') . ($unposted > 0 ? ' (' . $unposted . ' ' . ($isId ? 'baru' : 'to post') . ')' : ''),
+                    'detail'  => $isId
+                        ? count($postingItems) . " kamar In-House tervalidasi ({$unposted} belum post • {$estFmt})" . ($futureCi > 0 ? ", {$futureCi} reservasi tanggal depan dilewati." : '.')
+                        : count($postingItems) . " In-House room(s) validated ({$unposted} to post • {$estFmt})" . ($futureCi > 0 ? ", {$futureCi} future-dated skipped." : '.'),
+                ]);
+
+            case 4:
+                // Step 4: Daily Transactions Audit (Room, F&B, Other, Payment & Unjournalized Sweep Check)
+                $pre     = $naHelper->getPreAuditSummary($auditDate);
+                $tx      = $pre['tx_summary'] ?? [];
+                $missing = $pre['missing_journals'] ?? ['total' => 0, 'missing_folios' => 0, 'missing_payments' => 0];
+                $totTx   = (int) (($tx['room']['count'] ?? 0) + ($tx['fnb']['count'] ?? 0) + ($tx['other']['count'] ?? 0) + ($tx['payment']['count'] ?? 0));
+                $missTot = (int) ($missing['total'] ?? 0);
+
+                return $this->response->setJSON([
+                    'status'  => 'pass',
+                    'step'    => 4,
+                    'badge'   => $totTx . ' ' . ($isId ? 'Transaksi' : 'Tx') . ($missTot > 0 ? " • {$missTot} sweep" : ''),
+                    'detail'  => $isId
+                        ? sprintf(
+                            'Room: %d, F&B: %d, Lainnya: %d, Payment: %d. %s',
+                            (int) ($tx['room']['count'] ?? 0),
+                            (int) ($tx['fnb']['count'] ?? 0),
+                            (int) ($tx['other']['count'] ?? 0),
+                            (int) ($tx['payment']['count'] ?? 0),
+                            $missTot > 0 ? "{$missTot} transaksi akan di-auto-sweep ke jurnal." : 'Seluruh folio & payment sudah terjurnal.'
+                        )
+                        : sprintf(
+                            'Room: %d, F&B: %d, Other: %d, Payment: %d. %s',
+                            (int) ($tx['room']['count'] ?? 0),
+                            (int) ($tx['fnb']['count'] ?? 0),
+                            (int) ($tx['other']['count'] ?? 0),
+                            (int) ($tx['payment']['count'] ?? 0),
+                            $missTot > 0 ? "{$missTot} item(s) queued for auto-journal sweep." : 'All folios & payments journalized.'
+                        ),
+                ]);
+
+            case 5:
+                // Step 5: Trial Balance Check on DRAFT Journals
+                $bal = JournalEntryModel::checkDraftBalance($auditDate);
+                if (empty($bal['balanced'])) {
+                    $diffFmt = number_format(abs((float) ($bal['diff'] ?? 0)), 0, ',', '.');
+                    return $this->response->setJSON([
+                        'status'  => 'error',
+                        'step'    => 5,
+                        'badge'   => $isId ? "Selisih Rp {$diffFmt}" : "Diff Rp {$diffFmt}",
+                        'detail'  => $isId
+                            ? "Jurnal Sementara (DRAFT) tidak seimbang (DR Rp " . number_format((float) $bal['total_debit'], 0, ',', '.') . " vs CR Rp " . number_format((float) $bal['total_credit'], 0, ',', '.') . ")."
+                            : "Pending DRAFT journals are unbalanced (DR Rp " . number_format((float) $bal['total_debit'], 0, ',', '.') . " vs CR Rp " . number_format((float) $bal['total_credit'], 0, ',', '.') . ").",
+                    ]);
+                }
+                $drFmt = number_format((float) ($bal['total_debit'] ?? 0), 0, ',', '.');
+                return $this->response->setJSON([
+                    'status'  => 'pass',
+                    'step'    => 5,
+                    'badge'   => 'BALANCE (OK)',
+                    'detail'  => $isId
+                        ? "Seluruh Jurnal Sementara seimbang (DR = CR = Rp {$drFmt}). Siap finalisasi GL."
+                        : "All pending DRAFT journals are balanced (DR = CR = Rp {$drFmt}). Ready for GL posting.",
+                ]);
+
+            default:
+                return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'message' => 'Invalid step']);
+        }
     }
 
     public function run()
@@ -84,15 +299,53 @@ class AuditController extends BaseController
         $nextDate     = date('Y-m-d', strtotime($auditDate . ' +1 day'));
         $now          = date('Y-m-d H:i:s');
         $userId       = (int) (session('pms_user_id') ?? 0) ?: null;
+        $isId         = service('request')->getLocale() === 'id';
 
+        $logModel     = new NightAuditLogModel();
         $naHelper     = new NightAuditController();
+
+        // Guard 1: Anti double-run for the same business_date
+        if ($logModel->where('business_date', $auditDate)->first()) {
+            $errMsg = $isId
+                ? "Night Audit untuk tanggal bisnis {$auditDate} sudah pernah dijalankan."
+                : "Night Audit for business date {$auditDate} has already been run.";
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'error', 'message' => $errMsg]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
+
+        // Guard 2: Pre-Audit Verification (unassigned rooms, soft warnings confirmation)
+        $preAudit = $naHelper->getPreAuditSummary($auditDate);
+        if (! empty($preAudit['unassigned_in_house'])) {
+            $cnt    = count($preAudit['unassigned_in_house']);
+            $errMsg = $isId
+                ? "Night Audit dibatalkan: masih ada {$cnt} kamar In-House yang belum memiliki nomor kamar."
+                : "Night Audit blocked: {$cnt} In-House room(s) still have no assigned room number.";
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'error', 'message' => $errMsg]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
+
+        $hasSoftWarnings = ! empty($preAudit['due_outs']) || ! empty($preAudit['pending_arrivals']);
+        $confirmWarnings = (string) ($this->request->getPost('confirm_warnings') ?? '') === '1';
+        if ($hasSoftWarnings && ! $confirmWarnings) {
+            $errMsg = $isId
+                ? 'Masih ada Pending Arrival / Due-Out. Harap periksa terlebih dahulu atau centang konfirmasi untuk tetap melanjutkan Night Audit.'
+                : 'There are still Pending Arrivals / Due-Outs. Please resolve them or check the confirmation box to proceed.';
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'error', 'message' => $errMsg]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
+
         $postingItems = $naHelper->buildDailyRoomPostingItems($auditDate);
 
         $folioModel   = new FolioModel();
         $txTypeModel  = new TransactionTypeModel();
         $coaModel     = new COAModel();
         $journalModel = new JournalEntryModel();
-        $logModel     = new NightAuditLogModel();
 
         $rcSingle       = $txTypeModel->where('code', 'ROOM_CHARGE')->first() ?: $txTypeModel->where('type', 'DEBIT')->first();
         $rcGroup        = $txTypeModel->where('code', 'ROOM_GROUP')->first() ?: $rcSingle;
@@ -100,7 +353,7 @@ class AuditController extends BaseController
         $roomRevCoa     = $coaModel->where('code', '41010')->first() ?: $guestLedgerCoa;
         $taxCoa         = $coaModel->where('code', '21010')->first() ?: $guestLedgerCoa;
 
-        $db->transStart();
+        $db->transBegin();
 
         $roomsCharged    = 0;
         $roomRevenue     = 0.0;
@@ -114,12 +367,16 @@ class AuditController extends BaseController
                 continue;
             }
 
-            $txType    = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
-            $lineCoaId = ! empty($it['room_rate_coa_id']) ? (int) $it['room_rate_coa_id'] : (! empty($txType['coa_id']) ? (int) $txType['coa_id'] : null);
-            $folioId   = (int) $folioModel->insert([
+            $txType         = ((int) $it['is_group'] === 1 && $rcGroup) ? $rcGroup : $rcSingle;
+            $lineCoaId      = ! empty($it['room_rate_coa_id']) ? (int) $it['room_rate_coa_id'] : (! empty($txType['coa_id']) ? (int) $txType['coa_id'] : null);
+            $lineRatePlanId = ! empty($it['rate_plan_id']) ? (int) $it['rate_plan_id'] : null;
+            $lineRoomRateId = ! empty($it['room_rate_id']) ? (int) $it['room_rate_id'] : null;
+            $folioId        = (int) $folioModel->insert([
                 'reservation_id'      => (int) $it['reservation_id'],
                 'room_id'             => $it['room_id'] ? (int) $it['room_id'] : null,
                 'transaction_type_id' => (int) $txType['id'],
+                'rate_plan_id'        => $lineRatePlanId,
+                'room_rate_id'        => $lineRoomRateId,
                 'coa_id'              => $lineCoaId,
                 'description'         => $it['post_description'],
                 'qty'                 => 1,
@@ -138,39 +395,59 @@ class AuditController extends BaseController
             $taxPosted   += (float) $it['tax_amount'];
             $touchedRes[(int) $it['reservation_id']] = true;
 
-            $journalsCreated += JournalEntryModel::postForFolio($folioId, $lineCoaId, $auditDate);
+            $journalsCreated += JournalEntryModel::postForFolio($folioId, $lineCoaId, $auditDate, JournalEntryModel::STATUS_DRAFT, $lineRatePlanId, $lineRoomRateId);
         }
 
         foreach (array_keys($touchedRes) as $resId) {
             $folioModel->recalculateReservationFinancials((int) $resId);
         }
 
-        // 2. Safety sweep: reclass any Checked-In advance deposits (21040 -> 11020) & backfill missing journals (DRAFT)
+        // 2. Safety sweep: reclass any Checked-In advance deposits (21040 -> 11020) & backfill ALL missing journals (Room, F&B, Other, Payment) stamped with $auditDate
         $journalsCreated += JournalEntryModel::reclassAllCheckedInDeposits($auditDate);
-        $sweep = JournalEntryModel::backfillMissingJournals($auditDate);
+        $sweep = JournalEntryModel::backfillMissingJournals($auditDate, true);
         $journalsCreated += (int) ($sweep['total_journals'] ?? 0);
 
-        // 2b. Official Revenue Recognition (Running Sistem): finalize all DRAFT temporary journals <= $auditDate into POSTED GL
+        // 2b. Official Revenue Recognition (Running Sistem): extract Inclusive Tax/Service, split Package Breakdowns, verify Trial Balance, and promote DRAFT <= $auditDate into POSTED GL
         $finalized = JournalEntryModel::finalizeDraftJournals($auditDate, $userId);
+        if (empty($finalized['balanced'])) {
+            $db->transRollback();
+            $diffFmt = number_format(abs((float) ($finalized['diff'] ?? 0)), 0, ',', '.');
+            $errMsg  = $isId
+                ? "Night Audit dibatalkan: Jurnal Sementara tidak seimbang (DR/CR selisih Rp {$diffFmt}). Tidak ada data yang diubah."
+                : "Night Audit aborted: DRAFT journals are unbalanced (DR/CR diff Rp {$diffFmt}). All changes were rolled back.";
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'error', 'message' => $errMsg]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
         $journalsPostedTotal = max($journalsCreated, (int) ($finalized['posted_count'] ?? 0));
 
-        $paySumRow = $db->table('pms_payments')
-            ->selectSum('amount')
-            ->where('deleted_at', null)
-            ->where('DATE(payment_date)', $auditDate)
+        // 2c. Sum all POSTED payment journals for this audit_date (accurate even if system clock date != business_date)
+        $paySumRow = $db->table('pms_journal_entries')
+            ->selectSum('debit')
+            ->where('reference_type', 'PAYMENT')
+            ->where('status', JournalEntryModel::STATUS_POSTED)
+            ->where('audit_date', $auditDate)
             ->get()->getRowArray();
-        $paymentsJournalized = (float) ($paySumRow['amount'] ?? 0);
+        $paymentsJournalized = (float) ($paySumRow['debit'] ?? 0);
 
         // 3. Overnight Housekeeping Transition: OC / OR -> OD (Occupied Dirty)
         $roomStatusModel = new RoomStatusModel();
         $odStatus        = $roomStatusModel->where('code', 'OD')->first();
         $ocOrStatuses    = $roomStatusModel->whereIn('code', ['OC', 'OR'])->findAll();
+        $hkUpdatedRooms  = 0;
         if ($odStatus && ! empty($ocOrStatuses)) {
-            $ocOrIds = array_map('intval', array_column($ocOrStatuses, 'id'));
-            $db->table('pms_rooms')
+            $ocOrIds        = array_map('intval', array_column($ocOrStatuses, 'id'));
+            $hkUpdatedRooms = $db->table('pms_rooms')
                 ->where('deleted_at', null)
                 ->whereIn('status_id', $ocOrIds)
-                ->update(['status_id' => (int) $odStatus['id']]);
+                ->countAllResults();
+            if ($hkUpdatedRooms > 0) {
+                $db->table('pms_rooms')
+                    ->where('deleted_at', null)
+                    ->whereIn('status_id', $ocOrIds)
+                    ->update(['status_id' => (int) $odStatus['id']]);
+            }
         }
 
         // 4. Calculate Occupancy Snapshot & Write Night Audit Log
@@ -212,20 +489,200 @@ class AuditController extends BaseController
                 ]);
         }
 
-        $db->transComplete();
-
         if ($db->transStatus() === false) {
+            $db->transRollback();
             if ($this->request->isAJAX()) {
                 return $this->response->setJSON(['status' => 'error', 'message' => ld('App.save_error')]);
             }
             return redirect()->to('accounting/audit')->with('error', ld('App.save_error'));
         }
+        $db->transCommit();
 
         $msg = str_replace(['{date}', '{next}'], [$auditDate, $nextDate], ld('App.na_completed_ok'));
         if ($this->request->isAJAX()) {
-            return $this->response->setJSON(['status' => 'success', 'message' => $msg]);
+            return $this->response->setJSON([
+                'status'    => 'success',
+                'message'   => $msg,
+                'csrf_hash' => csrf_hash(),
+                'summary'   => [
+                    'audit_date'           => $auditDate,
+                    'audit_date_label'     => date('d M Y', strtotime($auditDate)),
+                    'next_date'            => $nextDate,
+                    'next_date_label'      => date('d M Y', strtotime($nextDate)),
+                    'next_date_footer'     => date('d-M-Y (D)', strtotime($nextDate)),
+                    'rooms_charged'        => $roomsCharged,
+                    'room_revenue'         => round($roomRevenue, 2),
+                    'tax_posted'           => round($taxPosted, 2),
+                    'payments_journalized' => round($paymentsJournalized, 2),
+                    'swept_journals'       => (int) ($sweep['total_journals'] ?? 0),
+                    'tax_extracted_count'  => (int) ($finalized['tax_extracted_count'] ?? 0),
+                    'split_count'          => (int) ($finalized['split_count'] ?? 0),
+                    'posted_count'         => (int) ($finalized['posted_count'] ?? 0),
+                    'total_debit'          => (float) ($finalized['total_debit'] ?? 0),
+                    'total_credit'         => (float) ($finalized['total_credit'] ?? 0),
+                    'hk_updated_rooms'     => $hkUpdatedRooms,
+                    'occupied_rooms'       => $occupiedCount,
+                    'total_rooms'          => $totalActiveRooms,
+                    'occupancy_rate'       => $occRate,
+                    'report_url'           => base_url('front-office/night-audit-report?audit_date=' . $auditDate),
+                    'drr_url'              => base_url('reports/daily-flash?date=' . $auditDate . '&mode=posted'),
+                    'room_stat_url'        => base_url('reports/room-statistics?date=' . $auditDate . '&mode=posted'),
+                ],
+            ]);
         }
 
         return redirect()->to('front-office/night-audit-report?audit_date=' . $auditDate)->with('success', $msg);
+    }
+
+    /**
+     * Sandbox / Testing Utility (SuperAdmin only):
+     * Clears transactional & journal tables (preserving all master data) and backdates hotel business_date.
+     */
+    public function resetSandbox()
+    {
+        $isId      = service('request')->getLocale() === 'id';
+        $returnUrl = trim((string) ($this->request->getPost('return_url') ?? 'accounting/audit'));
+        if ($returnUrl === '' || str_starts_with($returnUrl, 'http://') || str_starts_with($returnUrl, 'https://')) {
+            $returnUrl = 'accounting/audit';
+        }
+
+        if (empty($this->viewData['is_superadmin'])) {
+            return redirect()->to($returnUrl)->with('error', $isId
+                ? 'Hanya Super Administrator yang dapat menjalankan Reset Uji Coba.'
+                : 'Only Super Administrators can run the Testing Reset utility.');
+        }
+
+        $confirmText = strtoupper(trim((string) ($this->request->getPost('confirm_text') ?? '')));
+        if ($confirmText !== 'RESET') {
+            return redirect()->to($returnUrl)->with('error', $isId
+                ? 'Konfirmasi gagal: harap ketik kata RESET untuk melanjutkan pembersihan data uji coba.'
+                : 'Confirmation failed: please type RESET to confirm clearing testing data.');
+        }
+
+        $backdate = trim((string) ($this->request->getPost('backdate_date') ?? ''));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $backdate) || strtotime($backdate) === false) {
+            return redirect()->to($returnUrl)->with('error', $isId
+                ? 'Tanggal backdate tidak valid. Gunakan format YYYY-MM-DD.'
+                : 'Invalid backdate date. Please provide a valid YYYY-MM-DD date.');
+        }
+
+        $resetMode          = (string) ($this->request->getPost('reset_mode') ?? 'full');
+        $revertReservations = (string) ($this->request->getPost('revert_reservations') ?? '') === '1';
+        $userId             = (int) (session('pms_user_id') ?? 0) ?: null;
+        $now                = date('Y-m-d H:i:s');
+
+        $db = \Config\Database::connect();
+
+        // Always cleared: journals, payments, folios, night audit logs
+        $tablesToClear = [
+            'pms_journal_entries',
+            'pms_payments',
+            'pms_folios',
+            'pms_night_audit_logs',
+        ];
+
+        if ($resetMode === 'full') {
+            $tablesToClear = array_merge($tablesToClear, [
+                'pms_reservation_daily_rates',
+                'pms_reservation_addons',
+                'pms_reservation_rooms',
+                'pms_reservations',
+                'pms_room_blocks',
+                'pms_room_status_logs',
+                'pms_hk_tasks',
+            ]);
+        }
+
+        $deletedCounts = [];
+        $roomsReset    = 0;
+
+        $db->transBegin();
+        try {
+            $db->query('SET FOREIGN_KEY_CHECKS = 0');
+
+            foreach ($tablesToClear as $tbl) {
+                if (! $db->tableExists($tbl)) {
+                    continue;
+                }
+                $cnt = (int) $db->table($tbl)->countAllResults();
+                $db->query("DELETE FROM `{$tbl}`");
+                $deletedCounts[$tbl] = $cnt;
+            }
+
+            $vrRow = $db->table('pms_room_statuses')->where('code', 'VR')->get()->getRowArray();
+            $vrId  = $vrRow ? (int) $vrRow['id'] : null;
+
+            if ($resetMode === 'full') {
+                if ($vrId) {
+                    $roomsReset = (int) $db->table('pms_rooms')->where('deleted_at', null)->countAllResults();
+                    $db->table('pms_rooms')->where('deleted_at', null)->update(['status_id' => $vrId]);
+                }
+            } else {
+                // Keep existing reservations, reset their financial paid/balance amounts
+                $db->query('UPDATE `pms_reservations` SET `paid_amount` = 0, `balance_amount` = COALESCE(`total_amount`, 0)');
+
+                if ($revertReservations) {
+                    $db->table('pms_reservations')
+                        ->whereIn('status', ['Checked-In', 'Checked-Out'])
+                        ->update([
+                            'status'           => 'Reserved',
+                            'actual_check_in'  => null,
+                            'actual_check_out' => null,
+                            'updated_at'       => $now,
+                        ]);
+                    $db->table('pms_reservation_rooms')
+                        ->whereIn('status', ['Checked-In', 'Checked-Out'])
+                        ->update([
+                            'status'     => 'Reserved',
+                            'updated_at' => $now,
+                        ]);
+                    if ($vrId) {
+                        $roomsReset = (int) $db->table('pms_rooms')->where('deleted_at', null)->countAllResults();
+                        $db->table('pms_rooms')->where('deleted_at', null)->update(['status_id' => $vrId]);
+                    }
+                }
+            }
+
+            // Backdate hotel business_date across property settings
+            $db->table('pms_property_settings')
+                ->where('id >', 0)
+                ->update([
+                    'business_date' => $backdate,
+                    'updated_by'    => $userId,
+                    'updated_at'    => $now,
+                ]);
+
+            $db->query('SET FOREIGN_KEY_CHECKS = 1');
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                return redirect()->to($returnUrl)->with('error', ld('App.save_error'));
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            try {
+                $db->query('SET FOREIGN_KEY_CHECKS = 1');
+            } catch (\Throwable $ignored) {
+            }
+            $db->transRollback();
+            return redirect()->to($returnUrl)->with('error', ($isId ? 'Gagal reset data uji coba: ' : 'Testing reset failed: ') . $e->getMessage());
+        }
+
+        $jeDel   = (int) ($deletedCounts['pms_journal_entries'] ?? 0);
+        $folDel  = (int) ($deletedCounts['pms_folios'] ?? 0);
+        $payDel  = (int) ($deletedCounts['pms_payments'] ?? 0);
+        $naDel   = (int) ($deletedCounts['pms_night_audit_logs'] ?? 0);
+        $resDel  = (int) ($deletedCounts['pms_reservations'] ?? 0);
+        $dateLbl = date('d M Y', strtotime($backdate));
+
+        $msg = $isId
+            ? "Reset Uji Coba selesai! Dibersihkan: {$jeDel} jurnal, {$folDel} folio, {$payDel} payment, {$naDel} log audit"
+                . ($resetMode === 'full' ? ", {$resDel} reservasi, & {$roomsReset} kamar → VR" : ($revertReservations ? " & reservasi dikembalikan ke Reserved" : ''))
+                . ". Tanggal Bisnis di-backdate ke {$dateLbl}."
+            : "Testing Reset completed! Cleared: {$jeDel} journals, {$folDel} folios, {$payDel} payments, {$naDel} audit logs"
+                . ($resetMode === 'full' ? ", {$resDel} reservations, & {$roomsReset} rooms → VR" : ($revertReservations ? " & reservations reverted to Reserved" : ''))
+                . ". Business Date backdated to {$dateLbl}.";
+
+        return redirect()->to($returnUrl)->with('success', $msg);
     }
 }

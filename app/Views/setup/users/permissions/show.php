@@ -20,7 +20,7 @@
 <?= $this->section('header_actions') ?>
     <div class="flex items-center gap-2">
         <?php if (! empty($allRoles)): ?>
-        <select onchange="if (this.value) window.location.href = this.value"
+        <select data-pms-search="1" onchange="if (this.value) window.location.href = this.value"
                 class="bg-white px-3 py-2 rounded-xl shadow-sm border border-slate-200 font-bold text-xs text-slate-700 focus:outline-none focus:border-pms-primary"
                 title="<?= esc(ld('App.switch_role')) ?>">
             <?php foreach ($allRoles as $r): ?>

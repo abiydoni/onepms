@@ -63,7 +63,12 @@ class FolioController extends BaseController
 
         // Tab summary counts
         $counts = [
-            'inhouse' => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Checked-In')->countAllResults(),
+            'inhouse' => $db->table('pms_reservation_rooms rr')
+                ->join('pms_reservations r', 'r.id = rr.reservation_id')
+                ->where('r.deleted_at', null)
+                ->where('rr.deleted_at', null)
+                ->where('r.status', 'Checked-In')
+                ->countAllResults(),
             'out'     => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Checked-Out')->countAllResults(),
             'group'   => $db->table('pms_reservations')->where('deleted_at', null)->where('is_group', 1)->countAllResults(),
             'all'     => $db->table('pms_reservations')->where('deleted_at', null)->countAllResults(),
@@ -75,7 +80,114 @@ class FolioController extends BaseController
         $billingSummary = ['total_debit' => 0.0, 'total_credit' => 0.0, 'net' => 0.0, 'count' => 0];
         $paymentTypes   = (new PaymentTypeModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
-        if (in_array($tab, ['inhouse', 'out', 'group', 'find'], true)) {
+        if ($tab === 'inhouse') {
+            // In-House Cashier List: 1 row per occupied room (so Checked-In Group rooms show individually with occupant, room #, HK status, rate & per-room balance)
+            $qb = $db->table('pms_reservation_rooms rr')
+                ->select('r.*,
+                    rr.id AS rr_id,
+                    rr.room_id AS line_room_id,
+                    rr.adults AS line_adults,
+                    rr.children AS line_children,
+                    rr.price_per_night AS line_price_per_night,
+                    rr.guest_names AS line_guest_names,
+                    g.title AS guest_title, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.notes AS guest_notes,
+                    rm.room_number AS room_numbers,
+                    rt.code AS room_type_codes,
+                    rate.code AS rate_codes,
+                    rs.code AS room_status_code,
+                    (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count')
+                ->join('pms_reservations r', 'r.id = rr.reservation_id')
+                ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
+                ->join('pms_room_statuses rs', 'rs.id = rm.status_id', 'left')
+                ->join('pms_room_types rt', 'rt.id = rr.room_type_id', 'left')
+                ->join('pms_room_rates rate', 'rate.id = rr.room_rate_id', 'left')
+                ->where('r.deleted_at', null)
+                ->where('rr.deleted_at', null)
+                ->where('r.status', 'Checked-In');
+
+            if ($bookingType === 'personal') {
+                $qb->where('r.is_group', 0);
+            } elseif ($bookingType === 'group') {
+                $qb->where('r.is_group', 1);
+            }
+
+            if ($search !== '') {
+                $qb->groupStart()
+                    ->like('r.booking_code', $search)
+                    ->orLike('rr.guest_names', $search)
+                    ->orLike('rm.room_number', $search)
+                    ->orLike('g.first_name', $search)
+                    ->orLike('g.last_name', $search)
+                    ->orLike('g.phone', $search)
+                    ->orLike('r.group_name', $search)
+                    ->orLike('r.company_name', $search)
+                ->groupEnd();
+            }
+
+            $folios = $qb->orderBy('rm.room_number', 'ASC')->orderBy('r.id', 'DESC')->orderBy('rr.id', 'ASC')->get()->getResultArray();
+            $resIds = array_values(array_unique(array_map('intval', array_column($folios, 'id'))));
+
+            $ledgerMap = $this->folioModel->getLedgerTotalsByReservations($resIds);
+
+            $roomLedgerMap = [];
+            if (! empty($resIds)) {
+                $fRows = $db->table('pms_folios f')
+                    ->select('f.reservation_id, f.room_id, tt.type AS debit_credit, SUM(f.total_amount) AS sum_amt')
+                    ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+                    ->whereIn('f.reservation_id', $resIds)
+                    ->where('f.deleted_at', null)
+                    ->where('f.room_id IS NOT NULL', null, false)
+                    ->groupBy('f.reservation_id, f.room_id, tt.type')
+                    ->get()
+                    ->getResultArray();
+                foreach ($fRows as $fr) {
+                    $k = (int) $fr['reservation_id'] . ':' . (int) $fr['room_id'];
+                    if (! isset($roomLedgerMap[$k])) {
+                        $roomLedgerMap[$k] = ['debits' => 0.0, 'credits' => 0.0];
+                    }
+                    if (($fr['debit_credit'] ?? 'DEBIT') === 'CREDIT') {
+                        $roomLedgerMap[$k]['credits'] += (float) $fr['sum_amt'];
+                    } else {
+                        $roomLedgerMap[$k]['debits'] += (float) $fr['sum_amt'];
+                    }
+                }
+            }
+
+            foreach ($folios as &$f) {
+                $rid        = (int) $f['id'];
+                $lineRoomId = (int) ($f['line_room_id'] ?? 0);
+                $f['adults']   = (int) ($f['line_adults'] ?? $f['adults'] ?? 1);
+                $f['children'] = (int) ($f['line_children'] ?? $f['children'] ?? 0);
+
+                $occName = trim((string) ($f['line_guest_names'] ?? ''));
+                $f['display_guest_name'] = $occName !== ''
+                    ? $occName
+                    : trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
+
+                $f['folio_debits']  = $ledgerMap[$rid]['debits'] ?? 0.0;
+                $f['folio_credits'] = $ledgerMap[$rid]['credits'] ?? 0.0;
+                $f['tx_count']      = $ledgerMap[$rid]['tx_count'] ?? 0;
+
+                $rk = $rid . ':' . $lineRoomId;
+                if ($lineRoomId > 0 && isset($roomLedgerMap[$rk])) {
+                    $f['folio_balance'] = round($roomLedgerMap[$rk]['debits'] - $roomLedgerMap[$rk]['credits'], 2);
+                } else {
+                    $f['folio_balance'] = round($f['folio_debits'] - $f['folio_credits'], 2);
+                }
+                $f['live_balance'] = $f['folio_balance'];
+
+                $ci = strtotime($f['check_in_date']);
+                $co = strtotime($f['check_out_date']);
+                $f['nights'] = max(1, (int) round(($co - $ci) / 86400));
+
+                $linePrice       = (float) ($f['line_price_per_night'] ?? 0);
+                $totalRoomNights = max(1, $f['nights'] * max(1, (int) ($f['room_count'] ?? 1)));
+                $discPerNight    = ((float) ($f['discount_amount'] ?? 0)) / $totalRoomNights;
+                $f['rate_after_disc'] = $linePrice > 0 ? max(0.0, round($linePrice - $discPerNight, 2)) : 0.0;
+            }
+            unset($f);
+        } elseif (in_array($tab, ['out', 'group', 'find'], true)) {
             $qb = $db->table('pms_reservations r')
                 ->select('r.*, g.title AS guest_title, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.notes AS guest_notes,
                     (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count,
@@ -341,6 +453,12 @@ class FolioController extends BaseController
             static fn ($ec) => (int) ($ec['is_active'] ?? 0) === 1
         ));
 
+        $taxServiceModel = new TaxServiceModel();
+        $activeTaxRules  = $taxServiceModel->where('is_active', 1)
+            ->orderBy('is_compound', 'ASC')
+            ->orderBy('sort_order', 'ASC')
+            ->findAll();
+
         return view('front_office/folio/show', array_merge($this->viewData, [
             'title'                  => ld('App.folio_title') . ' — ' . $reservation['booking_code'],
             'reservation'            => $reservation,
@@ -359,7 +477,8 @@ class FolioController extends BaseController
             'transactionTypes'       => $this->transactionTypeModel->where('type', 'DEBIT')->orderBy('name', 'ASC')->findAll(),
             'paymentTypes'           => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
             'extraCharges'           => $activeExtraCharges,
-            'global_tax_inclusive'   => (new TaxServiceModel())->isGlobalTaxInclusive(),
+            'global_tax_inclusive'   => $taxServiceModel->isGlobalTaxInclusive(),
+            'active_tax_rules'       => $activeTaxRules,
         ]));
     }
 
@@ -388,10 +507,12 @@ class FolioController extends BaseController
             return $this->respondFolio(false, ld('App.err_tx_type_missing'), 'front-office/folio/' . $reservationId);
         }
 
-        $roomRateModel = new RoomRateModel();
-        $taxModel      = new TaxServiceModel();
-        $nights        = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
-        $userId        = (int) (session('pms_user_id') ?? 0) ?: null;
+        $roomRateModel  = new RoomRateModel();
+        $dailyRateModel = new \App\Models\ReservationDailyRateModel();
+        $taxModel       = new TaxServiceModel();
+        $nights         = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
+        $userId         = (int) (session('pms_user_id') ?? 0) ?: null;
+        $ovByRoom       = $dailyRateModel->getGroupedByRoomIds(array_map('intval', array_column($rooms, 'id')));
 
         $db = \Config\Database::connect();
         $db->transStart();
@@ -399,23 +520,70 @@ class FolioController extends BaseController
         $preparedLines = [];
         $totalGross    = 0.0;
         foreach ($rooms as $rm) {
+            $rmOv = $ovByRoom[(int) $rm['id']] ?? [];
+            if (! empty($rmOv)) {
+                // Daily Rate Schedule configured for this room: post 1 line per night with its exact room_rate_id & breakdown
+                $sched = $dailyRateModel->resolveNightlyScheduleForRoom($rm, $reservation['check_in_date'], $reservation['check_out_date'], $rmOv);
+                foreach ($sched as $ns) {
+                    $subtotal   = round((float) $ns['price_per_night'], 2);
+                    $isTax      = (bool) ($ns['is_taxable'] ?? true);
+                    $isSvc      = (bool) ($ns['is_serviceable'] ?? $isTax);
+                    $isNett     = (bool) $ns['is_tax_inclusive'];
+                    $rateCoaId  = ! empty($ns['coa_id']) ? (int) $ns['coa_id'] : (! empty($rcType['coa_id']) ? (int) $rcType['coa_id'] : null);
+                    $taxRes     = $taxModel->calculateChargeTax($subtotal, 'ROOM', $isTax, $isNett, null, $isSvc);
+                    $taxAmount  = (float) $taxRes['total_added'];
+                    $grossTotal = (float) $taxRes['grand_total'];
+                    $taxRatePct = (float) $taxRes['tax_rate_pct'];
+
+                    $descParts = [
+                        'Room Charge [' . $ns['stay_date'] . ']',
+                        $rm['room_type_name'] ?? '',
+                        ! empty($ns['room_rate_code']) ? '(' . $ns['room_rate_code'] . ')' : '',
+                        ! empty($rm['room_number']) ? 'RM ' . $rm['room_number'] : '',
+                    ];
+
+                    $preparedLines[] = [
+                        'room_id'      => ! empty($rm['room_id']) ? (int) $rm['room_id'] : null,
+                        'rate_plan_id' => $ns['rate_plan_id'],
+                        'room_rate_id' => $ns['room_rate_id'],
+                        'coa_id'       => $rateCoaId,
+                        'qty'          => 1,
+                        'description'  => implode(' • ', array_filter($descParts)),
+                        'subtotal'     => $subtotal,
+                        'tax_rate_pct' => $taxRatePct,
+                        'tax_amount'   => round($taxAmount, 2),
+                        'gross_total'  => round($grossTotal, 2),
+                    ];
+                    $totalGross += $grossTotal;
+                }
+                continue;
+            }
+
             $subtotal       = round((float) $rm['price_per_night'] * $nights, 2);
+            $isTaxable      = true;
+            $isServiceable  = true;
             $isTaxInclusive = $taxModel->isGlobalTaxInclusive();
             $rateCoaId      = ! empty($rcType['coa_id']) ? (int) $rcType['coa_id'] : null;
+            $ratePlanId     = ! empty($rm['rate_plan_id']) ? (int) $rm['rate_plan_id'] : null;
 
             if (! empty($rm['room_rate_id'])) {
-                $rate = $roomRateModel->find((int) $rm['room_rate_id']);
+                $rate = $roomRateModel->findRateForRoomType((int) $rm['room_rate_id'], (int) ($rm['room_type_id'] ?? 0));
                 if ($rate) {
                     $calc           = $this->reservationModel->calculateStayPrice($rate, $reservation['check_in_date'], $reservation['check_out_date']);
                     $subtotal       = (float) $calc['subtotal'];
+                    $isTaxable      = (bool) ($calc['is_taxable'] ?? true);
+                    $isServiceable  = (bool) ($calc['is_serviceable'] ?? $isTaxable);
                     $isTaxInclusive = (bool) $calc['is_tax_inclusive'];
                     if (! empty($rate['coa_id'])) {
                         $rateCoaId = (int) $rate['coa_id'];
                     }
+                    if (! $ratePlanId && ! empty($rate['rate_plan_id'])) {
+                        $ratePlanId = (int) $rate['rate_plan_id'];
+                    }
                 }
             }
 
-            $taxRes     = $taxModel->calculateChargeTax($subtotal, 'ROOM', true, $isTaxInclusive);
+            $taxRes     = $taxModel->calculateChargeTax($subtotal, 'ROOM', $isTaxable, $isTaxInclusive, null, $isServiceable);
             $taxAmount  = (float) $taxRes['total_added'];
             $grossTotal = (float) $taxRes['grand_total'];
             $taxRatePct = (float) $taxRes['tax_rate_pct'];
@@ -430,7 +598,10 @@ class FolioController extends BaseController
 
             $preparedLines[] = [
                 'room_id'      => ! empty($rm['room_id']) ? (int) $rm['room_id'] : null,
+                'rate_plan_id' => $ratePlanId,
+                'room_rate_id' => ! empty($rm['room_rate_id']) ? (int) $rm['room_rate_id'] : null,
                 'coa_id'       => $rateCoaId,
+                'qty'          => $nights,
                 'description'  => implode(' • ', array_filter($descParts)),
                 'subtotal'     => round($subtotal, 2),
                 'tax_rate_pct' => $taxRatePct,
@@ -457,16 +628,19 @@ class FolioController extends BaseController
                 $remainingDisc = max(0.0, round($remainingDisc - $discShare, 2));
             }
 
+            $lineQty       = max(1, (int) ($line['qty'] ?? $nights));
             $netTotal      = max(0.0, round($line['gross_total'] - $discShare, 2));
-            $netUnitAmount = round($netTotal / $nights, 2);
+            $netUnitAmount = round($netTotal / $lineQty, 2);
 
             $newFolioId = (int) $this->folioModel->insert([
                 'reservation_id'      => $reservationId,
                 'room_id'             => $line['room_id'],
                 'transaction_type_id' => (int) $rcType['id'],
+                'rate_plan_id'        => $line['rate_plan_id'] ?? null,
+                'room_rate_id'        => $line['room_rate_id'] ?? null,
                 'coa_id'              => $line['coa_id'],
                 'description'         => $line['description'],
-                'qty'                 => $nights,
+                'qty'                 => $lineQty,
                 'amount'              => $netUnitAmount,
                 'subtotal'            => $line['subtotal'],
                 'discount_amount'     => round($discShare, 2),
@@ -477,7 +651,7 @@ class FolioController extends BaseController
                 'created_by'          => $userId,
             ], true);
 
-            JournalEntryModel::postForFolio($newFolioId, $line['coa_id']);
+            JournalEntryModel::postForFolio($newFolioId, $line['coa_id'], null, JournalEntryModel::STATUS_DRAFT, $line['rate_plan_id'] ?? null, $line['room_rate_id'] ?? null);
         }
 
         $this->folioModel->recalculateReservationFinancials($reservationId);
@@ -499,29 +673,37 @@ class FolioController extends BaseController
         $description   = trim((string) $this->request->getPost('description'));
         $qty           = max(1, (int) ($this->request->getPost('qty') ?: 1));
         $unitAmount    = (float) $this->request->getPost('amount');
-        $applyTax      = (int) $this->request->getPost('apply_tax') === 1;
 
-        $scope            = 'OTHER';
-        $itemTaxInclusive = false;
-        $resolvedCoaId    = null;
-
-        // Enforce mapped transaction_type_id, COA & tax rules from Master Extra Charges when an extra charge item is chosen
-        if ($extraChargeId > 0) {
-            $ec = (new ExtraChargeModel())->find($extraChargeId);
-            if ($ec) {
-                if (! empty($ec['transaction_type_id'])) {
-                    $txTypeId = (int) $ec['transaction_type_id'];
-                }
-                if (! empty($ec['coa_id'])) {
-                    $resolvedCoaId = (int) $ec['coa_id'];
-                }
-                $scope            = TaxServiceModel::mapCategoryToScope((string) ($ec['category'] ?? 'OTHER'));
-                $itemTaxInclusive = (int) ($ec['is_tax_inclusive'] ?? 0) === 1;
-                if (empty($ec['is_taxable'])) {
-                    $applyTax = false;
-                }
-            }
+        // Post Charge MUST come from Master Extra Charge Item (no manual ad-hoc entry)
+        if ($extraChargeId <= 0) {
+            $msg = service('request')->getLocale() === 'id'
+                ? 'Post Charge wajib memilih item dari Master Charge Item.'
+                : 'Post Charge requires selecting an item from Master Charge Items.';
+            return $this->respondFolio(false, $msg, 'front-office/folio/' . $reservationId);
         }
+
+        $ec = (new ExtraChargeModel())->find($extraChargeId);
+        if (! $ec) {
+            $msg = service('request')->getLocale() === 'id'
+                ? 'Master Charge Item tidak ditemukan atau sudah dihapus.'
+                : 'Selected Master Charge Item was not found.';
+            return $this->respondFolio(false, $msg, 'front-office/folio/' . $reservationId);
+        }
+
+        $resolvedCoaId    = ! empty($ec['coa_id']) ? (int) $ec['coa_id'] : null;
+        if (! empty($ec['transaction_type_id'])) {
+            $txTypeId = (int) $ec['transaction_type_id'];
+        }
+        // Strictly enforce Unit Price from Master Extra Charge table (never allow client price override)
+        $unitAmount       = round((float) ($ec['price'] ?? 0), 2);
+        $scope            = TaxServiceModel::mapCategoryToScope((string) ($ec['category'] ?? 'OTHER'));
+        // Strictly enforce Master Extra Charge Tax & Service flags (separate Tax vs Service, Nett vs ++)
+        $applyTax         = (int) ($ec['is_taxable'] ?? 0) === 1;
+        $applyService     = array_key_exists('is_serviceable', $ec) && $ec['is_serviceable'] !== null
+            ? ((int) $ec['is_serviceable'] === 1)
+            : $applyTax;
+        $itemTaxInclusive = (int) ($ec['is_tax_inclusive'] ?? 0) === 1;
+
         if ($txTypeId > 0) {
             $tt = $this->transactionTypeModel->find($txTypeId);
             if (! $resolvedCoaId && $tt) {
@@ -532,16 +714,6 @@ class FolioController extends BaseController
                     $resolvedCoaId = (int) $ttPrimary;
                 }
             }
-            if ($extraChargeId <= 0) {
-                $code = strtoupper((string) ($tt['code'] ?? ''));
-                if (in_array($code, ['FNB', 'RESTAURANT', 'BAR', 'MINIBAR', 'ROOM_SERVICE'], true)) {
-                    $scope = 'FNB';
-                } elseif ($code === 'LAUNDRY') {
-                    $scope = 'LAUNDRY';
-                } elseif (in_array($code, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP', 'EXTRA_BED', 'LATE_CHECKOUT'], true)) {
-                    $scope = 'ROOM';
-                }
-            }
         }
 
         if ($reservationId <= 0 || $txTypeId <= 0 || $unitAmount <= 0 || $description === '') {
@@ -550,7 +722,7 @@ class FolioController extends BaseController
 
         $subtotal   = round($unitAmount * $qty, 2);
         $taxModel   = new TaxServiceModel();
-        $taxRes     = $taxModel->calculateChargeTax($subtotal, $scope, $applyTax, $itemTaxInclusive);
+        $taxRes     = $taxModel->calculateChargeTax($subtotal, $scope, $applyTax, $itemTaxInclusive, null, $applyService);
         $taxAmount  = (float) $taxRes['total_added'];
         $total      = (float) $taxRes['grand_total'];
         $taxRatePct = (float) $taxRes['tax_rate_pct'];
@@ -688,7 +860,7 @@ class FolioController extends BaseController
             'folio_id'        => $newFolioId,
             'payment_type_id' => $paymentTypeId,
             'amount'          => round($amount, 2),
-            'payment_date'    => date('Y-m-d H:i:s'),
+            'payment_date'    => $this->getBusinessTimestamp(),
             'ref_number'      => $refNumber !== '' ? $refNumber : null,
             'remarks'         => $remarks !== '' ? $remarks : null,
             'created_by'      => $userId,
@@ -752,6 +924,30 @@ class FolioController extends BaseController
         $transactions = $this->folioModel->getDetailedByReservation($reservationId);
         $payments     = $this->paymentModel->getDetailedByReservation($reservationId);
 
+        // Optional per-room filter (?room_id=XX) for Individual Room Invoice on Group / Multi-Room bookings
+        $filterRoomId = (int) ($this->request->getGet('room_id') ?? 0);
+        $invoiceRoom  = null;
+        if ($filterRoomId > 0) {
+            foreach ($rooms as $rmRow) {
+                if ((int) ($rmRow['room_id'] ?? 0) === $filterRoomId) {
+                    $invoiceRoom = $rmRow;
+                    break;
+                }
+            }
+            if ($invoiceRoom) {
+                $rooms        = [$invoiceRoom];
+                $transactions = array_values(array_filter(
+                    $transactions,
+                    static fn ($t) => (int) ($t['room_id'] ?? 0) === $filterRoomId
+                ));
+                $folioIdsInRoom = array_map('intval', array_column($transactions, 'id'));
+                $payments       = array_values(array_filter(
+                    $payments,
+                    static fn ($p) => in_array((int) ($p['folio_id'] ?? 0), $folioIdsInRoom, true)
+                ));
+            }
+        }
+
         $company = (new CompanyModel())->where('is_default', 1)->first()
             ?: (new CompanyModel())->first();
 
@@ -784,6 +980,9 @@ class FolioController extends BaseController
         $nights        = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
         $invoicePrefix = $template['prefix'] ?? 'INV/';
         $invoiceNumber = $invoicePrefix . date('Ymd', strtotime($reservation['created_at'] ?? 'now')) . '-' . str_pad((string) $reservation['id'], 5, '0', STR_PAD_LEFT);
+        if ($invoiceRoom && ! empty($invoiceRoom['room_number'])) {
+            $invoiceNumber .= '-RM' . $invoiceRoom['room_number'];
+        }
 
         return view('front_office/folio/invoice', [
             'title'          => ld('App.folio_invoice_title') . ' — ' . $invoiceNumber,
@@ -795,6 +994,7 @@ class FolioController extends BaseController
             'reservation'    => $reservation,
             'guest'          => $guest,
             'rooms'          => $rooms,
+            'invoice_room'   => $invoiceRoom,
             'transactions'   => $transactions,
             'payments'       => $payments,
             'nights'         => $nights,

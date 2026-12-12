@@ -70,13 +70,30 @@
         <!-- Guest & Stay Info -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider"><?= esc(ld('App.folio_bill_to')) ?></div>
-                <div class="text-sm font-black text-slate-900"><?= esc(trim(($guest['first_name'] ?? '') . ' ' . ($guest['last_name'] ?? ''))) ?></div>
+                <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    <?= esc(ld('App.folio_bill_to')) ?>
+                    <?php if (! empty($invoice_room['room_number'])): ?>
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-bold">INDIVIDUAL — RM <?= esc($invoice_room['room_number']) ?></span>
+                    <?php elseif (! empty($reservation['is_group'])): ?>
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">GROUP MASTER FOLIO</span>
+                    <?php endif; ?>
+                </div>
+                <?php
+                $billToName = ! empty($invoice_room['guest_names'])
+                    ? (string) $invoice_room['guest_names']
+                    : trim(($guest['first_name'] ?? '') . ' ' . ($guest['last_name'] ?? ''));
+                ?>
+                <div class="text-sm font-black text-slate-900"><?= esc($billToName) ?></div>
                 <?php if (! empty($reservation['company_name'])): ?>
                     <div class="font-semibold text-slate-700"><?= esc($reservation['company_name']) ?></div>
                 <?php endif; ?>
                 <?php if (! empty($reservation['group_name'])): ?>
-                    <div class="font-semibold text-indigo-700"><?= esc($reservation['group_name']) ?></div>
+                    <div class="font-semibold text-indigo-700">
+                        <?= esc($reservation['group_name']) ?>
+                        <?php if (! empty($invoice_room['guest_names'])): ?>
+                            <span class="text-slate-500 font-normal">(PIC: <?= esc(trim(($guest['first_name'] ?? '') . ' ' . ($guest['last_name'] ?? ''))) ?>)</span>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
                 <div class="text-slate-600"><?= esc($guest['phone'] ?? '-') ?><?= ! empty($guest['email']) ? ' • ' . esc($guest['email']) : '' ?></div>
             </div>

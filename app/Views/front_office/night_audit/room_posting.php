@@ -74,6 +74,7 @@
                         <th class="px-4 py-2.5 w-10"></th>
                         <th class="px-4 py-2.5"><?= esc(ld('App.room_short')) ?></th>
                         <th class="px-4 py-2.5"><?= esc(ld('App.booking_code')) ?> / <?= esc(ld('App.guest_name')) ?></th>
+                        <th class="px-4 py-2.5 text-center">Check-In / Check-Out</th>
                         <th class="px-4 py-2.5"><?= esc(ld('App.select_room_rate')) ?></th>
                         <th class="px-4 py-2.5 text-right"><?= esc(ld('App.na_nightly_rate')) ?></th>
                         <th class="px-4 py-2.5 text-right"><?= esc(ld('App.tax_and_service')) ?></th>
@@ -84,11 +85,16 @@
                 <tbody class="divide-y divide-slate-100">
                     <?php if (empty($items)): ?>
                         <tr>
-                            <td colspan="8" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.ci_empty_inhouse')) ?></td>
+                            <td colspan="9" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.ci_empty_inhouse')) ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($items as $it): ?>
-                            <tr class="hover:bg-slate-50/70">
+                            <?php
+                            $ciStr    = ! empty($it['check_in_date']) ? date('d M y', strtotime($it['check_in_date'])) : '-';
+                            $coStr    = ! empty($it['check_out_date']) ? date('d M y', strtotime($it['check_out_date'])) : '-';
+                            $isDueOut = ! empty($it['is_due_out']);
+                            ?>
+                            <tr class="<?= $isDueOut ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50/70' ?>">
                                 <td class="px-4 py-2.5 text-center">
                                     <?php if (! $it['is_posted']): ?>
                                         <input type="checkbox" name="rr_ids[]" value="<?= (int) $it['rr_id'] ?>" checked class="na-rr-cb rounded border-slate-300">
@@ -101,10 +107,19 @@
                                     <div class="text-[10px] text-slate-400"><?= esc($it['room_type_code'] ?: '-') ?></div>
                                 </td>
                                 <td class="px-4 py-2.5">
-                                    <a href="<?= base_url('front-office/folio/' . $it['reservation_id']) ?>" class="font-mono font-bold text-pms-primary hover:underline">
-                                        <?= esc($it['booking_code']) ?>
-                                    </a>
+                                    <div class="flex items-center gap-1.5">
+                                        <a href="<?= base_url('front-office/folio/' . $it['reservation_id']) ?>" class="font-mono font-bold text-pms-primary hover:underline">
+                                            <?= esc($it['booking_code']) ?>
+                                        </a>
+                                        <?php if ($isDueOut): ?>
+                                            <span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9px] font-black uppercase">Due-Out</span>
+                                        <?php endif; ?>
+                                    </div>
                                     <div class="font-semibold text-slate-700"><?= esc($it['guest_name']) ?></div>
+                                </td>
+                                <td class="px-4 py-2.5 text-center font-mono text-[11px] whitespace-nowrap">
+                                    <div class="text-slate-600">CI: <strong class="text-slate-800"><?= esc($ciStr) ?></strong></div>
+                                    <div class="<?= $isDueOut ? 'text-rose-700 font-black' : 'text-slate-500' ?>">CO: <strong><?= esc($coStr) ?></strong></div>
                                 </td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono font-bold text-[10px]"><?= esc($it['room_rate_code']) ?></span>

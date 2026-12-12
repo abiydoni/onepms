@@ -26,9 +26,32 @@ abstract class BaseController extends Controller
 
         // Load Authorized Menu & Routes for the UI (batched — 4 queries max instead of N+1)
         [$authTree, $authRoutes, $isSuper] = $this->buildAuthorizedAccess();
-        $this->viewData['authorized_menu']   = $authTree;
-        $this->viewData['authorized_routes'] = $authRoutes;
-        $this->viewData['is_superadmin']     = $isSuper;
+        $this->viewData['authorized_menu']      = $authTree;
+        $this->viewData['authorized_routes']    = $authRoutes;
+        $this->viewData['is_superadmin']        = $isSuper;
+        $this->viewData['active_business_date'] = $this->getBusinessDate();
+    }
+
+    /**
+     * Return the hotel's active Business Date (pms_property_settings.business_date),
+     * falling back to system calendar date only if not configured yet.
+     */
+    protected function getBusinessDate(): string
+    {
+        try {
+            return \App\Models\JournalEntryModel::getActiveBusinessDate();
+        } catch (\Throwable $e) {
+            return date('Y-m-d');
+        }
+    }
+
+    /**
+     * Return a DATETIME string anchored to the hotel's active Business Date
+     * (so actual_check_in, actual_check_out, and payment_date follow backdated business_date).
+     */
+    protected function getBusinessTimestamp(): string
+    {
+        return $this->getBusinessDate() . ' ' . date('H:i:s');
     }
 
     /**

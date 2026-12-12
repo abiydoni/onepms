@@ -101,26 +101,39 @@
                             <td colspan="6" class="px-4 py-8 text-center text-slate-400"><?= esc(ld('App.na_no_journals')) ?></td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($journals as $jn): $isPosted = (($jn['status'] ?? 'DRAFT') === 'POSTED'); ?>
-                            <tr class="<?= $isPosted ? '' : 'bg-amber-50/30' ?>">
-                                <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <span class="font-mono font-bold text-slate-800"><?= esc($jn['coa_code'] ?? '-') ?></span>
-                                    <span class="text-slate-500 ml-1"><?= esc(\App\Models\COAModel::localizedName($jn, 'coa_')) ?></span>
+                        <?php foreach ($journals as $jn):
+                            $isPosted    = (($jn['status'] ?? 'DRAFT') === 'POSTED');
+                            $dr          = (float) ($jn['debit'] ?? 0);
+                            $cr          = (float) ($jn['credit'] ?? 0);
+                            $isCredit    = ($cr > 0 && $dr <= 0);
+                            $pairIdx     = (int) ($jn['_pair_idx'] ?? 1);
+                            $isPairFirst = ! empty($jn['_pair_first']);
+                            $pairBg      = ! $isPosted ? 'bg-amber-50/40' : (($pairIdx % 2 === 0) ? 'bg-slate-50/75' : 'bg-white');
+                            $pairBorder  = ($isPairFirst && $pairIdx > 1) ? 'border-t-2 border-slate-300' : '';
+                        ?>
+                            <tr class="<?= $pairBg ?> <?= $pairBorder ?> hover:bg-blue-50/30">
+                                <td class="px-4 py-2 whitespace-nowrap <?= $isCredit ? 'pl-9' : '' ?>">
+                                    <?php if ($isCredit): ?><span class="text-slate-300 mr-1">↳</span><?php endif; ?>
+                                    <span class="font-mono font-bold <?= $isCredit ? 'text-slate-700' : 'text-slate-900' ?>"><?= esc($jn['coa_code'] ?? '-') ?></span>
+                                    <span class="<?= $isCredit ? 'text-slate-600' : 'font-bold text-slate-800' ?> ml-1"><?= esc(\App\Models\COAModel::localizedName($jn, 'coa_')) ?></span>
                                 </td>
-                                <td class="px-4 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                                <td class="px-4 py-2 whitespace-nowrap font-mono text-[11px] <?= $isPairFirst ? 'text-slate-700 font-bold' : 'text-slate-400' ?>">
                                     <?= esc(($jn['reference_type'] ?? '') . ' #' . ($jn['reference_id'] ?? '')) ?>
+                                    <?php if ($isPairFirst && ! empty($jn['_pair_balanced'])): ?>
+                                        <span class="ml-1 px-1 py-0.2 rounded bg-emerald-50 text-emerald-700 text-[9px] font-sans font-bold" title="DR = CR = Rp <?= number_format((float) ($jn['_pair_debit'] ?? 0), 0, ',', '.') ?>">✓</span>
+                                    <?php endif; ?>
                                 </td>
-                                <td class="px-4 py-2.5 text-slate-700"><?= esc($jn['description']) ?></td>
-                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                <td class="px-4 py-2 text-slate-700"><?= esc($jn['description']) ?></td>
+                                <td class="px-4 py-2 text-center whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $isPosted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' ?>">
                                         <?= esc($isPosted ? ld('App.je_status_posted') : ld('App.je_status_draft')) ?>
                                     </span>
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-800">
-                                    <?= (float) $jn['debit'] > 0 ? 'Rp ' . number_format((float) $jn['debit'], 0, ',', '.') : '' ?>
+                                <td class="px-4 py-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                                    <?= $dr > 0 ? 'Rp ' . number_format($dr, 0, ',', '.') : '' ?>
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">
-                                    <?= (float) $jn['credit'] > 0 ? 'Rp ' . number_format((float) $jn['credit'], 0, ',', '.') : '' ?>
+                                <td class="px-4 py-2 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                                    <?= $cr > 0 ? 'Rp ' . number_format($cr, 0, ',', '.') : '' ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

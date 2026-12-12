@@ -29,7 +29,7 @@ class ReservationRoomModel extends PmsBaseModel
     public function getRoomsForReservation(int $reservationId): array
     {
         return $this->db->table('pms_reservation_rooms rr')
-            ->select('rr.*, rm.room_number, rm.floor, rt.code AS room_type_code, rt.name AS room_type_name, rp.code AS rate_plan_code, rp.name AS rate_plan_name, rate.code AS room_rate_code, rate.name AS room_rate_name, rate.is_tax_inclusive')
+            ->select('rr.*, rm.room_number, rm.floor, rt.code AS room_type_code, rt.name AS room_type_name, rp.code AS rate_plan_code, rp.name AS rate_plan_name, rate.code AS room_rate_code, rate.name AS room_rate_name, rate.is_taxable, rate.is_serviceable, rate.is_tax_inclusive')
             ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
             ->join('pms_room_types rt', 'rt.id = rr.room_type_id', 'left')
             ->join('pms_rate_plans rp', 'rp.id = rr.rate_plan_id', 'left')

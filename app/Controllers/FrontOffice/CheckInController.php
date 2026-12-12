@@ -39,7 +39,7 @@ class CheckInController extends BaseController
         $bookingType  = (string) ($this->request->getGet('booking_type') ?: '');
         $arrivalScope = (string) ($this->request->getGet('scope') ?: 'all'); // all, today, upcoming, overdue
         $assignFilter = (string) ($this->request->getGet('assign_filter') ?: 'all'); // all, unassigned, assigned
-        $today        = date('Y-m-d');
+        $today        = $this->getBusinessDate();
 
         $db = \Config\Database::connect();
 
@@ -47,7 +47,12 @@ class CheckInController extends BaseController
         $counts = [
             'arrival'    => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Reserved')->countAllResults(),
             'arrival_today' => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Reserved')->where('check_in_date', $today)->countAllResults(),
-            'inhouse'    => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Checked-In')->countAllResults(),
+            'inhouse'    => $db->table('pms_reservation_rooms rr')
+                ->join('pms_reservations r', 'r.id = rr.reservation_id')
+                ->where('r.deleted_at', null)
+                ->where('rr.deleted_at', null)
+                ->where('r.status', 'Checked-In')
+                ->countAllResults(),
             'out'        => $db->table('pms_reservations')->where('deleted_at', null)->where('status', 'Checked-Out')->countAllResults(),
             'unassigned' => $db->table('pms_reservation_rooms rr')
                 ->join('pms_reservations r', 'r.id = rr.reservation_id')
@@ -64,10 +69,127 @@ class CheckInController extends BaseController
         $walkInData    = [];
         $footerStats   = ['total_pax' => 0, 'status_counts' => []];
 
-        if (in_array($tab, ['arrival', 'inhouse', 'out'], true)) {
+        if ($tab === 'inhouse') {
+            // In-House Guest List: 1 row per occupied room (so Group bookings appear room-by-room with individual occupant, room #, status, and rate)
+            $qb = $db->table('pms_reservation_rooms rr')
+                ->select('r.*,
+                    rr.id AS rr_id,
+                    rr.room_id AS line_room_id,
+                    rr.room_type_id AS line_room_type_id,
+                    rr.adults AS line_adults,
+                    rr.children AS line_children,
+                    rr.price_per_night AS line_price_per_night,
+                    rr.guest_names AS line_guest_names,
+                    g.title AS guest_title, g.first_name, g.last_name, g.phone AS guest_phone, g.guest_type, g.is_blacklisted, g.notes AS guest_notes, g.nationality, g.member_code,
+                    rm.room_number AS room_numbers,
+                    rt.code AS room_type_codes,
+                    rate.code AS rate_codes,
+                    rs.code AS room_status_code,
+                    rs.color AS room_status_color,
+                    (SELECT COUNT(*) FROM pms_reservation_rooms rr0 WHERE rr0.reservation_id = r.id AND rr0.deleted_at IS NULL) AS room_count,
+                    (SELECT COUNT(*) FROM pms_reservation_rooms rr1 WHERE rr1.reservation_id = r.id AND rr1.deleted_at IS NULL AND rr1.room_id IS NOT NULL) AS assigned_count')
+                ->join('pms_reservations r', 'r.id = rr.reservation_id')
+                ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+                ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
+                ->join('pms_room_statuses rs', 'rs.id = rm.status_id', 'left')
+                ->join('pms_room_types rt', 'rt.id = rr.room_type_id', 'left')
+                ->join('pms_room_rates rate', 'rate.id = rr.room_rate_id', 'left')
+                ->where('r.deleted_at', null)
+                ->where('rr.deleted_at', null)
+                ->where('r.status', 'Checked-In');
+
+            if ($bookingType === 'personal') {
+                $qb->where('r.is_group', 0);
+            } elseif ($bookingType === 'group') {
+                $qb->where('r.is_group', 1);
+            }
+
+            if ($search !== '') {
+                $qb->groupStart()
+                    ->like('r.booking_code', $search)
+                    ->orLike('rr.guest_names', $search)
+                    ->orLike('rm.room_number', $search)
+                    ->orLike('g.first_name', $search)
+                    ->orLike('g.last_name', $search)
+                    ->orLike('g.phone', $search)
+                    ->orLike('r.group_name', $search)
+                    ->orLike('r.company_name', $search)
+                    ->orLike('r.source', $search)
+                ->groupEnd();
+            }
+
+            $rows   = $qb->orderBy('rm.room_number', 'ASC')->orderBy('r.id', 'DESC')->orderBy('rr.id', 'ASC')->get()->getResultArray();
+            $resIds = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
+
+            $ledgerMap = (new FolioModel())->getLedgerTotalsByReservations($resIds);
+
+            // Also compute per-room folio balance map for multi-room / group reservations
+            $roomLedgerMap = [];
+            if (! empty($resIds)) {
+                $fRows = $db->table('pms_folios f')
+                    ->select('f.reservation_id, f.room_id, tt.type AS debit_credit, SUM(f.total_amount) AS sum_amt')
+                    ->join('pms_transaction_types tt', 'tt.id = f.transaction_type_id', 'left')
+                    ->whereIn('f.reservation_id', $resIds)
+                    ->where('f.deleted_at', null)
+                    ->where('f.room_id IS NOT NULL', null, false)
+                    ->groupBy('f.reservation_id, f.room_id, tt.type')
+                    ->get()
+                    ->getResultArray();
+                foreach ($fRows as $fr) {
+                    $k = (int) $fr['reservation_id'] . ':' . (int) $fr['room_id'];
+                    if (! isset($roomLedgerMap[$k])) {
+                        $roomLedgerMap[$k] = ['debits' => 0.0, 'credits' => 0.0];
+                    }
+                    if (($fr['debit_credit'] ?? 'DEBIT') === 'CREDIT') {
+                        $roomLedgerMap[$k]['credits'] += (float) $fr['sum_amt'];
+                    } else {
+                        $roomLedgerMap[$k]['debits'] += (float) $fr['sum_amt'];
+                    }
+                }
+            }
+
+            foreach ($rows as &$r) {
+                $rid              = (int) $r['id'];
+                $lineRoomId       = (int) ($r['line_room_id'] ?? 0);
+                $r['is_vip']      = stripos((string) ($r['guest_type'] ?? ''), 'vip') !== false ? 1 : 0;
+                $r['nights']      = max(1, (int) round((strtotime($r['check_out_date']) - strtotime($r['check_in_date'])) / 86400));
+                $r['adults']      = (int) ($r['line_adults'] ?? $r['adults'] ?? 1);
+                $r['children']    = (int) ($r['line_children'] ?? $r['children'] ?? 0);
+
+                // Display individual room occupant name first (for group members), fallback to PIC name
+                $occName = trim((string) ($r['line_guest_names'] ?? ''));
+                $r['display_guest_name'] = $occName !== ''
+                    ? $occName
+                    : trim((! empty($r['guest_title']) ? $r['guest_title'] . '. ' : '') . ($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+
+                $r['folio_debits']  = (float) ($ledgerMap[$rid]['debits'] ?? 0.0);
+                $r['folio_credits'] = (float) ($ledgerMap[$rid]['credits'] ?? 0.0);
+                $r['folio_tx_cnt']  = (int) ($ledgerMap[$rid]['tx_count'] ?? 0);
+
+                // Use per-room balance if this room has individual folio entries, else reservation balance
+                $rk = $rid . ':' . $lineRoomId;
+                if ($lineRoomId > 0 && isset($roomLedgerMap[$rk])) {
+                    $r['folio_balance'] = round($roomLedgerMap[$rk]['debits'] - $roomLedgerMap[$rk]['credits'], 2);
+                } else {
+                    $r['folio_balance'] = round($r['folio_debits'] - $r['folio_credits'], 2);
+                }
+                $r['can_checkout'] = FolioModel::isFolioReadyForCheckOut($r['folio_debits'], $r['folio_credits'], $r['folio_tx_cnt'], (float) ($r['total_amount'] ?? 0));
+
+                $linePrice            = (float) ($r['line_price_per_night'] ?? 0);
+                $totalRoomNights      = max(1, $r['nights'] * max(1, (int) ($r['room_count'] ?? 1)));
+                $discPerNight         = ((float) ($r['discount_amount'] ?? 0)) / $totalRoomNights;
+                $r['rate_after_disc'] = $linePrice > 0 ? max(0.0, round($linePrice - $discPerNight, 2)) : 0.0;
+
+                $footerStats['total_pax'] += ($r['adults'] + $r['children']);
+                if (! empty($r['room_status_code'])) {
+                    $sc = $r['room_status_code'];
+                    $footerStats['status_counts'][$sc] = ($footerStats['status_counts'][$sc] ?? 0) + 1;
+                }
+            }
+            unset($r);
+        } elseif (in_array($tab, ['arrival', 'out'], true)) {
             $statusMap = [
                 'arrival' => 'Reserved',
-                'inhouse' => 'Checked-In',
                 'out'     => 'Checked-Out',
             ];
             $targetStatus = $statusMap[$tab];
@@ -228,12 +350,11 @@ class CheckInController extends BaseController
             $paymentTypeModel = new PaymentTypeModel();
             $taxModel         = new TaxServiceModel();
 
-            $roomRates   = $roomRateModel->getFilteredRates([]);
-            $activeRates = array_values(array_filter($roomRates, static fn ($r) => (int) ($r['is_active'] ?? 0) === 1));
+            $activeRates = $roomRateModel->getActiveRatesForBooking();
             $roomTaxes   = $taxModel->getActiveRulesForScope('ROOM');
 
             $availByType = $this->getAvailableRoomsGroupedByType();
-            $availMap    = $this->reservationModel->computeRoomTypeAvailability($today, date('Y-m-d', strtotime('+1 day')));
+            $availMap    = $this->reservationModel->computeRoomTypeAvailability($today, date('Y-m-d', strtotime($today . ' +1 day')));
 
             $walkInData = [
                 'guest_types'          => $guestTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
@@ -322,15 +443,15 @@ class CheckInController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_res_guest_blacklisted'));
         }
 
-        $roomRateModel = new RoomRateModel();
-        $rate          = $roomRateModel->find($roomRateId);
-        if (! $rate) {
-            return redirect()->back()->withInput()->with('error', ld('App.err_res_rooms_required'));
-        }
-
         $roomModel = new RoomModel();
         $room      = $roomModel->find($roomId);
-        if (! $room || (int) $room['room_type_id'] !== (int) $rate['room_type_id']) {
+        if (! $room) {
+            return redirect()->back()->withInput()->with('error', ld('App.err_walkin_room_invalid'));
+        }
+
+        $roomRateModel = new RoomRateModel();
+        $rate          = $roomRateModel->findRateForRoomType($roomRateId, (int) $room['room_type_id']);
+        if (! $rate) {
             return redirect()->back()->withInput()->with('error', ld('App.err_walkin_room_invalid'));
         }
 
@@ -348,7 +469,14 @@ class CheckInController extends BaseController
 
         $calc        = $this->reservationModel->calculateStayPrice($rate, $checkInDate, $checkOutDate);
         $taxModel    = new TaxServiceModel();
-        $taxResult   = $taxModel->calculateChargeTax((float) $calc['subtotal'], 'ROOM', true, (bool) $calc['is_tax_inclusive']);
+        $taxResult   = $taxModel->calculateChargeTax(
+            (float) $calc['subtotal'],
+            'ROOM',
+            (bool) ($calc['is_taxable'] ?? true),
+            (bool) $calc['is_tax_inclusive'],
+            null,
+            (bool) ($calc['is_serviceable'] ?? ($calc['is_taxable'] ?? true))
+        );
         $taxAmount   = (float) $taxResult['total_added'];
         $taxRatePct  = (float) $taxResult['tax_rate_pct'];
         $grandTotal  = (float) $taxResult['grand_total'];
@@ -372,7 +500,7 @@ class CheckInController extends BaseController
             'status'           => 'Checked-In',
             'check_in_date'    => $checkInDate,
             'check_out_date'   => $checkOutDate,
-            'actual_check_in'  => date('Y-m-d H:i:s'),
+            'actual_check_in'  => $this->getBusinessTimestamp(),
             'adults'           => $adults,
             'children'         => $children,
             'special_requests' => $specialReq !== '' ? $specialReq : null,
@@ -420,10 +548,14 @@ class CheckInController extends BaseController
                 ?: $ttModel->where('type', 'DEBIT')->first();
             if ($rcType) {
                 $rateCoaId = ! empty($rate['coa_id']) ? (int) $rate['coa_id'] : (! empty($rcType['coa_id']) ? (int) $rcType['coa_id'] : null);
+                $ratePlanId = ! empty($rate['rate_plan_id']) ? (int) $rate['rate_plan_id'] : null;
+                $roomRateId = ! empty($rate['id']) ? (int) $rate['id'] : null;
                 $rcFolioId = (int) $folioModel->insert([
                     'reservation_id'      => $resId,
                     'room_id'             => $roomId,
                     'transaction_type_id' => (int) $rcType['id'],
+                    'rate_plan_id'        => $ratePlanId,
+                    'room_rate_id'        => $roomRateId,
                     'coa_id'              => $rateCoaId,
                     'description'         => 'Room Charge (' . $rate['code'] . ' • ' . $calc['nights'] . 'N • RM ' . $room['room_number'] . ')',
                     'qty'                 => $calc['nights'],
@@ -437,7 +569,7 @@ class CheckInController extends BaseController
                     'created_by'          => $userId,
                 ], true);
 
-                \App\Models\JournalEntryModel::postForFolio($rcFolioId, $rateCoaId);
+                \App\Models\JournalEntryModel::postForFolio($rcFolioId, $rateCoaId, null, \App\Models\JournalEntryModel::STATUS_DRAFT, $ratePlanId, $roomRateId);
             }
         }
 
@@ -468,7 +600,7 @@ class CheckInController extends BaseController
                     'folio_id'        => $folioId,
                     'payment_type_id' => $paymentTypeId,
                     'amount'          => round($depositAmt, 2),
-                    'payment_date'    => date('Y-m-d H:i:s'),
+                    'payment_date'    => $this->getBusinessTimestamp(),
                     'ref_number'      => $paymentRef !== '' ? $paymentRef : null,
                     'remarks'         => 'Walk-In Deposit',
                     'created_by'      => $userId,

@@ -21,6 +21,7 @@ class BanquetPackageModel extends PmsBaseModel
         'price_per_pax',
         'flat_price',
         'is_taxable',
+        'is_serviceable',
         'is_tax_inclusive',
         'coa_id',
         'min_pax',

@@ -79,17 +79,16 @@ class ReservationController extends BaseController
     {
         $isGroup = (bool) $this->request->getGet('group');
 
-        $roomTypes = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
-        $ratePlans = $this->ratePlanModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll();
-        $roomRates = $this->roomRateModel->getFilteredRates([]);
-        $activeRates = array_values(array_filter($roomRates, static fn ($r) => ! empty($r['is_active'])));
+        $roomTypes   = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
+        $ratePlans   = $this->ratePlanModel->where('is_active', 1)->orderBy('code', 'ASC')->findAll();
+        $activeRates = $this->roomRateModel->getActiveRatesForBooking();
 
         $taxItems = $this->taxServiceModel->getActiveRulesForScope('ROOM');
 
         $branches    = (new BranchModel())->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('name', 'ASC')->findAll();
         $guestTypes  = (new GuestTypeModel())->getActiveList();
-        $defaultCi   = date('Y-m-d');
-        $defaultCo   = date('Y-m-d', strtotime('+1 day'));
+        $defaultCi   = $this->getBusinessDate();
+        $defaultCo   = date('Y-m-d', strtotime($defaultCi . ' +1 day'));
         $availMap    = $this->reservationModel->computeRoomTypeAvailability($defaultCi, $defaultCo);
 
         return view('front_office/reservation/create', array_merge($this->viewData, [
@@ -158,14 +157,10 @@ class ReservationController extends BaseController
 
             $rateRow = null;
             if ($rrId > 0) {
-                $rateRow = $this->roomRateModel->find($rrId);
+                $rateRow = $this->roomRateModel->findRateForRoomType($rrId, $rtId);
             }
             if (! $rateRow) {
-                $qb = $this->roomRateModel->where('room_type_id', $rtId)->where('is_active', 1);
-                if ($rpId > 0) {
-                    $qb->where('rate_plan_id', $rpId);
-                }
-                $rateRow = $qb->orderBy('id', 'ASC')->first();
+                $rateRow = $this->roomRateModel->findDefaultRateForRoomType($rtId, $rpId > 0 ? $rpId : null);
             }
 
             $nights = max(1, (int) round((strtotime($checkOut) - strtotime($checkIn)) / 86400));
@@ -174,11 +169,15 @@ class ReservationController extends BaseController
             if ($manualRate !== '' && is_numeric($manualRate) && (float) $manualRate >= 0) {
                 $avgPerNight = (float) $manualRate;
                 $roomSub     = $avgPerNight * $nights;
+                $isTax       = $rateRow && array_key_exists('is_taxable', $rateRow) ? ((int) $rateRow['is_taxable'] === 1) : true;
+                $isSvc       = $rateRow && array_key_exists('is_serviceable', $rateRow) ? ((int) $rateRow['is_serviceable'] === 1) : $isTax;
                 $isNett      = $this->taxServiceModel->isEffectiveTaxInclusive(! empty($rateRow['is_tax_inclusive']));
             } elseif ($rateRow) {
                 $calc        = $this->reservationModel->calculateStayPrice($rateRow, $checkIn, $checkOut);
                 $avgPerNight = $calc['avg_per_night'];
                 $roomSub     = $calc['subtotal'];
+                $isTax       = (bool) ($calc['is_taxable'] ?? true);
+                $isSvc       = (bool) ($calc['is_serviceable'] ?? $isTax);
                 $isNett      = $calc['is_tax_inclusive'];
                 if ($rpId <= 0 && ! empty($rateRow['rate_plan_id'])) {
                     $rpId = (int) $rateRow['rate_plan_id'];
@@ -188,6 +187,8 @@ class ReservationController extends BaseController
                 $rtRow       = $this->roomTypeModel->find($rtId);
                 $avgPerNight = (float) ($rtRow['base_price'] ?? 0);
                 $roomSub     = $avgPerNight * $nights;
+                $isTax       = true;
+                $isSvc       = true;
                 $isNett      = $this->taxServiceModel->isGlobalTaxInclusive();
             }
 
@@ -208,7 +209,7 @@ class ReservationController extends BaseController
                     && ! in_array((string) ($rmChk['status_code'] ?? ''), ['OOO', 'OOI'], true);
 
                 // For same-day check-in, enforce VR-only pre-assignment
-                if ($validRoom && $checkIn <= date('Y-m-d') && ($rmChk['status_code'] ?? '') !== 'VR') {
+                if ($validRoom && $checkIn <= $this->getBusinessDate() && ($rmChk['status_code'] ?? '') !== 'VR') {
                     $validRoom = false;
                 }
 
@@ -237,10 +238,12 @@ class ReservationController extends BaseController
                 $totalAdults   += $adults;
                 $totalChildren += $children;
 
-                if ($isNett) {
+                if ($isNett || (! $isTax && ! $isSvc)) {
                     $nettSubtotal += $roomSub;
                 } else {
                     $taxableSubtotal += $roomSub;
+                    $lineTaxCalc      = $this->taxServiceModel->calculateChargeTax($roomSub, 'ROOM', $isTax, false, null, $isSvc);
+                    $perRoomTaxSum    = ($perRoomTaxSum ?? 0.0) + (float) ($lineTaxCalc['total_added'] ?? 0.0);
                 }
 
                 $preparedRooms[] = [
@@ -261,14 +264,11 @@ class ReservationController extends BaseController
             return redirect()->back()->withInput()->with('error', ld('App.err_res_required'));
         }
 
-        // Apply Tax & Service only on non-inclusive (++) portion (also skipped automatically if General Include is active)
-        $taxSim      = $taxableSubtotal > 0
-            ? $this->taxServiceModel->calculateChargeTax($taxableSubtotal, 'ROOM', true, false)
-            : ['total_added' => 0.0, 'grand_total' => 0.0, 'tax_rate_pct' => 0.0];
-        $taxAmount   = (float) $taxSim['total_added'];
-        $grossTotal  = $taxableSubtotal + $nettSubtotal + $taxAmount;
-        $grandTotal  = max(0.0, $grossTotal - $discount);
-        $effectiveTaxRate = (float) ($taxSim['tax_rate_pct'] ?? 0.0);
+        // Apply Tax & Service only on non-inclusive (++) rooms using each Room Rate's exact Tax & Service flags
+        $taxAmount        = round((float) ($perRoomTaxSum ?? 0.0), 2);
+        $grossTotal       = $taxableSubtotal + $nettSubtotal + $taxAmount;
+        $grandTotal       = max(0.0, $grossTotal - $discount);
+        $effectiveTaxRate = $taxableSubtotal > 0 ? round(($taxAmount / $taxableSubtotal) * 100, 2) : 0.0;
 
         $prefix      = $isGroup ? 'GRP-' : 'RES-';
         $bookingCode = $prefix . date('Ymd') . '-' . strtoupper(substr(uniqid('', true), -4));
@@ -336,29 +336,110 @@ class ReservationController extends BaseController
             $availByType[(int) $tid] = $this->queryAvailableRooms((int) $tid, $id);
         }
 
-        $nights     = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
-        $roomTypes  = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
-        $roomRates  = array_values(array_filter($this->roomRateModel->getFilteredRates([]), static fn ($r) => ! empty($r['is_active'])));
+        $nights       = max(1, (int) round((strtotime($reservation['check_out_date']) - strtotime($reservation['check_in_date'])) / 86400));
+        $roomTypes    = $this->roomTypeModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->findAll();
+        $roomRates    = $this->roomRateModel->getActiveRatesForBooking();
+        $masterRates  = array_values(array_filter($this->roomRateModel->getFilteredRates([]), static fn ($r) => ! empty($r['is_active'])));
         $availMap     = $this->reservationModel->computeRoomTypeAvailability($reservation['check_in_date'], $reservation['check_out_date'], $id);
         $coCheck      = (new \App\Models\FolioModel())->checkOutEligibility($id, $reservation);
         $foCompanies  = (new \App\Models\FoCompanyModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
+        // Build per-night Daily Rate Schedule for every booked room + Package Breakdown previews
+        $dailyRateModel = new \App\Models\ReservationDailyRateModel();
+        $stayDates      = \App\Models\ReservationDailyRateModel::getStayDates($reservation['check_in_date'], $reservation['check_out_date']);
+        $rrIds          = array_map('intval', array_column($rooms, 'id'));
+        $ovGrouped      = $dailyRateModel->getGroupedByRoomIds($rrIds);
+        $dailySchedules = [];
+        foreach ($rooms as $rm) {
+            $rid = (int) $rm['id'];
+            $dailySchedules[$rid] = $dailyRateModel->resolveNightlyScheduleForRoom(
+                $rm,
+                $reservation['check_in_date'],
+                $reservation['check_out_date'],
+                $ovGrouped[$rid] ?? []
+            );
+        }
+
+        $rateIds            = array_values(array_unique(array_map('intval', array_column($masterRates, 'id'))));
+        $roomRateBreakdowns = ! empty($rateIds)
+            ? (new \App\Models\RoomRateBreakdownModel())->getGroupedByRoomRateIds($rateIds)
+            : [];
+
         return view('front_office/reservation/show', array_merge($this->viewData, [
             'title'                => ld('App.res_detail_title') . ' — ' . $reservation['booking_code'],
             'global_tax_inclusive' => $this->taxServiceModel->isGlobalTaxInclusive(),
-            'reservation'      => $reservation,
-            'guest'            => $guest,
-            'rooms'            => $rooms,
-            'avail_by_type'    => $availByType,
-            'nights'           => $nights,
-            'room_types'       => $roomTypes,
-            'room_rates'       => $roomRates,
-            'availability_map' => $availMap,
-            'booking_sources'  => ReservationModel::BOOKING_SOURCES,
-            'fo_companies'     => $foCompanies,
-            'can_checkout'     => $coCheck['allowed'],
-            'co_block_reason'  => $coCheck['reason'],
+            'reservation'          => $reservation,
+            'guest'                => $guest,
+            'rooms'                => $rooms,
+            'avail_by_type'        => $availByType,
+            'nights'               => $nights,
+            'stay_dates'           => $stayDates,
+            'daily_schedules'      => $dailySchedules,
+            'room_types'           => $roomTypes,
+            'room_rates'           => $roomRates,
+            'master_rates'         => $masterRates,
+            'room_rate_breakdowns' => $roomRateBreakdowns,
+            'availability_map'     => $availMap,
+            'booking_sources'      => ReservationModel::BOOKING_SOURCES,
+            'fo_companies'         => $foCompanies,
+            'can_checkout'         => $coCheck['allowed'],
+            'co_block_reason'      => $coCheck['reason'],
         ]));
+    }
+
+    /**
+     * Save per-night Daily Rate Schedule (different Room Rate / Price / Package Breakdown per night)
+     * for either a single room or all rooms of a reservation/group.
+     */
+    public function saveDailyRates($reservationId)
+    {
+        $isId          = service('request')->getLocale() === 'id';
+        $reservationId = (int) $reservationId;
+        $reservation   = $this->reservationModel->find($reservationId);
+        if (! $reservation) {
+            return redirect()->to('front-office/reservation')->with('error', ld('App.no_data'));
+        }
+
+        if (! in_array($reservation['status'], ['Reserved', 'Checked-In'], true)) {
+            return redirect()->to('front-office/reservation/' . $reservationId)->with('error', $isId
+                ? 'Jadwal tarif harian hanya dapat diubah saat status Reserved atau Checked-In.'
+                : 'Daily rate schedule can only be edited while Reserved or Checked-In.');
+        }
+
+        $mode        = (string) ($this->request->getPost('apply_mode') ?: 'single');
+        $targetRrId  = (int) ($this->request->getPost('reservation_room_id') ?: 0);
+        $dailyInputs = (array) ($this->request->getPost('daily') ?? []);
+
+        if ($mode === 'all_rooms') {
+            $allRooms  = $this->resRoomModel->where('reservation_id', $reservationId)->findAll();
+            $targetIds = array_map('intval', array_column($allRooms, 'id'));
+            $autoPrice = true;
+        } else {
+            $targetIds = $targetRrId > 0 ? [$targetRrId] : [];
+            $autoPrice = false;
+        }
+
+        if (empty($targetIds) || empty($dailyInputs)) {
+            return redirect()->to('front-office/reservation/' . $reservationId)->with('error', ld('App.no_data'));
+        }
+
+        $dailyModel = new \App\Models\ReservationDailyRateModel();
+        $ok         = $dailyModel->saveScheduleForRooms(
+            $reservationId,
+            $targetIds,
+            $dailyInputs,
+            (string) $reservation['check_in_date'],
+            (string) $reservation['check_out_date'],
+            $autoPrice
+        );
+
+        if (! $ok) {
+            return redirect()->to('front-office/reservation/' . $reservationId)->with('error', ld('App.save_error'));
+        }
+
+        return redirect()->to('front-office/reservation/' . $reservationId)->with('success', $isId
+            ? 'Jadwal tarif & breakdown per malam berhasil disimpan. Total reservasi otomatis diperbarui.'
+            : 'Daily rate & breakdown schedule saved. Reservation totals updated automatically.');
     }
 
     public function getAvailableRooms($roomTypeId)
@@ -378,8 +459,9 @@ class ReservationController extends BaseController
      */
     public function availabilityCheck()
     {
-        $checkIn   = trim((string) ($this->request->getGet('check_in') ?: date('Y-m-d')));
-        $checkOut  = trim((string) ($this->request->getGet('check_out') ?: date('Y-m-d', strtotime('+1 day'))));
+        $bizToday  = $this->getBusinessDate();
+        $checkIn   = trim((string) ($this->request->getGet('check_in') ?: $bizToday));
+        $checkOut  = trim((string) ($this->request->getGet('check_out') ?: date('Y-m-d', strtotime($bizToday . ' +1 day'))));
         $excludeId = (int) ($this->request->getGet('exclude_id') ?: 0);
 
         if (strtotime($checkOut) <= strtotime($checkIn)) {
@@ -390,7 +472,7 @@ class ReservationController extends BaseController
             'status'       => 'success',
             'check_in'     => $checkIn,
             'check_out'    => $checkOut,
-            'is_today'     => ($checkIn <= date('Y-m-d')),
+            'is_today'     => ($checkIn <= $this->getBusinessDate()),
             'availability' => $this->reservationModel->computeRoomTypeAvailability($checkIn, $checkOut, $excludeId),
         ]);
     }
@@ -536,8 +618,8 @@ class ReservationController extends BaseController
         $pricePerNight = (float) ($resRoom['price_per_night'] ?? 0);
 
         if ($newRoomRateId) {
-            $rate = $this->roomRateModel->find($newRoomRateId);
-            if ($rate && (int) $rate['room_type_id'] === $newRoomTypeId) {
+            $rate = $this->roomRateModel->findRateForRoomType($newRoomRateId, $newRoomTypeId);
+            if ($rate) {
                 $ratePlanId = ! empty($rate['rate_plan_id']) ? (int) $rate['rate_plan_id'] : null;
                 $calc       = $this->reservationModel->calculateStayPrice($rate, $reservation['check_in_date'], $reservation['check_out_date']);
                 $pricePerNight = (float) $calc['avg_per_night'];
@@ -583,15 +665,20 @@ class ReservationController extends BaseController
         $totalAdults   = 0;
         $totalChildren = 0;
 
+        $taxAmount = 0.0;
         foreach ($allRooms as $line) {
             $totalAdults   += (int) ($line['adults'] ?? 1);
             $totalChildren += (int) ($line['children'] ?? 0);
             $lineSub        = round((float) ($line['price_per_night'] ?? 0) * $nights, 2);
+            $isTax          = true;
+            $isSvc          = true;
             $isNett         = false;
 
             if (! empty($line['room_rate_id'])) {
                 $rObj = $this->roomRateModel->find((int) $line['room_rate_id']);
                 if ($rObj) {
+                    $isTax  = array_key_exists('is_taxable', $rObj) ? ((int) $rObj['is_taxable'] === 1) : true;
+                    $isSvc  = array_key_exists('is_serviceable', $rObj) ? ((int) $rObj['is_serviceable'] === 1) : $isTax;
                     $isNett = $this->taxServiceModel->isEffectiveTaxInclusive((int) ($rObj['is_tax_inclusive'] ?? 0) === 1);
                 } else {
                     $isNett = $this->taxServiceModel->isGlobalTaxInclusive();
@@ -600,20 +687,17 @@ class ReservationController extends BaseController
                 $isNett = $this->taxServiceModel->isGlobalTaxInclusive();
             }
 
-            if ($isNett) {
+            if ($isNett || (! $isTax && ! $isSvc)) {
                 $nettSub += $lineSub;
             } else {
                 $taxableSub += $lineSub;
+                $sim         = $this->taxServiceModel->calculateChargeTax($lineSub, 'ROOM', $isTax, false, null, $isSvc);
+                $taxAmount  += (float) ($sim['total_added'] ?? 0.0);
             }
         }
 
-        $taxAmount = 0.0;
-        $taxRate   = 0.0;
-        if ($taxableSub > 0) {
-            $sim       = $this->taxServiceModel->calculateChargeTax($taxableSub, 'ROOM', true, false);
-            $taxAmount = (float) $sim['total_added'];
-            $taxRate   = (float) $sim['tax_rate_pct'];
-        }
+        $taxAmount = round($taxAmount, 2);
+        $taxRate   = $taxableSub > 0 ? round(($taxAmount / $taxableSub) * 100, 2) : 0.0;
 
         $discountPost = $this->request->getPost('discount_amount');
         $discount     = ($discountPost !== null && $discountPost !== '')
@@ -727,7 +811,7 @@ class ReservationController extends BaseController
 
         $this->reservationModel->update($id, [
             'status'          => 'Checked-In',
-            'actual_check_in' => date('Y-m-d H:i:s'),
+            'actual_check_in' => $this->getBusinessTimestamp(),
         ]);
 
         $transitions = [];
@@ -794,7 +878,7 @@ class ReservationController extends BaseController
 
         $this->reservationModel->update($id, [
             'status'           => 'Checked-Out',
-            'actual_check_out' => date('Y-m-d H:i:s'),
+            'actual_check_out' => $this->getBusinessTimestamp(),
         ]);
 
         $branchId    = ! empty($reservation['branch_id']) ? (int) $reservation['branch_id'] : null;

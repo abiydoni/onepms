@@ -131,7 +131,7 @@ $tabDefs = [
                                 <td colspan="12" class="px-4 py-10 text-center text-slate-400"><?= esc(ld('App.cashier_empty_folios')) ?></td>
                             </tr>
                         <?php else: ?>
-                            <?php $todayDate = date('Y-m-d'); ?>
+                            <?php $todayDate = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d'); ?>
                             <?php foreach ($folios as $idx => $f): ?>
                                 <?php
                                 $stBadge = match ($f['status'] ?? '') {
@@ -152,7 +152,9 @@ $tabDefs = [
                                     'OOO' => 'bg-rose-600 text-white',
                                     default => 'bg-slate-600 text-white',
                                 };
-                                $guestName     = trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
+                                $guestName     = ! empty($f['display_guest_name'])
+                                    ? (string) $f['display_guest_name']
+                                    : trim(($f['first_name'] ?? '') . ' ' . ($f['last_name'] ?? '') . (! empty($f['guest_title']) ? ', ' . $f['guest_title'] : ''));
                                 $bal           = (float) ($f['folio_balance'] ?? 0);
                                 $discAmt       = (float) ($f['discount_amount'] ?? 0);
                                 $rateAfterDisc = (float) ($f['rate_after_disc'] ?? 0);

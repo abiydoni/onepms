@@ -385,38 +385,50 @@ $stBadge = match ($reservation['status']) {
             <?= csrf_field() ?>
             <input type="hidden" name="reservation_id" value="<?= (int) $reservation['id'] ?>">
 
-            <?php if (! empty($extraCharges)): ?>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_quick_extra_charge')) ?></label>
-                    <select name="extra_charge_id" id="folio-extra-pick" onchange="folioApplyExtraCharge(this)"
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">
+                    <?= service('request')->getLocale() === 'id' ? 'Charge Item (Master Extra Charge)' : 'Charge Item (Master Extra Charge)' ?> *
+                </label>
+                <?php if (! empty($extraCharges)): ?>
+                    <select name="extra_charge_id" id="folio-extra-pick" data-pms-search="1" required onchange="folioApplyExtraCharge(this)"
                             class="w-full px-3 py-2 bg-indigo-50/60 border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800">
-                        <option value=""><?= esc(ld('App.folio_manual_entry')) ?></option>
+                        <option value=""><?= service('request')->getLocale() === 'id' ? '-- Pilih Charge Item --' : '-- Select Charge Item --' ?></option>
                         <?php foreach ($extraCharges as $ec): ?>
                             <?php
-                            $ecTaxTag = empty($ec['is_taxable'])
-                                ? ld('App.non_taxable_badge')
-                                : ((! empty($ec['is_tax_inclusive']) || ! empty($global_tax_inclusive)) ? 'Nett' : '++');
+                            $ecTaxBadge = \App\Models\TaxServiceModel::formatTaxBadge($ec, ! empty($global_tax_inclusive));
+                            $ecHasTax   = (int) ($ec['is_taxable'] ?? 0) === 1;
+                            $ecHasSvc   = array_key_exists('is_serviceable', $ec) && $ec['is_serviceable'] !== null
+                                ? ((int) $ec['is_serviceable'] === 1)
+                                : $ecHasTax;
                             ?>
                             <option value="<?= (int) $ec['id'] ?>"
                                     data-name="<?= esc($ec['name']) ?>"
                                     data-price="<?= (float) $ec['price'] ?>"
-                                    data-taxable="<?= (int) ($ec['is_taxable'] ?? 0) ?>"
+                                    data-taxable="<?= $ecHasTax ? 1 : 0 ?>"
+                                    data-serviceable="<?= $ecHasSvc ? 1 : 0 ?>"
                                     data-inclusive="<?= (int) ($ec['is_tax_inclusive'] ?? 0) ?>"
                                     data-tx-id="<?= (int) ($ec['transaction_type_id'] ?? 0) ?>"
                                     data-tx-name="<?= esc($ec['tx_name'] ?? '') ?>"
                                     data-category="<?= esc($ec['category'] ?? '') ?>">
-                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?> (<?= esc($ecTaxTag) ?>)<?= ! empty($ec['coa_code']) ? ' · COA ' . esc($ec['coa_code']) : '' ?>
+                                [<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?> (<?= esc($ecTaxBadge['label']) ?>)<?= ! empty($ec['coa_code']) ? ' · COA ' . esc($ec['coa_code']) : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                </div>
-            <?php endif; ?>
+                <?php else: ?>
+                    <div class="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center justify-between gap-2">
+                        <span><?= service('request')->getLocale() === 'id' ? 'Belum ada Master Charge Item aktif.' : 'No active Master Charge Items found.' ?></span>
+                        <a href="<?= base_url('setup/extra-charges') ?>" class="underline font-bold whitespace-nowrap">
+                            <?= service('request')->getLocale() === 'id' ? 'Tambah di Master' : 'Add in Setup' ?>
+                        </a>
+                    </div>
+                <?php endif; ?>
+            </div>
 
             <div class="<?= ! empty($is_multi_folio) ? 'grid grid-cols-2 gap-3' : '' ?>">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_tx_type')) ?> *</label>
                     <input type="hidden" name="transaction_type_id" id="folio-tx-type-hidden" value="">
-                    <select id="folio-tx-type-id" required onchange="document.getElementById('folio-tx-type-hidden').value = this.value"
+                    <select id="folio-tx-type-id" data-pms-search="1" required onchange="document.getElementById('folio-tx-type-hidden').value = this.value"
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed">
                         <option value="">-- Select --</option>
                         <?php foreach ($transactionTypes as $tt): ?>
@@ -453,24 +465,37 @@ $stBadge = match ($reservation['status']) {
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_qty')) ?> *</label>
-                    <input type="number" name="qty" value="1" min="1" required
+                    <input type="number" name="qty" id="folio-charge-qty" value="1" min="1" required oninput="folioUpdateChargePreview()"
                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_unit_price')) ?> *</label>
-                    <input type="number" step="0.01" min="1" name="amount" id="folio-charge-amount" required
-                           class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-right">
+                    <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                        <span><?= esc(ld('App.folio_unit_price')) ?> *</span>
+                        <span class="text-[10px] font-semibold text-slate-400"><i class="cil-lock-locked mr-0.5"></i>Master</span>
+                    </label>
+                    <input type="number" step="0.01" min="1" name="amount" id="folio-charge-amount" required readonly tabindex="-1"
+                           class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-600 text-right cursor-not-allowed">
                 </div>
             </div>
 
-            <div id="folio-tax-wrap" class="space-y-1.5">
-                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
-                    <input type="checkbox" name="apply_tax" id="folio-charge-tax" value="1" class="rounded border-slate-300 text-pms-primary">
-                    <span><?= esc(ld('App.folio_apply_tax')) ?></span>
-                </label>
+            <div id="folio-tax-wrap" class="space-y-2">
                 <div id="folio-charge-nett-hint" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold flex items-center gap-1.5">
                     <i class="cil-check-circle"></i>
                     <span id="folio-charge-nett-text"><?= esc(ld('App.folio_nett_auto_hint')) ?></span>
+                </div>
+                <div id="folio-charge-preview" class="hidden px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-1">
+                    <div class="flex justify-between text-slate-600">
+                        <span>Subtotal</span>
+                        <span id="folio-prev-sub" class="font-mono font-bold">Rp 0</span>
+                    </div>
+                    <div id="folio-prev-tax-row" class="flex justify-between text-amber-700">
+                        <span id="folio-prev-tax-lbl">Tax &amp; Service</span>
+                        <span id="folio-prev-tax" class="font-mono font-bold">+ Rp 0</span>
+                    </div>
+                    <div class="flex justify-between pt-1 border-t border-slate-200 text-slate-900 font-black">
+                        <span>Total Folio</span>
+                        <span id="folio-prev-total" class="font-mono text-pms-primary">Rp 0</span>
+                    </div>
                 </div>
             </div>
 
@@ -614,6 +639,7 @@ $stBadge = match ($reservation['status']) {
     var overallBalance = <?= (float) ($folio_balance > 0 ? $folio_balance : max(0, (float) $reservation['balance_amount'])) ?>;
 
     window.folioSwitchTab = function(activeKey) {
+        window._folioActiveTabKey = activeKey;
         folioKeys.forEach(function(k) {
             var btn = document.getElementById('tab-btn-' + k);
             var cnt = document.getElementById('tab-content-' + k);
@@ -630,62 +656,199 @@ $stBadge = match ($reservation['status']) {
         });
     };
 
+    if (window._folioActiveTabKey && folioKeys.indexOf(window._folioActiveTabKey) !== -1) {
+        window.folioSwitchTab(window._folioActiveTabKey);
+    }
+
+    async function folioFastRefresh(successMsg) {
+        if (typeof window.pmsRefreshCurrentPage === 'function') {
+            await window.pmsRefreshCurrentPage();
+            if (successMsg && typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: successMsg,
+                    showConfirmButton: false,
+                    timer: 1800,
+                    timerProgressBar: true
+                });
+            }
+        } else {
+            window.location.reload();
+        }
+    }
+
+    var folioTaxRules  = <?= json_encode(array_map(static fn ($r) => [
+        'name'             => (string) ($r['name'] ?? ''),
+        'category'         => strtoupper((string) ($r['category'] ?? 'TAX')),
+        'calculation_type' => strtoupper((string) ($r['calculation_type'] ?? 'PERCENTAGE')),
+        'rate'             => (float) ($r['rate'] ?? 0),
+        'is_compound'      => ! empty($r['is_compound']),
+        'applies_to'       => strtoupper((string) ($r['applies_to'] ?? 'ALL')),
+    ], $active_tax_rules ?? [])) ?>;
+    var folioIsId      = <?= service('request')->getLocale() === 'id' ? 'true' : 'false' ?>;
+    var folioGlobalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+
+    function folioMapScope(cat) {
+        var c = (cat || '').toLowerCase();
+        if (c === 'room') return 'ROOM';
+        if (c === 'fnb' || c === 'food' || c === 'restaurant' || c === 'bar' || c === 'minibar') return 'FNB';
+        if (c === 'laundry') return 'LAUNDRY';
+        return 'OTHER';
+    }
+
+    function folioCalcExclusiveTax(subtotal, scope, applyTax, applyService) {
+        var running = subtotal;
+        var added   = 0;
+        var names   = [];
+        (folioTaxRules || []).forEach(function(r) {
+            if (r.applies_to !== 'ALL' && r.applies_to !== scope) return;
+            var isSvcRule = (r.category === 'SERVICE');
+            if (isSvcRule && !applyService) return;
+            if (!isSvcRule && !applyTax) return;
+            var basis = r.is_compound ? running : subtotal;
+            var amt   = r.calculation_type === 'FIXED' ? r.rate : Math.round(basis * (r.rate / 100) * 100) / 100;
+            if (amt > 0) {
+                running += amt;
+                added   += amt;
+                names.push(r.name);
+            }
+        });
+        return { added: Math.round(added * 100) / 100, labels: names };
+    }
+
+    function folioDescribeComponent(hasTax, hasSvc) {
+        if (hasTax && hasSvc) return folioIsId ? 'Pajak & Service' : 'Tax & Service';
+        if (hasTax) return folioIsId ? 'Pajak Saja (tanpa Service)' : 'Tax Only (no Service)';
+        if (hasSvc) return folioIsId ? 'Service Saja (tanpa Pajak)' : 'Service Only (no Tax)';
+        return folioIsId ? 'Bebas Pajak & Service' : 'Non-Taxable';
+    }
+
+    window.folioUpdateChargePreview = function() {
+        var extraSel  = document.getElementById('folio-extra-pick');
+        var qtyEl     = document.getElementById('folio-charge-qty');
+        var amtEl     = document.getElementById('folio-charge-amount');
+        var prevBox   = document.getElementById('folio-charge-preview');
+        var prevSub   = document.getElementById('folio-prev-sub');
+        var prevTaxR  = document.getElementById('folio-prev-tax-row');
+        var prevTaxL  = document.getElementById('folio-prev-tax-lbl');
+        var prevTaxV  = document.getElementById('folio-prev-tax');
+        var prevTot   = document.getElementById('folio-prev-total');
+        if (!prevBox || !amtEl) return;
+
+        var opt       = extraSel && extraSel.selectedIndex >= 0 ? extraSel.options[extraSel.selectedIndex] : null;
+        var hasMaster = !!(opt && opt.value);
+        var qty       = Math.max(1, parseInt((qtyEl && qtyEl.value) || '1', 10));
+        var unit      = parseFloat(amtEl.value || '0');
+        var sub       = Math.round(qty * unit * 100) / 100;
+        if (!hasMaster || sub <= 0) {
+            prevBox.classList.add('hidden');
+            return;
+        }
+
+        var scope     = folioMapScope(opt.getAttribute('data-category'));
+        var hasTax    = (opt.getAttribute('data-taxable') === '1');
+        var hasSvc    = (opt.getAttribute('data-serviceable') === '1');
+        var hasAny    = hasTax || hasSvc;
+        var inclusive = (opt.getAttribute('data-inclusive') === '1') || folioGlobalNett;
+
+        var added  = 0;
+        var taxLbl = 'Tax & Service';
+        if (hasAny && !inclusive) {
+            var calc = folioCalcExclusiveTax(sub, scope, hasTax, hasSvc);
+            added  = calc.added;
+            taxLbl = calc.labels.length ? calc.labels.join(' + ') : (folioDescribeComponent(hasTax, hasSvc) + ' (++)');
+        } else if (hasAny && inclusive) {
+            taxLbl = (folioIsId ? 'Sudah Termasuk ' : 'Included: ') + folioDescribeComponent(hasTax, hasSvc) + ' (Nett)';
+        } else {
+            taxLbl = folioIsId ? 'Bebas Pajak & Service (Non-Tax)' : 'Non-Taxable';
+        }
+
+        var fmt = function(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); };
+        prevSub.textContent  = fmt(sub);
+        prevTaxL.textContent = taxLbl;
+        prevTaxV.textContent = added > 0 ? ('+ ' + fmt(added)) : 'Rp 0';
+        prevTaxR.className   = 'flex justify-between ' + (added > 0 ? 'text-amber-700' : (inclusive && hasAny ? 'text-emerald-700' : 'text-slate-400'));
+        prevTot.textContent  = fmt(sub + added);
+        prevBox.classList.remove('hidden');
+    };
+
     window.folioOpenChargeModal = function() {
         var form = document.getElementById('form-folio-charge');
         if (form) form.reset();
-        var txSel = document.getElementById('folio-tx-type-id');
-        var txHid = document.getElementById('folio-tx-type-hidden');
-        var lockHint = document.getElementById('folio-tx-locked-hint');
-        var taxCb    = document.getElementById('folio-charge-tax');
-        var nettHint = document.getElementById('folio-charge-nett-hint');
-        var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+        var extraSel  = document.getElementById('folio-extra-pick');
+        var txSel     = document.getElementById('folio-tx-type-id');
+        var txHid     = document.getElementById('folio-tx-type-hidden');
+        var lockHint  = document.getElementById('folio-tx-locked-hint');
+        var nettHint  = document.getElementById('folio-charge-nett-hint');
+        var prevBox   = document.getElementById('folio-charge-preview');
+        var saveBtn   = document.getElementById('btn-folio-charge-save');
+        if (extraSel) {
+            extraSel.value = '';
+            if (extraSel.tomselect) extraSel.tomselect.clear(true);
+        }
         if (txSel) {
             txSel.disabled = false;
             txSel.value = '';
+            if (txSel.tomselect) { txSel.tomselect.enable(); txSel.tomselect.clear(true); }
         }
         if (txHid) txHid.value = '';
         if (lockHint) lockHint.classList.add('hidden');
-        if (taxCb) {
-            taxCb.checked = !globalNett;
-            taxCb.disabled = globalNett;
-        }
-        if (nettHint) {
-            nettHint.classList.toggle('hidden', !globalNett);
-        }
+        if (nettHint) nettHint.classList.add('hidden');
+        if (prevBox) prevBox.classList.add('hidden');
+        if (saveBtn) saveBtn.disabled = !extraSel;
         pmsOpenModal('modal-folio-charge');
     };
 
     window.folioApplyExtraCharge = function(sel) {
-        var opt = sel.options[sel.selectedIndex];
-        var txSel = document.getElementById('folio-tx-type-id');
-        var txHid = document.getElementById('folio-tx-type-hidden');
+        var opt      = sel.options[sel.selectedIndex];
+        var txSel    = document.getElementById('folio-tx-type-id');
+        var txHid    = document.getElementById('folio-tx-type-hidden');
         var lockHint = document.getElementById('folio-tx-locked-hint');
-        var taxCb    = document.getElementById('folio-charge-tax');
         var nettHint = document.getElementById('folio-charge-nett-hint');
-        var globalNett = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
+        var nettText = document.getElementById('folio-charge-nett-text');
 
         if (!opt || !opt.value) {
-            // Switched back to Manual Entry -> unlock DEBIT transaction type selector
-            if (txSel) txSel.disabled = false;
-            if (lockHint) lockHint.classList.add('hidden');
-            if (taxCb) {
-                taxCb.checked = !globalNett;
-                taxCb.disabled = globalNett;
+            document.getElementById('folio-charge-desc').value = '';
+            document.getElementById('folio-charge-amount').value = '';
+            if (txSel) {
+                txSel.disabled = false;
+                txSel.value = '';
+                if (txSel.tomselect) { txSel.tomselect.enable(); txSel.tomselect.clear(true); }
             }
-            if (nettHint) nettHint.classList.toggle('hidden', !globalNett);
+            if (txHid) txHid.value = '';
+            if (lockHint) lockHint.classList.add('hidden');
+            if (nettHint) nettHint.classList.add('hidden');
+            folioUpdateChargePreview();
             return;
         }
 
         document.getElementById('folio-charge-desc').value = opt.getAttribute('data-name') || '';
         document.getElementById('folio-charge-amount').value = opt.getAttribute('data-price') || '';
-        var itemTaxable = (opt.getAttribute('data-taxable') === '1');
-        var itemIncl    = (opt.getAttribute('data-inclusive') === '1') || globalNett;
-        if (taxCb) {
-            taxCb.checked  = itemTaxable && !itemIncl;
-            taxCb.disabled = itemIncl;
-        }
+        var itemTax  = (opt.getAttribute('data-taxable') === '1');
+        var itemSvc  = (opt.getAttribute('data-serviceable') === '1');
+        var itemAny  = itemTax || itemSvc;
+        var itemIncl = (opt.getAttribute('data-inclusive') === '1') || folioGlobalNett;
+        var compTxt  = folioDescribeComponent(itemTax, itemSvc);
+
         if (nettHint) {
-            nettHint.classList.toggle('hidden', !itemIncl);
+            if (!itemAny) {
+                nettHint.className = 'px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold flex items-center gap-1.5';
+                if (nettText) nettText.textContent = folioIsId
+                    ? 'Item ini diset Bebas Pajak & Service (Non-Tax) di Master Extra Charge.'
+                    : 'This item is configured as Non-Taxable in Master Extra Charges.';
+            } else if (itemIncl) {
+                nettHint.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold flex items-center gap-1.5';
+                if (nettText) nettText.textContent = folioIsId
+                    ? ('Harga Nett — ' + compTxt + ' sudah termasuk (dipecah ke COA saat Night Audit).')
+                    : ('Nett Price — ' + compTxt + ' included (extracted to COA during Night Audit).');
+            } else {
+                nettHint.className = 'px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold flex items-center gap-1.5';
+                if (nettText) nettText.textContent = folioIsId
+                    ? ('Harga ++ — ' + compTxt + ' otomatis ditambahkan di atas harga item.')
+                    : ('++ Price — ' + compTxt + ' will be automatically added on top.');
+            }
         }
 
         var mappedTxId = opt.getAttribute('data-tx-id') || '';
@@ -693,28 +856,39 @@ $stBadge = match ($reservation['status']) {
             txSel.value = mappedTxId;
             if (txHid) txHid.value = mappedTxId;
             txSel.disabled = true; // Read-only locked to master mapping
+            if (txSel.tomselect) { txSel.tomselect.setValue(mappedTxId, true); txSel.tomselect.disable(); }
             if (lockHint) lockHint.classList.remove('hidden');
         } else if (txSel) {
             var cat = (opt.getAttribute('data-category') || '').toLowerCase();
             var codeMap = { room: 'EXTRA_BED', fnb: 'FNB', laundry: 'LAUNDRY', transport: 'MISC_OTHER', other: 'MISC_OTHER' };
             var desired = codeMap[cat] || '';
+            var matchedVal = '';
             if (desired) {
                 Array.from(txSel.options).forEach(function(o) {
                     if (o.getAttribute('data-code') === desired) {
                         o.selected = true;
+                        matchedVal = o.value;
                         if (txHid) txHid.value = o.value;
                     }
                 });
             }
             txSel.disabled = false;
+            if (txSel.tomselect) {
+                txSel.tomselect.enable();
+                if (matchedVal) txSel.tomselect.setValue(matchedVal, true);
+            }
             if (lockHint) lockHint.classList.add('hidden');
         }
+
+        folioUpdateChargePreview();
     };
 
     window.folioSubmitCharge = async function(e) {
         e.preventDefault();
         var btn = document.getElementById('btn-folio-charge-save');
+        var origHtml = btn.innerHTML;
         btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> ' + (folioIsId ? 'Menyimpan...' : 'Saving...');
         try {
             var resp = await fetch('<?= base_url('front-office/folio/post-charge') ?>', {
                 method: 'POST',
@@ -724,14 +898,16 @@ $stBadge = match ($reservation['status']) {
             var data = await resp.json();
             if (data.status === 'success') {
                 pmsCloseModal('modal-folio-charge');
-                window.location.reload();
+                await folioFastRefresh(data.message);
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
                 btn.disabled = false;
+                btn.innerHTML = origHtml;
             }
         } catch (err) {
             Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
             btn.disabled = false;
+            btn.innerHTML = origHtml;
         }
     };
 
@@ -752,7 +928,9 @@ $stBadge = match ($reservation['status']) {
     window.folioSubmitPayment = async function(e) {
         e.preventDefault();
         var btn = document.getElementById('btn-folio-pay-save');
+        var origHtml = btn.innerHTML;
         btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> ' + (folioIsId ? 'Menyimpan...' : 'Saving...');
         try {
             var resp = await fetch('<?= base_url('front-office/folio/add-payment') ?>', {
                 method: 'POST',
@@ -762,14 +940,16 @@ $stBadge = match ($reservation['status']) {
             var data = await resp.json();
             if (data.status === 'success') {
                 pmsCloseModal('modal-folio-payment');
-                window.location.reload();
+                await folioFastRefresh(data.message);
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
                 btn.disabled = false;
+                btn.innerHTML = origHtml;
             }
         } catch (err) {
             Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
             btn.disabled = false;
+            btn.innerHTML = origHtml;
         }
     };
 
@@ -786,7 +966,9 @@ $stBadge = match ($reservation['status']) {
     window.folioSubmitTransfer = async function(e) {
         e.preventDefault();
         var btn = document.getElementById('btn-folio-transfer-save');
+        var origHtml = btn.innerHTML;
         btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> ' + (folioIsId ? 'Menyimpan...' : 'Saving...');
         try {
             var resp = await fetch('<?= base_url('front-office/folio/transfer-item') ?>', {
                 method: 'POST',
@@ -796,14 +978,16 @@ $stBadge = match ($reservation['status']) {
             var data = await resp.json();
             if (data.status === 'success') {
                 pmsCloseModal('modal-folio-transfer');
-                window.location.reload();
+                await folioFastRefresh(data.message);
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
                 btn.disabled = false;
+                btn.innerHTML = origHtml;
             }
         } catch (err) {
             Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
             btn.disabled = false;
+            btn.innerHTML = origHtml;
         }
     };
 })();
