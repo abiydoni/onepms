@@ -73,15 +73,111 @@ class PosController extends BaseController
             ->findAll();
 
         $menus = $db->table('pms_fnb_menus m')
-            ->select('m.*, c.name AS category_name, c.code AS category_code')
+            ->select('m.*, c.name AS category_name, c.code AS category_code, o.name AS outlet_name, o.code AS outlet_code, o.outlet_type AS outlet_type')
             ->join('pms_fnb_categories c', 'c.id = m.category_id', 'left')
+            ->join('pms_fnb_outlets o', 'o.id = m.outlet_id', 'left')
             ->where('m.deleted_at', null)
             ->where('m.is_active', 1)
             ->where('m.is_available', 1)
+            ->orderBy('o.id', 'ASC')
             ->orderBy('c.sort_order', 'ASC')
             ->orderBy('m.name', 'ASC')
             ->get()
             ->getResultArray();
+
+        $selectedOutlet = null;
+        foreach ($outlets as $o) {
+            if ((int) $o['id'] === $outletId) {
+                $selectedOutlet = $o;
+                break;
+            }
+        }
+
+        // Distinct color themes per outlet_type so Restaurant, Lounge, Bar, Room Service & Others stand out clearly
+        $outletThemes = [
+            'restaurant' => [
+                'card'   => 'bg-emerald-50/75 border-emerald-200 border-l-4 border-l-emerald-500 hover:border-emerald-500 hover:bg-emerald-50',
+                'badge'  => 'bg-emerald-600 text-white',
+                'dot'    => 'bg-emerald-500',
+                'pill'   => 'bg-emerald-50 border-emerald-300 text-emerald-800',
+                'pill_a' => 'bg-emerald-600 border-emerald-600 text-white',
+                'price'  => 'text-emerald-700',
+                'plus'   => 'bg-emerald-100 text-emerald-700',
+                'banner' => 'bg-emerald-50 border-emerald-200 text-emerald-900',
+            ],
+            'lounge' => [
+                'card'   => 'bg-purple-50/75 border-purple-200 border-l-4 border-l-purple-500 hover:border-purple-500 hover:bg-purple-50',
+                'badge'  => 'bg-purple-600 text-white',
+                'dot'    => 'bg-purple-500',
+                'pill'   => 'bg-purple-50 border-purple-300 text-purple-800',
+                'pill_a' => 'bg-purple-600 border-purple-600 text-white',
+                'price'  => 'text-purple-700',
+                'plus'   => 'bg-purple-100 text-purple-700',
+                'banner' => 'bg-purple-50 border-purple-200 text-purple-900',
+            ],
+            'bar' => [
+                'card'   => 'bg-rose-50/75 border-rose-200 border-l-4 border-l-rose-500 hover:border-rose-500 hover:bg-rose-50',
+                'badge'  => 'bg-rose-600 text-white',
+                'dot'    => 'bg-rose-500',
+                'pill'   => 'bg-rose-50 border-rose-300 text-rose-800',
+                'pill_a' => 'bg-rose-600 border-rose-600 text-white',
+                'price'  => 'text-rose-700',
+                'plus'   => 'bg-rose-100 text-rose-700',
+                'banner' => 'bg-rose-50 border-rose-200 text-rose-900',
+            ],
+            'room_service' => [
+                'card'   => 'bg-sky-50/75 border-sky-200 border-l-4 border-l-sky-500 hover:border-sky-500 hover:bg-sky-50',
+                'badge'  => 'bg-sky-600 text-white',
+                'dot'    => 'bg-sky-500',
+                'pill'   => 'bg-sky-50 border-sky-300 text-sky-800',
+                'pill_a' => 'bg-sky-600 border-sky-600 text-white',
+                'price'  => 'text-sky-700',
+                'plus'   => 'bg-sky-100 text-sky-700',
+                'banner' => 'bg-sky-50 border-sky-200 text-sky-900',
+            ],
+            'banquet' => [
+                'card'   => 'bg-indigo-50/75 border-indigo-200 border-l-4 border-l-indigo-500 hover:border-indigo-500 hover:bg-indigo-50',
+                'badge'  => 'bg-indigo-600 text-white',
+                'dot'    => 'bg-indigo-500',
+                'pill'   => 'bg-indigo-50 border-indigo-300 text-indigo-800',
+                'pill_a' => 'bg-indigo-600 border-indigo-600 text-white',
+                'price'  => 'text-indigo-700',
+                'plus'   => 'bg-indigo-100 text-indigo-700',
+                'banner' => 'bg-indigo-50 border-indigo-200 text-indigo-900',
+            ],
+            'other' => [
+                'card'   => 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-500 hover:border-amber-500 hover:bg-amber-50',
+                'badge'  => 'bg-amber-600 text-white',
+                'dot'    => 'bg-amber-500',
+                'pill'   => 'bg-amber-50 border-amber-300 text-amber-800',
+                'pill_a' => 'bg-amber-600 border-amber-600 text-white',
+                'price'  => 'text-amber-700',
+                'plus'   => 'bg-amber-100 text-amber-700',
+                'banner' => 'bg-amber-50 border-amber-200 text-amber-900',
+            ],
+            'all' => [
+                'card'   => 'bg-slate-50/90 border-slate-200 border-l-4 border-l-slate-400 hover:border-slate-500 hover:bg-slate-100/70',
+                'badge'  => 'bg-slate-600 text-white',
+                'dot'    => 'bg-slate-400',
+                'pill'   => 'bg-slate-50 border-slate-300 text-slate-700',
+                'pill_a' => 'bg-slate-700 border-slate-700 text-white',
+                'price'  => 'text-slate-700',
+                'plus'   => 'bg-slate-200 text-slate-700',
+                'banner' => 'bg-slate-50 border-slate-200 text-slate-800',
+            ],
+        ];
+        $outletThemes['cafe'] = $outletThemes['other'];
+        $outletThemes['pool'] = $outletThemes['other'];
+
+        $outletMenuCounts = ['general' => 0];
+        foreach ($menus as $m) {
+            $oid = (int) ($m['outlet_id'] ?? 0);
+            if ($oid > 0) {
+                $outletMenuCounts[$oid] = ($outletMenuCounts[$oid] ?? 0) + 1;
+            } else {
+                $outletMenuCounts['general']++;
+            }
+        }
 
         $taxModel = new TaxServiceModel();
         $taxRules = $taxModel->getActiveRulesForScope('FNB');
@@ -89,6 +185,9 @@ class PosController extends BaseController
         $this->viewData['title']                = ld('App.fnb_pos_order_title');
         $this->viewData['outlets']              = $outlets;
         $this->viewData['selected_outlet_id']   = $outletId;
+        $this->viewData['selected_outlet']      = $selectedOutlet;
+        $this->viewData['outlet_themes']        = $outletThemes;
+        $this->viewData['outlet_menu_counts']   = $outletMenuCounts;
         $this->viewData['selected_table_id']    = $tableId;
         $this->viewData['default_order_type']   = $orderType;
         $this->viewData['tables']               = $tables;

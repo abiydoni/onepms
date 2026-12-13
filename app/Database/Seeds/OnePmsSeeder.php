@@ -1716,23 +1716,24 @@ class OnePmsSeeder extends Seeder
         $ingMap = array_column($this->db->table('pms_fnb_ingredients')->select('id, code')->get()->getResultArray(), 'id', 'code');
 
         // 5. Starter F&B Menus (linked to Outlets, Categories & USALI COAs)
+        $rsId  = $outletMap['OUT-RS'] ?? $restoId;
         $menus = [
-            ['code' => 'MNU-NSG',  'name' => 'Nasi Goreng Nusantara Spesial', 'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 85000,  'cost' => 21000, 'coa' => '42011'],
-            ['code' => 'MNU-STK',  'name' => 'Grilled Sirloin Steak 200g',    'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 185000, 'cost' => 58000, 'coa' => '42011'],
-            ['code' => 'MNU-CLUB', 'name' => 'Hotel Club Sandwich & Fries',   'cat' => 'CAT-APP',  'type' => 'food',     'station' => 'Cold Kitchen', 'price' => 75000,  'cost' => 19500, 'coa' => '42011'],
-            ['code' => 'MNU-SOPB', 'name' => 'Sop Buntut Klasik + Nasi',      'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 135000, 'cost' => 42000, 'coa' => '42011'],
-            ['code' => 'MNU-CAKE', 'name' => 'Belgian Chocolate Lava Cake',   'cat' => 'CAT-DES',  'type' => 'food',     'station' => 'Pastry',       'price' => 62000,  'cost' => 15000, 'coa' => '42011'],
-            ['code' => 'MNU-CAP',  'name' => 'Cappuccino / Caffe Latte',      'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 45000,  'cost' => 9500,  'coa' => '42021'],
-            ['code' => 'MNU-AMRC', 'name' => 'Iced / Hot Americano',          'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 38000,  'cost' => 5200,  'coa' => '42021'],
-            ['code' => 'MNU-ORGJ', 'name' => 'Fresh Squeezed Orange Juice',   'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 48000,  'cost' => 11000, 'coa' => '42021'],
-            ['code' => 'MNU-MOJT', 'name' => 'Virgin Lychee Mint Mojito',     'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 52000,  'cost' => 9000,  'coa' => '42021'],
+            ['code' => 'MNU-NSG',  'name' => 'Nasi Goreng Nusantara Spesial', 'outlet' => $restoId, 'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 85000,  'cost' => 21000, 'coa' => '42011'],
+            ['code' => 'MNU-STK',  'name' => 'Grilled Sirloin Steak 200g',    'outlet' => $restoId, 'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 185000, 'cost' => 58000, 'coa' => '42011'],
+            ['code' => 'MNU-CLUB', 'name' => 'Hotel Club Sandwich & Fries',   'outlet' => $rsId,    'cat' => 'CAT-APP',  'type' => 'food',     'station' => 'Cold Kitchen', 'price' => 75000,  'cost' => 19500, 'coa' => '42012'],
+            ['code' => 'MNU-SOPB', 'name' => 'Sop Buntut Klasik + Nasi',      'outlet' => $restoId, 'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 135000, 'cost' => 42000, 'coa' => '42011'],
+            ['code' => 'MNU-CAKE', 'name' => 'Belgian Chocolate Lava Cake',   'outlet' => $restoId, 'cat' => 'CAT-DES',  'type' => 'food',     'station' => 'Pastry',       'price' => 62000,  'cost' => 15000, 'coa' => '42011'],
+            ['code' => 'MNU-CAP',  'name' => 'Cappuccino / Caffe Latte',      'outlet' => $lngId,   'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 45000,  'cost' => 9500,  'coa' => '42021'],
+            ['code' => 'MNU-AMRC', 'name' => 'Iced / Hot Americano',          'outlet' => $lngId,   'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 38000,  'cost' => 5200,  'coa' => '42021'],
+            ['code' => 'MNU-ORGJ', 'name' => 'Fresh Squeezed Orange Juice',   'outlet' => $lngId,   'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 48000,  'cost' => 11000, 'coa' => '42021'],
+            ['code' => 'MNU-MOJT', 'name' => 'Virgin Lychee Mint Mojito',     'outlet' => $lngId,   'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 52000,  'cost' => 9000,  'coa' => '42021'],
         ];
         foreach ($menus as $mn) {
             if ($this->db->table('pms_fnb_menus')->where('code', $mn['code'])->countAllResults() === 0) {
                 $this->db->table('pms_fnb_menus')->insert([
                     'code'             => $mn['code'],
                     'name'             => $mn['name'],
-                    'outlet_id'        => $restoId,
+                    'outlet_id'        => $mn['outlet'] ?: $restoId,
                     'category_id'      => $catMap[$mn['cat']] ?? null,
                     'item_type'        => $mn['type'],
                     'kitchen_station'  => $mn['station'],

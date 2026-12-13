@@ -1743,4 +1743,9 @@ return [
     'fnb_waste_saved'              => 'Waste berhasil dicatat, stok dikurangi & draft jurnal dibuat.',
     'fnb_waste_title'              => 'Catatan Waste & Spoilage F&B',
     'fnb_waste_today'              => 'Total Waste Hari Ini',
+    'fnb_general_outlet'           => 'Umum (Semua Outlet)',
+    'fnb_outlet_mismatch_title'    => 'Menu Dari Outlet Berbeda',
+    'fnb_outlet_mismatch_msg'      => 'Menu ini milik {menu_outlet}, sedangkan transaksi POS aktif saat ini berada di {active_outlet}. Tetap tambahkan ke keranjang?',
+    'fnb_outlet_mismatch_badge'    => 'Beda Outlet',
+    'fnb_add_anyway'               => 'Tetap Tambahkan',
 ];

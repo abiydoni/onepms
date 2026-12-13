@@ -1727,4 +1727,9 @@ return [
     'fnb_waste_saved'              => 'Waste logged, stock deducted & draft journal generated.',
     'fnb_waste_title'              => 'F&B Waste & Spoilage Log',
     'fnb_waste_today'              => 'Waste Cost Today',
+    'fnb_general_outlet'           => 'General (All Outlets)',
+    'fnb_outlet_mismatch_title'    => 'Different Outlet Menu',
+    'fnb_outlet_mismatch_msg'      => 'This menu belongs to {menu_outlet}, while the active POS order is set to {active_outlet}. Add to cart anyway?',
+    'fnb_outlet_mismatch_badge'    => 'Other Outlet',
+    'fnb_add_anyway'               => 'Add Anyway',
 ];
