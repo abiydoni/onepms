@@ -1613,4 +1613,13 @@ return [
     'hk_gl_post_failed'            => 'Gagal memposting order laundry ke Folio.',
     'hk_gl_posted_folio_ok'        => 'Tagihan laundry tamu berhasil diposting ke Guest Folio & Jurnal.',
     'hk_gl_deleted'                => 'Order laundry tamu berhasil dihapus.',
+    'hk_manage_criteria'           => 'Kelola Kriteria Checklist',
+    'hk_add_criteria'              => 'Tambah Kriteria Inspeksi Baru',
+    'hk_criteria_saved'            => 'Kriteria inspeksi kamar berhasil ditambahkan.',
+    'hk_criteria_deleted'          => 'Kriteria inspeksi kamar berhasil dihapus.',
+    'hk_link_reservation'          => 'Hubungkan ke Reservasi Tamu (Opsional)',
+    'hk_no_reservation_link'       => 'Tidak Terhubung Reservasi / Area Umum',
+    'hk_link_extra_charge'         => 'Hubungkan ke Master Biaya Tambahan',
+    'hk_optional_master_charge'    => 'Opsional — Master Biaya Tambahan',
+    'hk_manage_laundry_tariffs'    => 'Kelola Tarif di Master Biaya Tambahan',
 ];

@@ -1597,4 +1597,13 @@ return [
     'hk_gl_post_failed'            => 'Failed to post laundry order to Folio.',
     'hk_gl_posted_folio_ok'        => 'Guest laundry charge posted to Guest Folio & GL Journal.',
     'hk_gl_deleted'                => 'Guest laundry order deleted.',
+    'hk_manage_criteria'           => 'Manage Checklist Criteria',
+    'hk_add_criteria'              => 'Add New Inspection Criterion',
+    'hk_criteria_saved'            => 'Room inspection criterion added.',
+    'hk_criteria_deleted'          => 'Room inspection criterion deleted.',
+    'hk_link_reservation'          => 'Link to Guest Reservation (Optional)',
+    'hk_no_reservation_link'       => 'No Reservation Link / Public Area',
+    'hk_link_extra_charge'         => 'Link to Master Extra Charge',
+    'hk_optional_master_charge'    => 'Optional — Master Extra Charge',
+    'hk_manage_laundry_tariffs'    => 'Manage Tariffs in Extra Charges Setup',
 ];

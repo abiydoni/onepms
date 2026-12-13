@@ -87,8 +87,14 @@
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <div class="font-bold text-slate-800"><?= esc($o['guest_name']) ?></div>
                             <div class="text-[10px] text-slate-500">
-                                <?= ! empty($o['room_number']) ? 'RM #' . esc($o['room_number']) : 'Walk-In' ?>
-                                <?= ! empty($o['booking_code']) ? ' • ' . esc($o['booking_code']) : '' ?>
+                                <?php if (! empty($o['room_number'])): ?>
+                                    <a href="<?= base_url('housekeeping/status?tab=map&q=' . urlencode((string) $o['room_number'])) ?>" class="font-bold hover:text-pms-primary hover:underline">RM #<?= esc($o['room_number']) ?></a>
+                                <?php else: ?>
+                                    Walk-In
+                                <?php endif; ?>
+                                <?php if (! empty($o['reservation_id'])): ?>
+                                    • <a href="<?= base_url('front-office/reservation/' . (int) $o['reservation_id']) ?>" class="text-pms-primary font-semibold hover:underline"><?= esc($o['booking_code'] ?: ('RES #' . $o['reservation_id'])) ?></a>
+                                <?php endif; ?>
                             </div>
                         </td>
                         <td class="py-2.5 px-3">
@@ -181,34 +187,39 @@
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_service_type') ?></label>
                     <select name="service_type" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                        <?php foreach ($service_types as $st): ?>
-                            <option value="<?= esc($st) ?>"><?= esc($st) ?></option>
+                        <?php foreach ($service_options as $so): ?>
+                            <option value="<?= esc($so['code']) ?>"><?= esc($so['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.date') ?></label>
-                    <input type="date" name="order_date" value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="order_date" value="<?= esc($business_date ?? date('Y-m-d')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_delivery_date') ?></label>
-                    <input type="date" name="delivery_date" value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="delivery_date" value="<?= esc($business_date ?? date('Y-m-d')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
 
-            <!-- Garment Builder -->
+            <!-- Garment Builder (100% live from Master Extra Charges pms_extra_charges -> category='laundry') -->
             <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-slate-700"><?= ld('App.hk_garment_items') ?></span>
-                    <button type="button" onclick="addGlRow('', 1, 35000)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-bold hover:bg-slate-900">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="font-bold text-slate-700"><?= ld('App.hk_garment_items') ?></span>
+                        <a href="<?= base_url('setup/extra-charge') ?>" class="ml-1.5 text-[10px] font-bold text-pms-primary hover:underline">
+                            (<?= ld('App.hk_manage_laundry_tariffs') ?> &rarr;)
+                        </a>
+                    </div>
+                    <button type="button" onclick="addGlRow('', 1, 0)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-bold hover:bg-slate-900">
                         + <?= ld('App.add') ?>
                     </button>
                 </div>
                 <div class="flex flex-wrap gap-1">
-                    <?php foreach ($presets as $pr): ?>
-                        <button type="button" onclick="addGlRow('<?= esc($pr['name'], 'js') ?>', 1, <?= (int) $pr['price'] ?>)"
+                    <?php foreach ($laundry_tariffs as $trf): ?>
+                        <button type="button" onclick="addGlRow('<?= esc($trf['name'], 'js') ?>', 1, <?= (float) $trf['price'] ?>)"
                                 class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] text-slate-600 hover:border-pms-primary">
-                            + <?= esc($pr['name']) ?> (<?= number_format($pr['price'] / 1000, 0) ?>k)
+                            + <?= esc($trf['name']) ?> (Rp <?= number_format((float) $trf['price'], 0, ',', '.') ?>)
                         </button>
                     <?php endforeach; ?>
                 </div>
@@ -218,7 +229,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <label class="inline-flex items-center gap-1.5 font-semibold text-slate-600">
                     <input type="checkbox" name="is_taxable" value="1" checked> Tax (PB1)
                 </label>
@@ -226,8 +237,11 @@
                     <input type="checkbox" name="is_serviceable" value="1" checked> Service Charge
                 </label>
                 <label class="inline-flex items-center gap-1.5 font-semibold text-slate-600">
-                    <input type="checkbox" name="is_tax_inclusive" value="1"> Nett (Inclusive)
+                    <input type="checkbox" name="is_tax_inclusive" value="1" <?= ! empty($global_tax_inclusive) ? 'checked' : '' ?>> Nett (Inclusive)
                 </label>
+                <?php if (! empty($global_tax_inclusive)): ?>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Global Nett ON</span>
+                <?php endif; ?>
                 <label class="inline-flex items-center gap-1.5 font-bold text-emerald-700">
                     <input type="checkbox" name="post_to_folio_now" value="1" checked> <?= ld('App.hk_post_folio_now') ?>
                 </label>
@@ -275,8 +289,9 @@ function recalcGl() {
     }
     document.getElementById('gl-subtotal').textContent = sub.toLocaleString('id-ID');
 }
-// Pre-populate 1 row
-addGlRow('Shirt / Kemeja', 1, 35000);
+// Pre-populate 1 row from first live DB tariff (or empty row)
+const firstDbTariff = <?= json_encode(! empty($laundry_tariffs) ? ['name' => $laundry_tariffs[0]['name'], 'price' => (float) $laundry_tariffs[0]['price']] : ['name' => '', 'price' => 0]) ?>;
+addGlRow(firstDbTariff.name, 1, firstDbTariff.price);
 </script>
 
 <?= $this->endSection() ?>

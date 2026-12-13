@@ -120,7 +120,13 @@
                                 Rp <?= number_format((float) $it['selling_price'], 0, ',', '.') ?>
                             </td>
                             <td class="py-2.5 px-3 text-[11px] font-mono text-slate-500 whitespace-nowrap">
-                                <?= ! empty($it['coa_code']) ? esc($it['coa_code']) : '—' ?>
+                                <?php if (! empty($it['coa_code'])): ?>
+                                    <a href="<?= base_url('accounting/coa-list?q=' . urlencode((string) $it['coa_code'])) ?>" class="text-pms-primary hover:underline font-bold" title="<?= esc($it['coa_name'] ?? '') ?>">
+                                        <?= esc($it['coa_code']) ?>
+                                    </a>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
                             </td>
                         <?php endif; ?>
                         <td class="py-2.5 px-3 text-[11px] text-slate-500"><?= esc($it['location'] ?: '—') ?></td>
@@ -186,8 +192,16 @@
                         <td class="py-2 px-3 text-right font-black"><?= (int) $mv['qty'] ?> <?= esc($mv['unit']) ?></td>
                         <td class="py-2 px-3 text-right font-mono text-[11px] text-slate-500"><?= (int) $mv['stock_before'] ?> &rarr; <b><?= (int) $mv['stock_after'] ?></b></td>
                         <td class="py-2 px-3 text-[11px]">
-                            <?php if (! empty($mv['room_number'])): ?><span class="font-bold">#<?= esc($mv['room_number']) ?></span> <?php endif; ?>
-                            <span class="font-mono text-slate-500"><?= esc($mv['reference_no'] ?: '') ?></span>
+                            <?php if (! empty($mv['room_number'])): ?>
+                                <a href="<?= base_url('housekeeping/status?tab=map&q=' . urlencode((string) $mv['room_number'])) ?>" class="font-bold text-slate-800 hover:text-pms-primary hover:underline">#<?= esc($mv['room_number']) ?></a>
+                            <?php endif; ?>
+                            <?php if (! empty($mv['folio_id']) && ! empty($mv['reservation_id'])): ?>
+                                <a href="<?= base_url('front-office/folio/' . (int) $mv['reservation_id']) ?>" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono font-bold hover:underline">
+                                    <?= esc($mv['reference_no'] ?: ('FOLIO-' . $mv['folio_id'])) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="font-mono text-slate-500"><?= esc($mv['reference_no'] ?: '') ?></span>
+                            <?php endif; ?>
                         </td>
                         <td class="py-2 px-3 text-[11px] text-slate-600"><?= esc($mv['notes'] ?: '—') ?></td>
                         <td class="py-2 px-3 text-[11px] text-slate-500"><?= esc($mv['moved_by_name'] ?: 'System') ?></td>
@@ -248,7 +262,19 @@
                 </div>
             </div>
             <?php if ($category === 'minibar'): ?>
-            <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+            <div class="pt-1 border-t border-slate-100">
+                <label class="block font-bold text-slate-600 mb-1">
+                    <?= ld('App.hk_link_extra_charge') ?>
+                    <a href="<?= base_url('setup/extra-charge') ?>" class="text-[10px] text-pms-primary hover:underline ml-1">(Setup &rarr;)</a>
+                </label>
+                <select name="extra_charge_id" id="inv-ec" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value="">— <?= ld('App.hk_optional_master_charge') ?> —</option>
+                    <?php foreach ($extra_charges ?? [] as $ec): ?>
+                        <option value="<?= (int) $ec['id'] ?>">[<?= esc($ec['code']) ?>] <?= esc($ec['name']) ?> — Rp <?= number_format((float) $ec['price'], 0, ',', '.') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_selling_price') ?> (Rp)</label>
                     <input type="number" name="selling_price" id="inv-sell" value="0" min="0" step="500" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
@@ -263,7 +289,7 @@
                     </select>
                 </div>
             </div>
-            <div class="flex flex-wrap gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <label class="inline-flex items-center gap-1.5 font-semibold text-slate-600">
                     <input type="checkbox" name="is_taxable" id="inv-tax" value="1" checked> Tax (PB1)
                 </label>
@@ -271,8 +297,11 @@
                     <input type="checkbox" name="is_serviceable" id="inv-svc" value="1" checked> Service Charge
                 </label>
                 <label class="inline-flex items-center gap-1.5 font-semibold text-slate-600">
-                    <input type="checkbox" name="is_tax_inclusive" id="inv-inc" value="1"> Nett (Inclusive)
+                    <input type="checkbox" name="is_tax_inclusive" id="inv-inc" value="1" <?= ! empty($global_tax_inclusive) ? 'checked' : '' ?>> Nett (Inclusive)
                 </label>
+                <?php if (! empty($global_tax_inclusive)): ?>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Global Nett ON</span>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
             <div>
@@ -419,9 +448,10 @@ function openCreateInvModal() {
     if (document.getElementById('inv-sell')) {
         document.getElementById('inv-sell').value = 0;
         document.getElementById('inv-coa').value = '';
+        if (document.getElementById('inv-ec')) document.getElementById('inv-ec').value = '';
         document.getElementById('inv-tax').checked = true;
         document.getElementById('inv-svc').checked = true;
-        document.getElementById('inv-inc').checked = false;
+        document.getElementById('inv-inc').checked = <?= ! empty($global_tax_inclusive) ? 'true' : 'false' ?>;
     }
     pmsOpenModal('modal-inv-item');
 }
@@ -441,6 +471,7 @@ function openEditInvModal(it) {
     if (document.getElementById('inv-sell')) {
         document.getElementById('inv-sell').value = it.selling_price || 0;
         document.getElementById('inv-coa').value = it.coa_id || '';
+        if (document.getElementById('inv-ec')) document.getElementById('inv-ec').value = it.extra_charge_id || '';
         document.getElementById('inv-tax').checked = parseInt(it.is_taxable || 0, 10) === 1;
         document.getElementById('inv-svc').checked = parseInt(it.is_serviceable || 0, 10) === 1;
         document.getElementById('inv-inc').checked = parseInt(it.is_tax_inclusive || 0, 10) === 1;

@@ -53,8 +53,9 @@ class InventoryController extends BaseController
         $lowOnly = (int) ($this->request->getGet('low_only') ?: 0) === 1;
 
         $qb = $db->table('pms_hk_inventory_items i')
-            ->select('i.*, c.code AS coa_code, c.name AS coa_name')
+            ->select('i.*, c.code AS coa_code, c.name AS coa_name, ec.code AS ec_code, ec.name AS ec_name')
             ->join('pms_coa c', 'c.id = i.coa_id', 'left')
+            ->join('pms_extra_charges ec', 'ec.id = i.extra_charge_id', 'left')
             ->where('i.deleted_at', null)
             ->where('i.category', $category);
 
@@ -124,18 +125,34 @@ class InventoryController extends BaseController
             ->orderBy('code', 'ASC')
             ->findAll();
 
-        $this->viewData['title']          = $title;
-        $this->viewData['icon']           = $icon;
-        $this->viewData['category']       = $category;
-        $this->viewData['current_route']  = $route;
-        $this->viewData['items']          = $items;
-        $this->viewData['kpi']            = $kpi;
-        $this->viewData['movements']      = $movements;
-        $this->viewData['rooms']          = (new RoomModel())->getDetailedRooms([]);
-        $this->viewData['in_house_rooms'] = $inHouseRooms;
-        $this->viewData['revenue_coas']   = $revenueCoas;
-        $this->viewData['search']         = $search;
-        $this->viewData['low_only']       = $lowOnly;
+        $extraCharges = [];
+        if ($category === 'minibar') {
+            $extraCharges = $db->table('pms_extra_charges')
+                ->select('id, code, name, price, coa_id, is_taxable, is_serviceable, is_tax_inclusive')
+                ->where('deleted_at', null)
+                ->where('is_active', 1)
+                ->whereIn('category', ['fnb', 'other'])
+                ->orderBy('name', 'ASC')
+                ->get()
+                ->getResultArray();
+        }
+
+        $globalTaxInclusive = (new TaxServiceModel())->isGlobalTaxInclusive();
+
+        $this->viewData['title']                = $title;
+        $this->viewData['icon']                 = $icon;
+        $this->viewData['category']             = $category;
+        $this->viewData['current_route']        = $route;
+        $this->viewData['items']                = $items;
+        $this->viewData['kpi']                  = $kpi;
+        $this->viewData['movements']            = $movements;
+        $this->viewData['rooms']                = (new RoomModel())->getDetailedRooms([]);
+        $this->viewData['in_house_rooms']       = $inHouseRooms;
+        $this->viewData['revenue_coas']         = $revenueCoas;
+        $this->viewData['extra_charges']        = $extraCharges;
+        $this->viewData['global_tax_inclusive'] = $globalTaxInclusive;
+        $this->viewData['search']               = $search;
+        $this->viewData['low_only']             = $lowOnly;
 
         return view('housekeeping/inventory', $this->viewData);
     }
@@ -171,6 +188,7 @@ class InventoryController extends BaseController
             'unit_cost'        => max(0, (float) $this->request->getPost('unit_cost')),
             'selling_price'    => max(0, (float) $this->request->getPost('selling_price')),
             'coa_id'           => (int) $this->request->getPost('coa_id') ?: null,
+            'extra_charge_id'  => (int) $this->request->getPost('extra_charge_id') ?: null,
             'is_taxable'       => (int) ($this->request->getPost('is_taxable') ? 1 : 0),
             'is_serviceable'   => (int) ($this->request->getPost('is_serviceable') ? 1 : 0),
             'is_tax_inclusive' => (int) ($this->request->getPost('is_tax_inclusive') ? 1 : 0),
@@ -190,7 +208,7 @@ class InventoryController extends BaseController
                 'reference_no'  => 'OPENING',
                 'notes'         => 'Initial opening stock',
                 'moved_by'      => $uid,
-                'moved_at'      => date('Y-m-d H:i:s'),
+                'moved_at'      => $this->getBusinessTimestamp(),
             ]);
         }
 
@@ -217,6 +235,7 @@ class InventoryController extends BaseController
             'unit_cost'        => max(0, (float) $this->request->getPost('unit_cost')),
             'selling_price'    => max(0, (float) $this->request->getPost('selling_price')),
             'coa_id'           => (int) $this->request->getPost('coa_id') ?: null,
+            'extra_charge_id'  => (int) $this->request->getPost('extra_charge_id') ?: null,
             'is_taxable'       => (int) ($this->request->getPost('is_taxable') ? 1 : 0),
             'is_serviceable'   => (int) ($this->request->getPost('is_serviceable') ? 1 : 0),
             'is_tax_inclusive' => (int) ($this->request->getPost('is_tax_inclusive') ? 1 : 0),
@@ -287,7 +306,7 @@ class InventoryController extends BaseController
             'reference_no'  => $refNo,
             'notes'         => $notes,
             'moved_by'      => $uid,
-            'moved_at'      => date('Y-m-d H:i:s'),
+            'moved_at'      => $this->getBusinessTimestamp(),
         ]);
 
         $db->transComplete();
@@ -363,6 +382,7 @@ class InventoryController extends BaseController
                 'reservation_id'      => $reservationId,
                 'room_id'             => $roomId,
                 'transaction_type_id' => $txRow ? (int) $txRow['id'] : null,
+                'extra_charge_id'     => ! empty($item['extra_charge_id']) ? (int) $item['extra_charge_id'] : null,
                 'coa_id'              => $coaId,
                 'description'         => $desc,
                 'qty'                 => $qty,
@@ -391,7 +411,7 @@ class InventoryController extends BaseController
             'reference_no'   => $folioId ? ('FOLIO-' . $folioId) : 'MINIBAR',
             'notes'          => $notes ?: 'Minibar room consumption',
             'moved_by'       => $uid,
-            'moved_at'       => date('Y-m-d H:i:s'),
+            'moved_at'       => $this->getBusinessTimestamp(),
         ]);
 
         $db->transComplete();

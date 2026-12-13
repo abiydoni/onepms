@@ -106,8 +106,9 @@
                                       onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.hk_confirm_release_block'), 'js') ?>', html: '<b>#<?= esc($b['room_number'], 'js') ?></b> (<?= esc($b['block_type'], 'js') ?>)', icon: 'question', confirmText: '<?= esc(ld('App.yes_proceed'), 'js') ?>' })">
                                     <?= csrf_field() ?>
                                     <select name="restore_code" class="px-2 py-1 border border-slate-200 rounded-lg text-[10px] font-bold bg-white">
-                                        <option value="VD">VD (Dirty)</option>
-                                        <option value="VC">VC (Clean)</option>
+                                        <?php foreach ($restore_statuses ?? [] as $rst): ?>
+                                            <option value="<?= esc($rst['code']) ?>"><?= esc($rst['code']) ?> (<?= esc($rst['name']) ?>)</option>
+                                        <?php endforeach; ?>
                                     </select>
                                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700">
                                         Release

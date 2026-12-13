@@ -304,7 +304,8 @@
                         <td class="font-black text-slate-900 text-sm whitespace-nowrap">
                             <?= esc($r['room_number']) ?>
                             <?php if (! empty($r['open_tasks'])): ?>
-                                <span class="ml-1 px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold" title="Open HK Tasks"><?= (int) $r['open_tasks'] ?>T</span>
+                                <a href="<?= base_url('housekeeping/task-list?q=' . urlencode((string) $r['room_number'])) ?>"
+                                   class="ml-1 px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold hover:bg-amber-200" title="Open HK Tasks"><?= (int) $r['open_tasks'] ?>T</a>
                             <?php endif; ?>
                         </td>
                         <td class="p-0 text-center">

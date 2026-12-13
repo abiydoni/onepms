@@ -22,7 +22,10 @@
 <!-- Par Summary KPI -->
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
     <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-400 uppercase"><?= ld('App.hk_active_rooms_basis') ?></div>
+        <div class="text-[11px] font-bold text-slate-400 uppercase flex items-center justify-between">
+            <span><?= ld('App.hk_active_rooms_basis') ?></span>
+            <a href="<?= base_url('setup/room-master') ?>" class="text-[10px] text-pms-primary hover:underline">Setup &rarr;</a>
+        </div>
         <div class="text-2xl font-black text-slate-800 mt-1"><?= (int) $total_rooms ?> <span class="text-xs font-semibold text-slate-400"><?= ld('App.room_short') ?></span></div>
     </div>
     <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm">

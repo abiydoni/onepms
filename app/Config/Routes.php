@@ -207,8 +207,10 @@ $routes->group('housekeeping', function ($routes) {
     $routes->get('assign-task',                   'Housekeeping\TaskController::assignTask');
     $routes->post('assign-task/bulk',             'Housekeeping\TaskController::bulkAssign');
 
-    $routes->get('room-inspection',               'Housekeeping\TaskController::roomInspection');
-    $routes->post('room-inspection/store',        'Housekeeping\TaskController::storeInspection');
+    $routes->get('room-inspection',                        'Housekeeping\TaskController::roomInspection');
+    $routes->post('room-inspection/store',                 'Housekeeping\TaskController::storeInspection');
+    $routes->post('room-inspection/criteria/store',        'Housekeeping\TaskController::storeCriteria');
+    $routes->post('room-inspection/criteria/delete/(:num)','Housekeeping\TaskController::deleteCriteria/$1');
 
     $routes->get('lost-and-found',                'Housekeeping\TaskController::lostAndFound');
     $routes->post('lost-and-found/store',         'Housekeeping\TaskController::storeLostFound');

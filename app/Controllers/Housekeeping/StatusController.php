@@ -474,11 +474,18 @@ class StatusController extends BaseController
             return ! empty($r['is_active']) && in_array($sc, ['VD', 'VC', 'VR'], true);
         }));
 
+        $restoreStatuses = $this->roomStatusModel
+            ->where('is_active', 1)
+            ->whereIn('code', ['VD', 'VC', 'VR'])
+            ->orderBy('sort_order', 'ASC')
+            ->findAll();
+
         return view('housekeeping/ooo_ooi', array_merge($this->viewData, [
-            'title'          => ld('App.hk_ooo_ooi_title'),
-            'blocks'         => $blocks,
-            'active_status'  => $statusFilter,
-            'eligible_rooms' => $eligibleRooms,
+            'title'            => ld('App.hk_ooo_ooi_title'),
+            'blocks'           => $blocks,
+            'active_status'    => $statusFilter,
+            'eligible_rooms'   => $eligibleRooms,
+            'restore_statuses' => $restoreStatuses,
         ]));
     }
 

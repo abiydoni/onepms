@@ -146,15 +146,20 @@
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_laundry_vendor') ?></label>
-                    <input type="text" name="vendor_name" placeholder="In-House / Vendor Name" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="text" name="vendor_name" list="hk-vendor-list" placeholder="In-House / Vendor" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <datalist id="hk-vendor-list">
+                        <?php foreach ($vendors ?? [] as $vn): ?>
+                            <option value="<?= esc($vn) ?>">
+                        <?php endforeach; ?>
+                    </datalist>
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_sent_date') ?></label>
-                    <input type="date" name="sent_date" value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="sent_date" value="<?= esc($business_date ?? date('Y-m-d')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_est_return') ?></label>
-                    <input type="date" name="expected_return_date" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="expected_return_date" value="<?= date('Y-m-d', strtotime(($business_date ?? date('Y-m-d')) . ' +1 day')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
 

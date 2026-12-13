@@ -8,6 +8,7 @@ use App\Models\HkGuestLaundryModel;
 use App\Models\HkLinenItemModel;
 use App\Models\HkLinenLaundryItemModel;
 use App\Models\HkLinenLaundryModel;
+use App\Models\HkMasterOptionModel;
 use App\Models\JournalEntryModel;
 use App\Models\TaxServiceModel;
 
@@ -17,32 +18,7 @@ class LinenController extends BaseController
     protected HkLinenLaundryModel $batchModel;
     protected HkLinenLaundryItemModel $batchItemModel;
     protected HkGuestLaundryModel $guestLaundryModel;
-
-    public const LINEN_CATEGORIES = [
-        'bed_linen'  => 'Bed Linen',
-        'bath_linen' => 'Bath Linen',
-        'fnb_linen'  => 'F&B / Banquet Linen',
-        'uniform'    => 'Staff Uniform',
-        'other'      => 'Other Linen',
-    ];
-
-    public const GUEST_SERVICE_TYPES = [
-        'Regular',
-        'Express',
-        'Dry Cleaning',
-        'Pressing Only',
-    ];
-
-    public const GARMENT_PRESETS = [
-        ['name' => 'Shirt / Kemeja',          'price' => 35000],
-        ['name' => 'T-Shirt / Kaos',          'price' => 25000],
-        ['name' => 'Trousers / Celana Panjang','price' => 40000],
-        ['name' => 'Jeans',                   'price' => 45000],
-        ['name' => 'Dress / Gaun',            'price' => 65000],
-        ['name' => 'Suit / Jas (2 pcs)',      'price' => 95000],
-        ['name' => 'Jacket / Blazer',         'price' => 60000],
-        ['name' => 'Underwear / Socks',       'price' => 15000],
-    ];
+    protected HkMasterOptionModel $optionModel;
 
     public function __construct()
     {
@@ -50,6 +26,30 @@ class LinenController extends BaseController
         $this->batchModel        = new HkLinenLaundryModel();
         $this->batchItemModel    = new HkLinenLaundryItemModel();
         $this->guestLaundryModel = new HkGuestLaundryModel();
+        $this->optionModel       = new HkMasterOptionModel();
+    }
+
+    /**
+     * Load Linen Categories dynamically from pms_hk_master_options (option_group='linen_category').
+     *
+     * @return array<string, string> code => localized label
+     */
+    private function getLinenCategoryMap(): array
+    {
+        $opts = $this->optionModel->getGroupOptions('linen_category');
+        $map  = [];
+        foreach ($opts as $o) {
+            $map[$o['code']] = $o['label'];
+        }
+        return $map;
+    }
+
+    /**
+     * Load Guest Laundry Service Types dynamically from pms_hk_master_options (option_group='laundry_service').
+     */
+    private function getLaundryServiceOptions(): array
+    {
+        return $this->optionModel->getGroupOptions('laundry_service');
     }
 
     // =========================================================================
@@ -57,11 +57,12 @@ class LinenController extends BaseController
     // =========================================================================
     public function linenStock()
     {
-        $cat    = trim((string) ($this->request->getGet('category') ?: ''));
-        $search = trim((string) ($this->request->getGet('q') ?: ''));
+        $categories = $this->getLinenCategoryMap();
+        $cat        = trim((string) ($this->request->getGet('category') ?: ''));
+        $search     = trim((string) ($this->request->getGet('q') ?: ''));
 
         $qb = $this->linenModel->builder()->where('deleted_at', null);
-        if ($cat !== '' && array_key_exists($cat, self::LINEN_CATEGORIES)) {
+        if ($cat !== '' && array_key_exists($cat, $categories)) {
             $qb->where('category', $cat);
         }
         if ($search !== '') {
@@ -84,7 +85,7 @@ class LinenController extends BaseController
         $this->viewData['title']      = ld('App.hk_linen_stock_title');
         $this->viewData['items']      = $items;
         $this->viewData['kpi']        = $kpi;
-        $this->viewData['categories'] = self::LINEN_CATEGORIES;
+        $this->viewData['categories'] = $categories;
         $this->viewData['category']   = $cat;
         $this->viewData['search']     = $search;
 
@@ -93,6 +94,7 @@ class LinenController extends BaseController
 
     public function storeLinen()
     {
+        $categories = $this->getLinenCategoryMap();
         $code = strtoupper(trim((string) $this->request->getPost('code')));
         $name = trim((string) $this->request->getPost('name'));
         if ($code === '' || $name === '') {
@@ -103,8 +105,8 @@ class LinenController extends BaseController
         }
 
         $cat = trim((string) $this->request->getPost('category')) ?: 'bed_linen';
-        if (! array_key_exists($cat, self::LINEN_CATEGORIES)) {
-            $cat = 'bed_linen';
+        if (! empty($categories) && ! array_key_exists($cat, $categories)) {
+            $cat = array_key_first($categories);
         }
 
         $this->linenModel->insert([
@@ -136,8 +138,9 @@ class LinenController extends BaseController
         if ($name === '') {
             return redirect()->back()->with('error', ld('App.hk_err_code_name_required'));
         }
+        $categories = $this->getLinenCategoryMap();
         $cat = trim((string) $this->request->getPost('category')) ?: $row['category'];
-        if (! array_key_exists($cat, self::LINEN_CATEGORIES)) {
+        if (! empty($categories) && ! array_key_exists($cat, $categories)) {
             $cat = $row['category'];
         }
 
@@ -222,7 +225,7 @@ class LinenController extends BaseController
             $qb->where('b.status', $status);
         }
 
-        $batches = $qb->orderBy('b.id', 'DESC')->limit(150)->get()->getResultArray();
+        $batches  = $qb->orderBy('b.id', 'DESC')->limit(150)->get()->getResultArray();
         $batchIds = array_map('intval', array_column($batches, 'id'));
 
         $itemsByBatch = [];
@@ -238,6 +241,15 @@ class LinenController extends BaseController
             }
         }
 
+        $vendorRows = $db->table('pms_hk_linen_laundry')
+            ->select('DISTINCT vendor_name', false)
+            ->where('deleted_at', null)
+            ->where('vendor_name IS NOT NULL', null, false)
+            ->where('vendor_name !=', '')
+            ->orderBy('vendor_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
         $kpi = [
             'active_batches' => (int) $db->table('pms_hk_linen_laundry')->where('deleted_at', null)->whereIn('status', ['Sent', 'Washing', 'Partial'])->countAllResults(),
             'total_in_wash'  => (int) ($db->table('pms_hk_linen_items')->selectSum('qty_in_laundry')->where('deleted_at', null)->get()->getRowArray()['qty_in_laundry'] ?? 0),
@@ -249,6 +261,8 @@ class LinenController extends BaseController
         $this->viewData['batches']        = $batches;
         $this->viewData['items_by_batch'] = $itemsByBatch;
         $this->viewData['linen_items']    = $this->linenModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
+        $this->viewData['vendors']        = array_column($vendorRows, 'vendor_name');
+        $this->viewData['business_date']  = $this->getBusinessDate();
         $this->viewData['kpi']            = $kpi;
         $this->viewData['status_filter']  = $status;
 
@@ -264,8 +278,8 @@ class LinenController extends BaseController
         $cost        = max(0, (float) $this->request->getPost('laundry_cost'));
         $notes       = trim((string) $this->request->getPost('notes')) ?: null;
 
-        $qtyMap = (array) $this->request->getPost('qty_send'); // [linen_item_id => qty]
-        $lines  = [];
+        $qtyMap    = (array) $this->request->getPost('qty_send');
+        $lines     = [];
         $totalSent = 0;
 
         foreach ($qtyMap as $linenId => $qtyVal) {
@@ -284,7 +298,7 @@ class LinenController extends BaseController
             return redirect()->back()->with('error', ld('App.hk_err_select_linen_qty'));
         }
 
-        $db = \Config\Database::connect();
+        $db      = \Config\Database::connect();
         $prefix  = 'LND-' . date('Ymd') . '-';
         $seq     = (int) $db->table('pms_hk_linen_laundry')->like('batch_no', $prefix, 'after')->countAllResults() + 1;
         $batchNo = $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
@@ -315,7 +329,6 @@ class LinenController extends BaseController
                 'qty_returned'  => 0,
                 'qty_damaged'   => 0,
             ]);
-            // Deduct from dirty first (fallback to clean if dirty < q) and add to in_laundry
             $dirty  = (int) $linen['qty_dirty'];
             $clean  = (int) $linen['qty_clean'];
             $inWash = (int) $linen['qty_in_laundry'];
@@ -333,6 +346,45 @@ class LinenController extends BaseController
             ]);
         }
 
+        // Optional Auto-Journal Vendor Laundry Expense to USALI HK Expense COA vs AP Vendor
+        if ($cost > 0 && $laundryType === 'vendor' && $batchId > 0) {
+            $expCoa = JournalEntryModel::resolveCoaId(['61202', '61201', '61200', '51090']);
+            $apCoa  = JournalEntryModel::resolveCoaId(['21030', '11012']);
+            if ($expCoa && $apCoa) {
+                $uid = (int) (session('pms_user_id') ?? session('user_id') ?? 0) ?: null;
+                $now = $this->getBusinessTimestamp();
+                $jDesc = 'House Linen Laundry [' . $batchNo . '] ' . ($vendorName ?: 'Vendor');
+                $db->table('pms_journal_entries')->insertBatch([
+                    [
+                        'audit_date'     => $sentDate,
+                        'coa_id'         => $expCoa,
+                        'reference_id'   => $batchId,
+                        'reference_type' => 'HK_LINEN_LAUNDRY',
+                        'description'    => $jDesc,
+                        'debit'          => $cost,
+                        'credit'         => 0.00,
+                        'status'         => JournalEntryModel::STATUS_DRAFT,
+                        'created_by'     => $uid,
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ],
+                    [
+                        'audit_date'     => $sentDate,
+                        'coa_id'         => $apCoa,
+                        'reference_id'   => $batchId,
+                        'reference_type' => 'HK_LINEN_LAUNDRY',
+                        'description'    => $jDesc,
+                        'debit'          => 0.00,
+                        'credit'         => $cost,
+                        'status'         => JournalEntryModel::STATUS_DRAFT,
+                        'created_by'     => $uid,
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ],
+                ]);
+            }
+        }
+
         $db->transComplete();
 
         return redirect()->to(base_url('housekeeping/linen-laundry'))->with('success', ld('App.hk_batch_created'));
@@ -345,15 +397,15 @@ class LinenController extends BaseController
             return redirect()->back()->with('error', ld('App.data_not_found'));
         }
 
-        $retMap = (array) $this->request->getPost('qty_returned'); // [batch_item_id => qty]
-        $dmgMap = (array) $this->request->getPost('qty_damaged');  // [batch_item_id => qty]
+        $retMap = (array) $this->request->getPost('qty_returned');
+        $dmgMap = (array) $this->request->getPost('qty_damaged');
 
         $batchItems = $this->batchItemModel->where('laundry_id', $id)->findAll();
         $db = \Config\Database::connect();
         $db->transStart();
 
-        $sumRet = 0;
-        $sumDmg = 0;
+        $sumRet  = 0;
+        $sumDmg  = 0;
         $allDone = true;
 
         foreach ($batchItems as $bi) {
@@ -420,8 +472,8 @@ class LinenController extends BaseController
             $totalRooms = 1;
         }
 
-        $items = $this->linenModel->where('is_active', 1)->orderBy('category', 'ASC')->orderBy('name', 'ASC')->findAll();
-        $rows  = [];
+        $items   = $this->linenModel->where('is_active', 1)->orderBy('category', 'ASC')->orderBy('name', 'ASC')->findAll();
+        $rows    = [];
         $summary = ['total_required' => 0, 'total_active' => 0, 'total_shortage' => 0, 'est_cost' => 0.0, 'below_par_items' => 0];
 
         foreach ($items as $li) {
@@ -457,7 +509,7 @@ class LinenController extends BaseController
         $this->viewData['total_rooms'] = $totalRooms;
         $this->viewData['rows']        = $rows;
         $this->viewData['summary']     = $summary;
-        $this->viewData['categories']  = self::LINEN_CATEGORIES;
+        $this->viewData['categories']  = $this->getLinenCategoryMap();
 
         return view('housekeeping/linen_par_stock', $this->viewData);
     }
@@ -476,7 +528,7 @@ class LinenController extends BaseController
     }
 
     // =========================================================================
-    // 4. GUEST LAUNDRY (housekeeping/guest-laundry) — Integrated with Folio & GL!
+    // 4. GUEST LAUNDRY (housekeeping/guest-laundry) — 100% DB Tariffs from pms_extra_charges + Folio & GL
     // =========================================================================
     public function guestLaundry()
     {
@@ -518,6 +570,18 @@ class LinenController extends BaseController
             ->get()
             ->getResultArray();
 
+        // Pull Guest Laundry garment tariffs 100% live from Master Extra Charges (pms_extra_charges -> category='laundry')
+        $laundryTariffs = $db->table('pms_extra_charges ec')
+            ->select('ec.id, ec.code, ec.name, ec.price, ec.coa_id, ec.is_taxable, ec.is_serviceable, ec.is_tax_inclusive, c.code AS coa_code')
+            ->join('pms_coa c', 'c.id = ec.coa_id', 'left')
+            ->where('ec.deleted_at', null)
+            ->where('ec.is_active', 1)
+            ->where('ec.category', 'laundry')
+            ->orderBy('ec.sort_order', 'ASC')
+            ->orderBy('ec.name', 'ASC')
+            ->get()
+            ->getResultArray();
+
         $today = $this->getBusinessDate();
         $kpi = [
             'active_orders' => (int) $db->table('pms_hk_guest_laundry')->where('deleted_at', null)->whereIn('status', ['Received', 'Washing', 'Ironing', 'Ready'])->countAllResults(),
@@ -526,21 +590,23 @@ class LinenController extends BaseController
             'revenue_today' => (float) ($db->table('pms_hk_guest_laundry')->selectSum('total_amount')->where('deleted_at', null)->where('status !=', 'Cancelled')->where('order_date', $today)->get()->getRowArray()['total_amount'] ?? 0),
         ];
 
-        $this->viewData['title']          = ld('App.hk_guest_laundry_title');
-        $this->viewData['orders']         = $orders;
-        $this->viewData['in_house_rooms'] = $inHouseRooms;
-        $this->viewData['service_types']  = self::GUEST_SERVICE_TYPES;
-        $this->viewData['presets']        = self::GARMENT_PRESETS;
-        $this->viewData['kpi']            = $kpi;
-        $this->viewData['status_filter']  = $status;
-        $this->viewData['search']         = $search;
+        $this->viewData['title']                = ld('App.hk_guest_laundry_title');
+        $this->viewData['orders']               = $orders;
+        $this->viewData['in_house_rooms']       = $inHouseRooms;
+        $this->viewData['service_options']      = $this->getLaundryServiceOptions();
+        $this->viewData['laundry_tariffs']      = $laundryTariffs;
+        $this->viewData['global_tax_inclusive'] = (new TaxServiceModel())->isGlobalTaxInclusive();
+        $this->viewData['business_date']        = $today;
+        $this->viewData['kpi']                  = $kpi;
+        $this->viewData['status_filter']        = $status;
+        $this->viewData['search']               = $search;
 
         return view('housekeeping/guest_laundry', $this->viewData);
     }
 
     public function storeGuestLaundry()
     {
-        $roomPair    = trim((string) $this->request->getPost('in_house_room')); // "res_id:room_id:guest_id:guest_name"
+        $roomPair    = trim((string) $this->request->getPost('in_house_room'));
         $guestName   = trim((string) $this->request->getPost('guest_name'));
         $serviceType = trim((string) $this->request->getPost('service_type')) ?: 'Regular';
         $orderDate   = trim((string) $this->request->getPost('order_date')) ?: $this->getBusinessDate();
@@ -587,9 +653,14 @@ class LinenController extends BaseController
             return redirect()->back()->with('error', ld('App.hk_err_laundry_items_required'));
         }
 
-        $isTax  = (int) ($this->request->getPost('is_taxable') ? 1 : 0);
-        $isSvc  = (int) ($this->request->getPost('is_serviceable') ? 1 : 0);
-        $isNett = (int) ($this->request->getPost('is_tax_inclusive') ? 1 : 0);
+        $allowedServices = array_column($this->getLaundryServiceOptions(), 'code');
+        if (! empty($allowedServices) && ! in_array($serviceType, $allowedServices, true)) {
+            $serviceType = $allowedServices[0];
+        }
+
+        $isTax   = (int) ($this->request->getPost('is_taxable') ? 1 : 0);
+        $isSvc   = (int) ($this->request->getPost('is_serviceable') ? 1 : 0);
+        $isNett  = (int) ($this->request->getPost('is_tax_inclusive') ? 1 : 0);
         $postNow = (int) ($this->request->getPost('post_to_folio_now') ? 1 : 0);
 
         $taxModel = new TaxServiceModel();
@@ -608,7 +679,7 @@ class LinenController extends BaseController
             'room_id'          => $roomId,
             'guest_id'         => $guestId,
             'guest_name'       => $guestName,
-            'service_type'     => in_array($serviceType, self::GUEST_SERVICE_TYPES, true) ? $serviceType : 'Regular',
+            'service_type'     => $serviceType,
             'order_date'       => $orderDate,
             'delivery_date'    => $delivery,
             'items_json'       => json_encode($items),
@@ -695,7 +766,7 @@ class LinenController extends BaseController
             ->get(1)
             ->getRowArray();
 
-        $coaId = JournalEntryModel::resolveCoaId(['43011', '41030']);
+        $coaId    = JournalEntryModel::resolveCoaId(['43011', '41030']);
         $taxModel = new TaxServiceModel();
         $taxRes   = $taxModel->calculateChargeTax(
             (float) $row['subtotal'],

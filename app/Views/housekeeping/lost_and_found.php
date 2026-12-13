@@ -50,8 +50,8 @@
            class="px-3 py-1.5 rounded-xl border border-slate-200 w-52">
     <select name="report_type" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
         <option value=""><?= ld('App.all') ?> <?= ld('App.type') ?></option>
-        <option value="Found" <?= ($filters['report_type'] ?? '') === 'Found' ? 'selected' : '' ?>>Found (Ditemukan)</option>
-        <option value="Lost" <?= ($filters['report_type'] ?? '') === 'Lost' ? 'selected' : '' ?>>Lost (Laporan Hilang)</option>
+        <option value="Found" <?= ($filters['report_type'] ?? '') === 'Found' ? 'selected' : '' ?>>Found</option>
+        <option value="Lost" <?= ($filters['report_type'] ?? '') === 'Lost' ? 'selected' : '' ?>>Lost</option>
     </select>
     <select name="status" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
         <option value=""><?= ld('App.all') ?> <?= ld('App.status') ?></option>
@@ -71,7 +71,7 @@
                 <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                     <th class="py-2.5 px-3"><?= ld('App.hk_report_no') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.hk_item_detail') ?></th>
-                    <th class="py-2.5 px-3"><?= ld('App.hk_location_room') ?></th>
+                    <th class="py-2.5 px-3"><?= ld('App.hk_location_room') ?> &amp; Front Office</th>
                     <th class="py-2.5 px-3"><?= ld('App.hk_found_info') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.hk_storage') ?></th>
                     <th class="py-2.5 px-3 w-28"><?= ld('App.status') ?></th>
@@ -82,6 +82,12 @@
                 <?php if (empty($items)): ?>
                     <tr><td colspan="7" class="text-center py-10 text-slate-400"><?= ld('App.hk_no_lost_found') ?></td></tr>
                 <?php else: ?>
+                    <?php
+                        $catLabelMap = [];
+                        foreach ($categories as $c) {
+                            $catLabelMap[$c['code']] = $c['label'];
+                        }
+                    ?>
                     <?php foreach ($items as $it): ?>
                     <?php
                         $stCls = match ($it['status']) {
@@ -99,14 +105,18 @@
                         </td>
                         <td class="py-2.5 px-3">
                             <div class="font-bold text-slate-800"><?= esc($it['item_name']) ?></div>
-                            <div class="text-[10px] text-slate-400"><?= esc($it['category']) ?><?= ! empty($it['description']) ? ' • ' . esc($it['description']) : '' ?></div>
+                            <div class="text-[10px] text-slate-400"><?= esc($catLabelMap[$it['category']] ?? $it['category']) ?><?= ! empty($it['description']) ? ' • ' . esc($it['description']) : '' ?></div>
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <?php if (! empty($it['room_number'])): ?>
                                 <span class="font-black text-slate-800">#<?= esc($it['room_number']) ?></span>
                             <?php endif; ?>
                             <div class="text-[11px] text-slate-600"><?= esc($it['location_found'] ?: '—') ?></div>
-                            <?php if (! empty($it['guest_name'])): ?>
+                            <?php if (! empty($it['reservation_id'])): ?>
+                                <a href="<?= base_url('front-office/reservation/' . (int) $it['reservation_id']) ?>" class="text-[10px] font-bold text-pms-primary hover:underline">
+                                    <?= esc($it['booking_code'] ?: ('RES #' . $it['reservation_id'])) ?><?= ! empty($it['guest_name']) ? ' • ' . esc($it['guest_name']) : '' ?>
+                                </a>
+                            <?php elseif (! empty($it['guest_name'])): ?>
                                 <div class="text-[10px] text-slate-400"><?= esc($it['guest_name']) ?></div>
                             <?php endif; ?>
                         </td>
@@ -151,7 +161,7 @@
     </div>
 </div>
 
-<!-- Register Lost & Found Modal -->
+<!-- Register Lost & Found Modal (Connected to DB Reservations, Rooms, Floors & Master Categories) -->
 <div id="modal-lf-create" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
@@ -164,14 +174,29 @@
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.type') ?></label>
                     <select name="report_type" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                        <option value="Found">Found (Barang Ditemukan)</option>
-                        <option value="Lost">Lost (Laporan Tamu Hilang)</option>
+                        <option value="Found">Found</option>
+                        <option value="Lost">Lost</option>
                     </select>
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.date') ?></label>
-                    <input type="date" name="found_date" value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="date" name="found_date" value="<?= esc($business_date ?? date('Y-m-d')) ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_link_reservation') ?></label>
+                <select name="reservation_id" id="lf-res-id" onchange="syncLfReservation(this)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <option value="">— <?= ld('App.hk_no_reservation_link') ?> —</option>
+                    <?php foreach ($recent_reservations as $rr): ?>
+                        <?php $gName = trim((string) ($rr['guest_names'] ?: trim(($rr['first_name'] ?? '') . ' ' . ($rr['last_name'] ?? '')))); ?>
+                        <option value="<?= (int) $rr['reservation_id'] ?>"
+                                data-room-id="<?= (int) ($rr['room_id'] ?? 0) ?>"
+                                data-room-no="<?= esc($rr['room_number'] ?? '') ?>"
+                                data-guest="<?= esc($gName) ?>">
+                            [<?= esc($rr['res_status']) ?>] <?= esc($rr['booking_code']) ?> — <?= esc($gName) ?><?= ! empty($rr['room_number']) ? ' (#' . esc($rr['room_number']) . ')' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -182,7 +207,7 @@
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.category') ?></label>
                     <select name="category" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <?php foreach ($categories as $cat): ?>
-                            <option value="<?= esc($cat) ?>"><?= esc($cat) ?></option>
+                            <option value="<?= esc($cat['code']) ?>"><?= esc($cat['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -190,31 +215,36 @@
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.room_short') ?></label>
-                    <select name="room_id" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    <select name="room_id" id="lf-room-id" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <option value="">— Public Area / Non-Room —</option>
                         <?php foreach ($rooms as $r): ?>
-                            <option value="<?= (int) $r['id'] ?>">#<?= esc($r['room_number']) ?></option>
+                            <option value="<?= (int) $r['id'] ?>">#<?= esc($r['room_number']) ?> — <?= esc($r['floor_wing_name'] ?? '') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_location_room') ?></label>
-                    <input type="text" name="location_found" placeholder="Lobby / Room 201 / Restaurant" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="text" name="location_found" id="lf-loc" list="lf-floor-list" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <datalist id="lf-floor-list">
+                        <?php foreach ($floors as $fl): ?>
+                            <option value="<?= esc($fl['name']) ?>">
+                        <?php endforeach; ?>
+                    </datalist>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.guest_name') ?></label>
-                    <input type="text" name="guest_name" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="text" name="guest_name" id="lf-guest-name" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_found_by') ?></label>
-                    <input type="text" name="found_by" value="<?= esc(session('full_name') ?: '') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                    <input type="text" name="found_by" value="<?= esc(session('pms_user_name') ?: session('full_name') ?: '') ?>" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
                 </div>
             </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_storage') ?></label>
-                <input type="text" name="storage_location" value="HK Lost & Found Locker" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                <input type="text" name="storage_location" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
             </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.description') ?></label>
@@ -243,7 +273,7 @@
             </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_claimed_id_no') ?></label>
-                <input type="text" name="claimed_id_no" placeholder="KTP / Passport No." class="w-full px-3 py-2 border border-slate-200 rounded-xl">
+                <input type="text" name="claimed_id_no" placeholder="KTP / Passport" class="w-full px-3 py-2 border border-slate-200 rounded-xl">
             </div>
             <div>
                 <label class="block font-bold text-slate-600 mb-1"><?= ld('App.notes') ?></label>
@@ -258,6 +288,13 @@
 </div>
 
 <script>
+function syncLfReservation(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    if (opt.dataset.roomId) document.getElementById('lf-room-id').value = opt.dataset.roomId;
+    if (opt.dataset.roomNo) document.getElementById('lf-loc').value = 'Room #' + opt.dataset.roomNo;
+    if (opt.dataset.guest)  document.getElementById('lf-guest-name').value = opt.dataset.guest;
+}
 function openClaimModal(id, itemName, reportNo) {
     document.getElementById('lf-claim-title').textContent = '<?= esc(ld('App.hk_lf_handover_btn'), 'js') ?> — ' + reportNo + ' (' + itemName + ')';
     document.getElementById('form-lf-claim').action = '<?= base_url('housekeeping/lost-and-found/claim') ?>/' + id;

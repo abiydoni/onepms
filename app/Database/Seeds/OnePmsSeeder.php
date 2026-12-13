@@ -1467,5 +1467,119 @@ class OnePmsSeeder extends Seeder
                 }
             }
         }
+
+        // 3. HK Master Options (DB-driven lookup: Task Types, L&F Categories, Linen Categories, Guest Laundry Services)
+        if ($this->db->tableExists('pms_hk_master_options')) {
+            $hkOpts = [
+                // Task Types
+                ['task_type', 'Checkout Cleaning',  'Pembersihan Check-Out',   'Checkout Cleaning',  1],
+                ['task_type', 'Stayover Cleaning',  'Pembersihan Stayover',    'Stayover Cleaning',  2],
+                ['task_type', 'Deep Cleaning',      'Deep Cleaning / General', 'Deep Cleaning',      3],
+                ['task_type', 'Turndown Service',   'Turndown Service',        'Turndown Service',   4],
+                ['task_type', 'VIP Setup',          'Setup Kamar VIP',         'VIP Setup',          5],
+                ['task_type', 'Extra Request',      'Permintaan Tambahan Tamu','Extra Request',      6],
+                ['task_type', 'Inspection Rework',  'Perbaikan Ulang Inspeksi','Inspection Rework',  7],
+                // Lost & Found Categories
+                ['lf_category', 'Electronics',         'Elektronik & Gadget',     'Electronics',         1],
+                ['lf_category', 'Clothing & Apparel',  'Pakaian & Aksesoris',     'Clothing & Apparel',  2],
+                ['lf_category', 'Jewelry & Valuables', 'Perhiasan & Barang Berharga','Jewelry & Valuables',3],
+                ['lf_category', 'Documents & Cards',   'Dokumen & Kartu Identitas','Documents & Cards',  4],
+                ['lf_category', 'Bags & Luggage',      'Tas & Koper',             'Bags & Luggage',      5],
+                ['lf_category', 'Personal Items',      'Perlengkapan Pribadi',    'Personal Items',      6],
+                ['lf_category', 'General',             'Umum / Lainnya',          'General',             7],
+                // Linen Categories
+                ['linen_category', 'bed_linen',  'Linen Tempat Tidur (Bed Linen)',  'Bed Linen',          1],
+                ['linen_category', 'bath_linen', 'Linen Kamar Mandi (Bath Linen)',  'Bath Linen',         2],
+                ['linen_category', 'fnb_linen',  'Linen F&B & Banquet',             'F&B / Banquet Linen',3],
+                ['linen_category', 'uniform',    'Seragam Karyawan',                'Staff Uniform',      4],
+                ['linen_category', 'other',      'Linen Lainnya',                   'Other Linen',        5],
+                // Guest Laundry Service Types
+                ['laundry_service', 'Regular',       'Reguler (Cuci & Setrika)',   'Regular',       1],
+                ['laundry_service', 'Express',       'Ekspres (4 Jam Selesai)',    'Express',       2],
+                ['laundry_service', 'Dry Cleaning',  'Dry Cleaning',               'Dry Cleaning',  3],
+                ['laundry_service', 'Pressing Only', 'Setrika Saja (Pressing)',    'Pressing Only', 4],
+            ];
+            foreach ($hkOpts as [$grp, $code, $nid, $nen, $ord]) {
+                $exists = $this->db->table('pms_hk_master_options')
+                    ->where('option_group', $grp)
+                    ->where('code', $code)
+                    ->countAllResults();
+                if ($exists === 0) {
+                    $this->db->table('pms_hk_master_options')->insert([
+                        'option_group' => $grp,
+                        'code'         => $code,
+                        'name_id'      => $nid,
+                        'name_en'      => $nen,
+                        'sort_order'   => $ord,
+                        'is_active'    => 1,
+                        'created_at'   => $now,
+                        'updated_at'   => $now,
+                    ]);
+                }
+            }
+        }
+
+        // 4. HK Room Inspection Criteria (DB-driven weighted checklist)
+        if ($this->db->tableExists('pms_hk_inspection_criteria')) {
+            $criteria = [
+                ['BED_LINEN',        'Tempat Tidur & Kerapian Linen',         'Bed Making & Linen Presentation',   25, 1],
+                ['BATHROOM',         'Kamar Mandi, Sanitasi & Amenities',     'Bathroom Sanitation & Amenities',     25, 2],
+                ['FLOOR_DUSTING',    'Kebersihan Lantai, Kaca & Dusting',     'Floor, Glass & Furniture Dusting',    20, 3],
+                ['MINIBAR_SUPPLIES', 'Kelengkapan Minibar & Guest Supplies',  'Minibar & Guest Supplies Setup',      15, 4],
+                ['EQUIPMENT_SAFETY', 'AC, TV, Lampu & Kunci Keamanan',        'AC, TV, Lighting & Safety Locks',     15, 5],
+            ];
+            foreach ($criteria as [$code, $nid, $nen, $wt, $ord]) {
+                if ($this->db->table('pms_hk_inspection_criteria')->where('code', $code)->countAllResults() === 0) {
+                    $this->db->table('pms_hk_inspection_criteria')->insert([
+                        'code'       => $code,
+                        'name_id'    => $nid,
+                        'name_en'    => $nen,
+                        'weight'     => $wt,
+                        'sort_order' => $ord,
+                        'is_active'  => 1,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            }
+        }
+
+        // 5. Standard Guest Laundry Items in Master Extra Charges (pms_extra_charges -> category='laundry')
+        $txMap = array_column($this->db->table('pms_transaction_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $hasEcServiceable = $this->db->query("SHOW COLUMNS FROM `pms_extra_charges` LIKE 'is_serviceable'")->getNumRows() > 0;
+        $laundryCharges = [
+            ['code' => 'LAU-SHIRT', 'name' => 'Laundry — Shirt / Kemeja',          'price' => 35000, 'sort_order' => 21],
+            ['code' => 'LAU-TSHRT', 'name' => 'Laundry — T-Shirt / Kaos',          'price' => 25000, 'sort_order' => 22],
+            ['code' => 'LAU-TROUS', 'name' => 'Laundry — Trousers / Celana Panjang','price'=> 40000, 'sort_order' => 23],
+            ['code' => 'LAU-JEANS', 'name' => 'Laundry — Jeans',                   'price' => 45000, 'sort_order' => 24],
+            ['code' => 'LAU-DRESS', 'name' => 'Laundry — Dress / Gaun',            'price' => 65000, 'sort_order' => 25],
+            ['code' => 'LAU-SUIT',  'name' => 'Laundry — Suit / Jas (2 pcs)',      'price' => 95000, 'sort_order' => 26],
+            ['code' => 'LAU-JACKT', 'name' => 'Laundry — Jacket / Blazer',         'price' => 60000, 'sort_order' => 27],
+            ['code' => 'LAU-UNDWR', 'name' => 'Laundry — Underwear / Socks',       'price' => 15000, 'sort_order' => 28],
+        ];
+        foreach ($laundryCharges as $lc) {
+            if ($this->db->table('pms_extra_charges')->where('code', $lc['code'])->countAllResults() === 0) {
+                $row = [
+                    'code'                => $lc['code'],
+                    'name'                => $lc['name'],
+                    'category'            => 'laundry',
+                    'price'               => $lc['price'],
+                    'charge_unit'         => 'per_item',
+                    'transaction_type_id' => $txMap['LAUNDRY'] ?? null,
+                    'coa_id'              => $coaMap['43011'] ?? null,
+                    'is_taxable'          => 1,
+                    'is_tax_inclusive'    => 0,
+                    'description'         => 'Tarif standar laundry pakaian tamu (terhubung ke Housekeeping -> Laundry Tamu).',
+                    'sort_order'          => $lc['sort_order'],
+                    'is_active'           => 1,
+                    'created_at'          => $now,
+                    'updated_at'          => $now,
+                ];
+                if ($hasEcServiceable) {
+                    $row['is_serviceable'] = 1;
+                }
+                $this->db->table('pms_extra_charges')->insert($row);
+            }
+        }
     }
 }

@@ -6,6 +6,10 @@
 
 <?= $this->section('header_actions') ?>
 <div class="flex items-center gap-2">
+    <a href="<?= base_url('housekeeping/status?tab=map') ?>"
+       class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
+        <i class="cil-house"></i> <?= ld('App.hk_tab_map') ?>
+    </a>
     <a href="<?= base_url('housekeeping/assign-task') ?>"
        class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
         <i class="cil-task"></i> <?= ld('App.hk_assign_task_title') ?>
@@ -70,13 +74,15 @@
         <option value=""><?= ld('App.all') ?> <?= ld('App.hk_attendant') ?></option>
         <option value="unassigned" <?= ($filters['assigned_to'] ?? '') === 'unassigned' ? 'selected' : '' ?>>— <?= ld('App.hk_unassigned') ?> —</option>
         <?php foreach ($staff as $u): ?>
-            <option value="<?= (int) $u['id'] ?>" <?= (string) ($filters['assigned_to'] ?? '') === (string) $u['id'] ? 'selected' : '' ?>><?= esc($u['full_name']) ?></option>
+            <option value="<?= (int) $u['id'] ?>" <?= (string) ($filters['assigned_to'] ?? '') === (string) $u['id'] ? 'selected' : '' ?>>
+                <?= esc($u['full_name']) ?><?= ! empty($u['role_names']) ? ' (' . esc($u['role_names']) . ')' : '' ?>
+            </option>
         <?php endforeach; ?>
     </select>
     <select name="task_type" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
         <option value=""><?= ld('App.all') ?> <?= ld('App.hk_task_type') ?></option>
-        <?php foreach ($task_types as $tt): ?>
-            <option value="<?= esc($tt) ?>" <?= ($filters['task_type'] ?? '') === $tt ? 'selected' : '' ?>><?= esc($tt) ?></option>
+        <?php foreach ($task_options as $opt): ?>
+            <option value="<?= esc($opt['code']) ?>" <?= ($filters['task_type'] ?? '') === $opt['code'] ? 'selected' : '' ?>><?= esc($opt['label']) ?></option>
         <?php endforeach; ?>
     </select>
     <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-pms-primary text-white text-xs font-bold hover:opacity-90">
@@ -94,6 +100,7 @@
             <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     <th class="py-2.5 px-3"><?= ld('App.room_short') ?></th>
+                    <th class="py-2.5 px-3">Front Office</th>
                     <th class="py-2.5 px-3"><?= ld('App.hk_task_type') ?></th>
                     <th class="py-2.5 px-3 w-24"><?= ld('App.hk_priority') ?></th>
                     <th class="py-2.5 px-3"><?= ld('App.hk_attendant') ?></th>
@@ -106,12 +113,18 @@
             <tbody class="divide-y divide-slate-100 text-xs">
                 <?php if (empty($tasks)): ?>
                     <tr>
-                        <td colspan="8" class="text-center py-10 text-slate-400">
+                        <td colspan="9" class="text-center py-10 text-slate-400">
                             <i class="cil-task text-3xl block mb-1"></i>
                             <?= ld('App.hk_no_tasks') ?>
                         </td>
                     </tr>
                 <?php else: ?>
+                    <?php
+                        $taskLabelMap = [];
+                        foreach ($task_options as $opt) {
+                            $taskLabelMap[$opt['code']] = $opt['label'];
+                        }
+                    ?>
                     <?php foreach ($tasks as $t): ?>
                     <?php
                         $prioCls = match ($t['priority'] ?? 'Normal') {
@@ -125,20 +138,47 @@
                             'In Progress' => 'bg-blue-50 text-blue-700',
                             default       => 'bg-amber-50 text-amber-700',
                         };
+                        $fo = $t['fo_info'] ?? null;
                     ?>
                     <tr class="hover:bg-slate-50/70">
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <div class="flex items-center gap-1.5">
-                                <span class="font-black text-slate-800">#<?= esc($t['room_number'] ?: '—') ?></span>
+                                <a href="<?= base_url('housekeeping/status?tab=map&q=' . urlencode((string) ($t['room_number'] ?? ''))) ?>"
+                                   class="font-black text-slate-800 hover:text-pms-primary hover:underline">#<?= esc($t['room_number'] ?: '—') ?></a>
                                 <?php if (! empty($t['room_status_code'])): ?>
-                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-black text-white" style="background-color: <?= esc($t['room_status_color'] ?: '#64748b') ?>">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-black text-white" style="background-color: <?= esc($t['room_status_hex'] ?? '#64748b') ?>" title="<?= esc($t['room_status_name'] ?? '') ?>">
                                         <?= esc($t['room_status_code']) ?>
                                     </span>
                                 <?php endif; ?>
                             </div>
                             <div class="text-[10px] text-slate-400"><?= esc($t['room_type_name'] ?: ($t['room_type_code'] ?: '')) ?></div>
                         </td>
-                        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap"><?= esc($t['task_type']) ?></td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <?php if ($fo): ?>
+                                <?php
+                                    $foCls = match ($fo['fo_badge']) {
+                                        'DUE_OUT'  => 'bg-rose-100 text-rose-700',
+                                        'EA_TODAY' => 'bg-purple-100 text-purple-700',
+                                        default    => 'bg-sky-100 text-sky-700',
+                                    };
+                                    $foLbl = match ($fo['fo_badge']) {
+                                        'DUE_OUT'  => 'DUE OUT',
+                                        'EA_TODAY' => 'EA TODAY',
+                                        default    => 'IN-HOUSE',
+                                    };
+                                ?>
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-black <?= $foCls ?>"><?= $foLbl ?></span>
+                                <a href="<?= base_url('front-office/reservation/' . (int) $fo['reservation_id']) ?>"
+                                   class="block text-[10.5px] font-bold text-slate-700 hover:text-pms-primary hover:underline mt-0.5">
+                                    <?= esc($fo['guest_name'] ?: $fo['booking_code']) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="text-[10px] text-slate-400">Vacant</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">
+                            <?= esc($taskLabelMap[$t['task_type']] ?? $t['task_type']) ?>
+                        </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $prioCls ?>"><?= esc($t['priority'] ?: 'Normal') ?></span>
                         </td>
@@ -227,8 +267,8 @@
                 <div>
                     <label class="block font-bold text-slate-600 mb-1"><?= ld('App.hk_task_type') ?> *</label>
                     <select name="task_type" id="task-type" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                        <?php foreach ($task_types as $tt): ?>
-                            <option value="<?= esc($tt) ?>"><?= esc($tt) ?></option>
+                        <?php foreach ($task_options as $opt): ?>
+                            <option value="<?= esc($opt['code']) ?>"><?= esc($opt['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -247,7 +287,7 @@
                     <select name="assigned_to" id="task-assigned" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                         <option value="">— <?= ld('App.hk_unassigned') ?> —</option>
                         <?php foreach ($staff as $u): ?>
-                            <option value="<?= (int) $u['id'] ?>"><?= esc($u['full_name']) ?></option>
+                            <option value="<?= (int) $u['id'] ?>"><?= esc($u['full_name']) ?><?= ! empty($u['role_names']) ? ' — ' . esc($u['role_names']) : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -280,7 +320,8 @@ function openCreateTaskModal() {
     document.getElementById('task-room-id').required = true;
     document.getElementById('field-task-status').classList.add('hidden');
     document.getElementById('task-room-id').value = '';
-    document.getElementById('task-type').value = 'Checkout Cleaning';
+    const tt = document.getElementById('task-type');
+    if (tt.options.length > 0) tt.selectedIndex = 0;
     document.getElementById('task-priority').value = 'Normal';
     document.getElementById('task-assigned').value = '';
     document.getElementById('task-notes').value = '';
@@ -292,7 +333,7 @@ function openEditTaskModal(t) {
     document.getElementById('field-task-room').classList.add('hidden');
     document.getElementById('task-room-id').required = false;
     document.getElementById('field-task-status').classList.remove('hidden');
-    document.getElementById('task-type').value = t.task_type || 'Checkout Cleaning';
+    document.getElementById('task-type').value = t.task_type || '';
     document.getElementById('task-priority').value = t.priority || 'Normal';
     document.getElementById('task-assigned').value = t.assigned_to || '';
     document.getElementById('task-status').value = t.status || 'Pending';

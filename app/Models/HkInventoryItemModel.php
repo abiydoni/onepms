@@ -14,7 +14,7 @@ class HkInventoryItemModel extends PmsBaseModel
 
     protected $allowedFields = [
         'code', 'name', 'category', 'unit', 'current_stock', 'min_stock', 'par_stock',
-        'unit_cost', 'selling_price', 'coa_id', 'is_taxable', 'is_serviceable',
+        'unit_cost', 'selling_price', 'coa_id', 'extra_charge_id', 'is_taxable', 'is_serviceable',
         'is_tax_inclusive', 'location', 'notes', 'is_active',
         'created_by', 'updated_by', 'deleted_by',
     ];

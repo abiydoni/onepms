@@ -4,8 +4,10 @@ namespace App\Controllers\Housekeeping;
 
 use App\Controllers\BaseController;
 use App\Models\FloorWingModel;
+use App\Models\HkInspectionCriteriaModel;
 use App\Models\HkInspectionModel;
 use App\Models\HkLostFoundModel;
+use App\Models\HkMasterOptionModel;
 use App\Models\HkTaskModel;
 use App\Models\RoomModel;
 use App\Models\RoomStatusLogModel;
@@ -15,51 +17,157 @@ class TaskController extends BaseController
 {
     protected HkTaskModel $taskModel;
     protected HkInspectionModel $inspectionModel;
+    protected HkInspectionCriteriaModel $criteriaModel;
     protected HkLostFoundModel $lostFoundModel;
+    protected HkMasterOptionModel $optionModel;
     protected RoomModel $roomModel;
     protected RoomStatusModel $roomStatusModel;
 
-    public const TASK_TYPES = [
-        'Checkout Cleaning',
-        'Stayover Cleaning',
-        'Deep Cleaning',
-        'Turndown Service',
-        'VIP Setup',
-        'Extra Request',
-        'Inspection Rework',
-    ];
-
     public const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
-
-    public const LF_CATEGORIES = [
-        'Electronics',
-        'Clothing & Apparel',
-        'Jewelry & Valuables',
-        'Documents & Cards',
-        'Bags & Luggage',
-        'Personal Items',
-        'General',
-    ];
 
     public function __construct()
     {
         $this->taskModel       = new HkTaskModel();
         $this->inspectionModel = new HkInspectionModel();
+        $this->criteriaModel   = new HkInspectionCriteriaModel();
         $this->lostFoundModel  = new HkLostFoundModel();
+        $this->optionModel     = new HkMasterOptionModel();
         $this->roomModel       = new RoomModel();
         $this->roomStatusModel = new RoomStatusModel();
     }
 
+    /**
+     * Resolve CSS hex color from pms_room_statuses.color (supports Tailwind tokens or hex).
+     */
+    public static function resolveStatusHex(?string $colorToken, ?string $statusCode = null): string
+    {
+        $code = strtoupper(trim((string) $statusCode));
+        $byCode = [
+            'VD'  => '#2563eb',
+            'VC'  => '#0ea5e9',
+            'VR'  => '#10b981',
+            'OD'  => '#1e3a8a',
+            'OC'  => '#0284c7',
+            'OR'  => '#f97316',
+            'OOO' => '#ef4444',
+            'OOI' => '#64748b',
+        ];
+        if (isset($byCode[$code])) {
+            return $byCode[$code];
+        }
+        $tok = strtolower(trim((string) $colorToken));
+        if (str_starts_with($tok, '#')) {
+            return $tok;
+        }
+        return match ($tok) {
+            'blue'    => '#2563eb',
+            'sky'     => '#0284c7',
+            'emerald', 'green' => '#10b981',
+            'orange'  => '#f97316',
+            'amber'   => '#d97706',
+            'indigo'  => '#4f46e5',
+            'red', 'rose' => '#ef4444',
+            'purple'  => '#7c3aed',
+            default   => '#64748b',
+        };
+    }
+
+    /**
+     * Load active staff with their real database Role(s) from pms_user_roles & pms_roles.
+     * Housekeeping roles (ehk, hk_spv, housekeeping) are prioritized at the top.
+     */
     private function getStaffUsers(): array
     {
         $db = \Config\Database::connect();
-        return $db->table('pms_users')
-            ->select('id, full_name, username, shift')
-            ->where('deleted_at', null)
-            ->where('is_active', 1)
-            ->orderBy('full_name', 'ASC')
+        $rows = $db->table('pms_users u')
+            ->select("u.id, u.full_name, u.username, u.shift,
+                GROUP_CONCAT(DISTINCT r.name ORDER BY r.id SEPARATOR ', ') AS role_names,
+                GROUP_CONCAT(DISTINCT r.role_key ORDER BY r.id SEPARATOR ',') AS role_keys")
+            ->join('pms_user_roles ur', 'ur.user_id = u.id', 'left')
+            ->join('pms_roles r', 'r.id = ur.role_id AND r.deleted_at IS NULL', 'left')
+            ->where('u.deleted_at', null)
+            ->where('u.is_active', 1)
+            ->groupBy('u.id')
+            ->orderBy('u.full_name', 'ASC')
             ->get()
             ->getResultArray();
+
+        usort($rows, static function ($a, $b) {
+            $aHk = preg_match('/\b(housekeeping|hk_spv|ehk)\b/', (string) ($a['role_keys'] ?? '')) ? 0 : 1;
+            $bHk = preg_match('/\b(housekeeping|hk_spv|ehk)\b/', (string) ($b['role_keys'] ?? '')) ? 0 : 1;
+            if ($aHk !== $bHk) {
+                return $aHk <=> $bHk;
+            }
+            return strcmp((string) $a['full_name'], (string) $b['full_name']);
+        });
+
+        return $rows;
+    }
+
+    /**
+     * Live Front Office room map: In-House (Due-Out / Stayover) & Expected Arrivals Today.
+     */
+    private function getLiveFoRoomMap(): array
+    {
+        $db    = \Config\Database::connect();
+        $today = $this->getBusinessDate();
+        $map   = [];
+
+        // In-House rooms
+        $inHouse = $db->table('pms_reservation_rooms rr')
+            ->select('rr.room_id, rr.guest_names, r.id AS reservation_id, r.booking_code, r.check_in_date, r.check_out_date, r.is_group, r.group_name, g.first_name, g.last_name')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id')
+            ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+            ->where('rr.deleted_at', null)
+            ->where('r.deleted_at', null)
+            ->where('r.status', 'Checked-In')
+            ->where('rr.room_id IS NOT NULL', null, false)
+            ->get()
+            ->getResultArray();
+
+        foreach ($inHouse as $ih) {
+            $rmId = (int) $ih['room_id'];
+            $guest = trim((string) ($ih['guest_names'] ?: trim(($ih['first_name'] ?? '') . ' ' . ($ih['last_name'] ?? ''))));
+            $isDueOut = ((string) $ih['check_out_date'] <= $today);
+            $map[$rmId] = [
+                'fo_badge'       => $isDueOut ? 'DUE_OUT' : 'IN_HOUSE',
+                'reservation_id' => (int) $ih['reservation_id'],
+                'booking_code'   => $ih['booking_code'],
+                'guest_name'     => $guest,
+                'check_out_date' => $ih['check_out_date'],
+            ];
+        }
+
+        // Expected Arrivals Today (pre-assigned rooms)
+        $arrivals = $db->table('pms_reservation_rooms rr')
+            ->select('rr.room_id, rr.guest_names, r.id AS reservation_id, r.booking_code, r.check_in_date, g.first_name, g.last_name')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id')
+            ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+            ->where('rr.deleted_at', null)
+            ->where('r.deleted_at', null)
+            ->where('r.status', 'Reserved')
+            ->where('r.check_in_date <=', $today)
+            ->where('rr.room_id IS NOT NULL', null, false)
+            ->get()
+            ->getResultArray();
+
+        foreach ($arrivals as $ea) {
+            $rmId = (int) $ea['room_id'];
+            if (! isset($map[$rmId])) {
+                $guest = trim((string) ($ea['guest_names'] ?: trim(($ea['first_name'] ?? '') . ' ' . ($ea['last_name'] ?? ''))));
+                $map[$rmId] = [
+                    'fo_badge'       => 'EA_TODAY',
+                    'reservation_id' => (int) $ea['reservation_id'],
+                    'booking_code'   => $ea['booking_code'],
+                    'guest_name'     => $guest,
+                    'check_in_date'  => $ea['check_in_date'],
+                ];
+            } else {
+                $map[$rmId]['has_ea_today'] = true;
+            }
+        }
+
+        return $map;
     }
 
     // =========================================================================
@@ -78,7 +186,7 @@ class TaskController extends BaseController
 
         $qb = $db->table('pms_hk_tasks t')
             ->select('t.*, rm.room_number, rt.code AS room_type_code, rt.name AS room_type_name,
-                rs.code AS room_status_code, rs.color AS room_status_color,
+                rs.code AS room_status_code, rs.name AS room_status_name, rs.color AS room_status_color,
                 u.full_name AS attendant_name, cb.full_name AS created_by_name')
             ->join('pms_rooms rm', 'rm.id = t.room_id', 'left')
             ->join('pms_room_types rt', 'rt.id = rm.room_type_id', 'left')
@@ -119,7 +227,14 @@ class TaskController extends BaseController
             ->get()
             ->getResultArray();
 
-        $today = date('Y-m-d');
+        $foByRoom = $this->getLiveFoRoomMap();
+        foreach ($tasks as &$t) {
+            $t['room_status_hex'] = self::resolveStatusHex($t['room_status_color'] ?? null, $t['room_status_code'] ?? null);
+            $t['fo_info']         = $foByRoom[(int) ($t['room_id'] ?? 0)] ?? null;
+        }
+        unset($t);
+
+        $today = $this->getBusinessDate();
         $kpi = [
             'pending'         => (int) $db->table('pms_hk_tasks')->where('deleted_at', null)->where('status', 'Pending')->countAllResults(),
             'in_progress'     => (int) $db->table('pms_hk_tasks')->where('deleted_at', null)->where('status', 'In Progress')->countAllResults(),
@@ -127,14 +242,16 @@ class TaskController extends BaseController
             'urgent_open'     => (int) $db->table('pms_hk_tasks')->where('deleted_at', null)->whereIn('status', ['Pending', 'In Progress'])->whereIn('priority', ['Urgent', 'High'])->countAllResults(),
         ];
 
-        $this->viewData['title']       = ld('App.hk_task_list_title');
-        $this->viewData['tasks']       = $tasks;
-        $this->viewData['kpi']         = $kpi;
-        $this->viewData['filters']     = $filters;
-        $this->viewData['rooms']       = $this->roomModel->getDetailedRooms([]);
-        $this->viewData['staff']       = $this->getStaffUsers();
-        $this->viewData['task_types']  = self::TASK_TYPES;
-        $this->viewData['priorities']  = self::PRIORITIES;
+        $taskOptions = $this->optionModel->getGroupOptions('task_type');
+
+        $this->viewData['title']        = ld('App.hk_task_list_title');
+        $this->viewData['tasks']        = $tasks;
+        $this->viewData['kpi']          = $kpi;
+        $this->viewData['filters']      = $filters;
+        $this->viewData['rooms']        = $this->roomModel->getDetailedRooms([]);
+        $this->viewData['staff']        = $this->getStaffUsers();
+        $this->viewData['task_options'] = $taskOptions;
+        $this->viewData['priorities']   = self::PRIORITIES;
 
         return view('housekeeping/task_list', $this->viewData);
     }
@@ -188,10 +305,10 @@ class TaskController extends BaseController
         ];
 
         if ($data['status'] === 'In Progress' && empty($task['started_at'])) {
-            $data['started_at'] = date('Y-m-d H:i:s');
+            $data['started_at'] = $this->getBusinessTimestamp();
         }
         if ($data['status'] === 'Completed' && empty($task['completed_at'])) {
-            $data['completed_at'] = date('Y-m-d H:i:s');
+            $data['completed_at'] = $this->getBusinessTimestamp();
         }
 
         $this->taskModel->update($id, $data);
@@ -208,7 +325,7 @@ class TaskController extends BaseController
 
         $this->taskModel->update($id, [
             'status'     => 'In Progress',
-            'started_at' => $task['started_at'] ?: date('Y-m-d H:i:s'),
+            'started_at' => $task['started_at'] ?: $this->getBusinessTimestamp(),
         ]);
 
         return redirect()->back()->with('success', ld('App.hk_task_started'));
@@ -221,14 +338,13 @@ class TaskController extends BaseController
             return redirect()->back()->with('error', ld('App.data_not_found'));
         }
 
-        $now = date('Y-m-d H:i:s');
+        $now = $this->getBusinessTimestamp();
         $this->taskModel->update($id, [
             'status'       => 'Completed',
             'started_at'   => $task['started_at'] ?: $now,
             'completed_at' => $now,
         ]);
 
-        // Optionally promote Dirty room to Clean (VD -> VC, OD -> OC) ready for inspection
         $autoClean = (int) ($this->request->getPost('auto_clean') ?? 1) === 1;
         if ($autoClean && ! empty($task['room_id'])) {
             $db   = \Config\Database::connect();
@@ -241,12 +357,7 @@ class TaskController extends BaseController
 
             if ($room) {
                 $curCode = strtoupper((string) ($room['status_code'] ?? ''));
-                $targetCode = null;
-                if ($curCode === 'VD') {
-                    $targetCode = 'VC';
-                } elseif ($curCode === 'OD') {
-                    $targetCode = 'OC';
-                }
+                $targetCode = $curCode === 'VD' ? 'VC' : ($curCode === 'OD' ? 'OC' : null);
                 if ($targetCode !== null) {
                     $targetSt = $this->roomStatusModel->where('code', $targetCode)->first();
                     if ($targetSt) {
@@ -278,10 +389,11 @@ class TaskController extends BaseController
     // =========================================================================
     public function assignTask()
     {
-        $db = \Config\Database::connect();
-        $floorId = trim((string) ($this->request->getGet('floor_wing_id') ?: ''));
+        $db           = \Config\Database::connect();
+        $floorId      = trim((string) ($this->request->getGet('floor_wing_id') ?: ''));
         $statusFilter = trim((string) ($this->request->getGet('status_group') ?: 'dirty'));
 
+        $foByRoom = $this->getLiveFoRoomMap();
         $allRooms = $this->roomModel->getDetailedRooms([]);
         $rooms = [];
         foreach ($allRooms as $rm) {
@@ -298,6 +410,8 @@ class TaskController extends BaseController
             if ($statusFilter === 'vacant' && ! in_array($code, ['VD', 'VC', 'VR'], true)) {
                 continue;
             }
+            $rm['status_hex'] = self::resolveStatusHex($rm['status_color'] ?? null, $code);
+            $rm['fo_info']    = $foByRoom[(int) $rm['id']] ?? null;
             $rooms[] = $rm;
         }
 
@@ -314,8 +428,8 @@ class TaskController extends BaseController
             $openByRoom[(int) $or['room_id']][] = $or;
         }
 
-        // Attendant workload today
-        $today = date('Y-m-d');
+        // Attendant workload today (Business Date)
+        $today = $this->getBusinessDate();
         $staff = $this->getStaffUsers();
         $wlRows = $db->table('pms_hk_tasks')
             ->select("assigned_to,
@@ -346,8 +460,9 @@ class TaskController extends BaseController
         $this->viewData['floors']        = (new FloorWingModel())->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();
         $this->viewData['floor_wing_id'] = $floorId;
         $this->viewData['status_group']  = $statusFilter;
-        $this->viewData['task_types']    = self::TASK_TYPES;
+        $this->viewData['task_options']  = $this->optionModel->getGroupOptions('task_type');
         $this->viewData['priorities']    = self::PRIORITIES;
+        $this->viewData['business_date'] = $today;
 
         return view('housekeeping/assign_task', $this->viewData);
     }
@@ -385,25 +500,25 @@ class TaskController extends BaseController
     }
 
     // =========================================================================
-    // 3. ROOM INSPECTION (housekeeping/room-inspection)
+    // 3. ROOM INSPECTION (housekeeping/room-inspection) — 100% DB Criteria
     // =========================================================================
     public function roomInspection()
     {
-        $db = \Config\Database::connect();
+        $db           = \Config\Database::connect();
         $resultFilter = trim((string) ($this->request->getGet('result') ?: ''));
         $dateFilter   = trim((string) ($this->request->getGet('date') ?: ''));
 
-        // Rooms currently Clean (VC / OC) waiting for Supervisor Inspection
         $allRooms = $this->roomModel->getDetailedRooms([]);
         $awaitingRooms = [];
-        foreach ($allRooms as $rm) {
+        foreach ($allRooms as &$rm) {
             $code = strtoupper((string) ($rm['status_code'] ?? ''));
+            $rm['status_hex'] = self::resolveStatusHex($rm['status_color'] ?? null, $code);
             if (in_array($code, ['VC', 'OC'], true)) {
                 $awaitingRooms[] = $rm;
             }
         }
+        unset($rm);
 
-        // Last completed task per room (to pre-fill attendant)
         $lastTasks = $db->table('pms_hk_tasks t')
             ->select('t.id, t.room_id, t.assigned_to, t.task_type, t.completed_at, u.full_name AS attendant_name')
             ->join('pms_users u', 'u.id = t.assigned_to', 'left')
@@ -421,7 +536,6 @@ class TaskController extends BaseController
             }
         }
 
-        // Inspection history
         $qb = $db->table('pms_hk_inspections i')
             ->select('i.*, rm.room_number, rt.code AS room_type_code, rt.name AS room_type_name,
                 ins.full_name AS inspector_name, att.full_name AS attendant_name')
@@ -440,7 +554,7 @@ class TaskController extends BaseController
 
         $inspections = $qb->orderBy('i.id', 'DESC')->limit(200)->get()->getResultArray();
 
-        $today = date('Y-m-d');
+        $today = $this->getBusinessDate();
         $kpi = [
             'awaiting'   => count($awaitingRooms),
             'pass_today' => (int) $db->table('pms_hk_inspections')->where('deleted_at', null)->where('result', 'Pass')->where('inspection_date', $today)->countAllResults(),
@@ -448,10 +562,19 @@ class TaskController extends BaseController
             'avg_score'  => (float) ($db->table('pms_hk_inspections')->selectAvg('score')->where('deleted_at', null)->get()->getRowArray()['score'] ?? 0),
         ];
 
+        $criteria = $this->criteriaModel->getActiveCriteria();
+        $statuses = $this->roomStatusModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();
+        $statusMap = [];
+        foreach ($statuses as $st) {
+            $statusMap[strtoupper((string) $st['code'])] = $st['name'];
+        }
+
         $this->viewData['title']             = ld('App.hk_inspection_title');
         $this->viewData['awaiting_rooms']    = $awaitingRooms;
         $this->viewData['last_task_by_room'] = $lastTaskByRoom;
         $this->viewData['inspections']       = $inspections;
+        $this->viewData['criteria']          = $criteria;
+        $this->viewData['status_map']        = $statusMap;
         $this->viewData['kpi']               = $kpi;
         $this->viewData['all_rooms']         = $allRooms;
         $this->viewData['staff']             = $this->getStaffUsers();
@@ -472,23 +595,25 @@ class TaskController extends BaseController
             return redirect()->back()->with('error', ld('App.hk_err_select_rooms'));
         }
 
-        $weights = [
-            'bed_linen'       => 25,
-            'bathroom'        => 25,
-            'floor_dusting'   => 20,
-            'minibar_supplies'=> 15,
-            'equipment_safety'=> 15,
-        ];
+        // Load checklist criteria dynamically from pms_hk_inspection_criteria
+        $criteria    = $this->criteriaModel->getActiveCriteria();
+        $totalWeight = 0;
+        $earned      = 0;
+        $checklist   = [];
+        $checkedIds  = array_map('intval', (array) $this->request->getPost('criteria_ids'));
 
-        $checklist = [];
-        $score = 0;
-        foreach ($weights as $key => $w) {
-            $ok = (int) ($this->request->getPost('chk_' . $key) ?? 0) === 1;
-            $checklist[$key] = $ok;
+        foreach ($criteria as $cr) {
+            $cid = (int) $cr['id'];
+            $w   = max(1, (int) ($cr['weight'] ?? 10));
+            $ok  = in_array($cid, $checkedIds, true);
+            $totalWeight += $w;
             if ($ok) {
-                $score += $w;
+                $earned += $w;
             }
+            $checklist[$cr['code']] = ['label' => $cr['label'], 'weight' => $w, 'passed' => $ok];
         }
+
+        $score = $totalWeight > 0 ? (int) round(($earned / $totalWeight) * 100) : 100;
 
         $postedResult = trim((string) $this->request->getPost('result'));
         $result = in_array($postedResult, ['Pass', 'Fail'], true)
@@ -517,12 +642,7 @@ class TaskController extends BaseController
                 $afterCode = 'OR';
             }
         } else {
-            // Fail -> revert back to Dirty + auto-create High priority rework task
-            if (in_array($beforeCode, ['OC', 'OR'], true)) {
-                $afterCode = 'OD';
-            } else {
-                $afterCode = 'VD';
-            }
+            $afterCode = in_array($beforeCode, ['OC', 'OR'], true) ? 'OD' : 'VD';
         }
 
         $targetStatus = $this->roomStatusModel->where('code', $afterCode)->first();
@@ -566,8 +686,46 @@ class TaskController extends BaseController
         return redirect()->to(base_url('housekeeping/room-inspection'))->with('success', $msg);
     }
 
+    public function storeCriteria()
+    {
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        $nameEn = trim((string) $this->request->getPost('name_en')) ?: $nameId;
+        $weight = max(1, min(100, (int) ($this->request->getPost('weight') ?: 10)));
+
+        if ($nameId === '') {
+            return redirect()->back()->with('error', ld('App.hk_err_code_name_required'));
+        }
+
+        $code = strtoupper(preg_replace('/[^A-Z0-9]+/', '_', strtoupper($nameEn)));
+        $code = trim(substr($code, 0, 32), '_') ?: ('CRIT_' . time());
+        if ($this->criteriaModel->where('code', $code)->first()) {
+            $code = substr($code, 0, 26) . '_' . substr((string) time(), -4);
+        }
+
+        $maxOrder = (int) ($this->criteriaModel->selectMax('sort_order')->first()['sort_order'] ?? 0);
+        $this->criteriaModel->insert([
+            'code'       => $code,
+            'name_id'    => $nameId,
+            'name_en'    => $nameEn,
+            'weight'     => $weight,
+            'sort_order' => $maxOrder + 1,
+            'is_active'  => 1,
+        ]);
+
+        return redirect()->to(base_url('housekeeping/room-inspection'))->with('success', ld('App.hk_criteria_saved'));
+    }
+
+    public function deleteCriteria(int $id)
+    {
+        if (! $this->criteriaModel->find($id)) {
+            return redirect()->back()->with('error', ld('App.data_not_found'));
+        }
+        $this->criteriaModel->delete($id);
+        return redirect()->to(base_url('housekeeping/room-inspection'))->with('success', ld('App.hk_criteria_deleted'));
+    }
+
     // =========================================================================
-    // 4. LOST & FOUND (housekeeping/lost-and-found)
+    // 4. LOST & FOUND (housekeeping/lost-and-found) — Linked to Reservations & Floors
     // =========================================================================
     public function lostAndFound()
     {
@@ -579,8 +737,9 @@ class TaskController extends BaseController
         ];
 
         $qb = $db->table('pms_hk_lost_found lf')
-            ->select('lf.*, rm.room_number, cb.full_name AS created_by_name')
+            ->select('lf.*, rm.room_number, r.booking_code, cb.full_name AS created_by_name')
             ->join('pms_rooms rm', 'rm.id = lf.room_id', 'left')
+            ->join('pms_reservations r', 'r.id = lf.reservation_id', 'left')
             ->join('pms_users cb', 'cb.id = lf.created_by', 'left')
             ->where('lf.deleted_at', null);
 
@@ -597,24 +756,42 @@ class TaskController extends BaseController
                 ->orLike('lf.guest_name', $filters['q'])
                 ->orLike('lf.location_found', $filters['q'])
                 ->orLike('rm.room_number', $filters['q'])
+                ->orLike('r.booking_code', $filters['q'])
             ->groupEnd();
         }
 
         $items = $qb->orderBy('lf.id', 'DESC')->limit(250)->get()->getResultArray();
 
         $kpi = [
-            'stored'   => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('status', 'Stored')->countAllResults(),
-            'claimed'  => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->whereIn('status', ['Claimed', 'Returned'])->countAllResults(),
-            'lost_open'=> (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('report_type', 'Lost')->where('status', 'Stored')->countAllResults(),
-            'disposed' => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('status', 'Disposed')->countAllResults(),
+            'stored'    => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('status', 'Stored')->countAllResults(),
+            'claimed'   => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->whereIn('status', ['Claimed', 'Returned'])->countAllResults(),
+            'lost_open' => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('report_type', 'Lost')->where('status', 'Stored')->countAllResults(),
+            'disposed'  => (int) $db->table('pms_hk_lost_found')->where('deleted_at', null)->where('status', 'Disposed')->countAllResults(),
         ];
 
-        $this->viewData['title']      = ld('App.hk_lost_found_title');
-        $this->viewData['items']      = $items;
-        $this->viewData['kpi']        = $kpi;
-        $this->viewData['filters']    = $filters;
-        $this->viewData['rooms']      = $this->roomModel->getDetailedRooms([]);
-        $this->viewData['categories'] = self::LF_CATEGORIES;
+        // Recent Checked-In / Checked-Out Reservations from DB so L&F connects directly to FO Guest/Reservation
+        $recentReservations = $db->table('pms_reservation_rooms rr')
+            ->select('r.id AS reservation_id, r.booking_code, r.status AS res_status, rr.room_id, rm.room_number, rr.guest_names, g.first_name, g.last_name')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id')
+            ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
+            ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+            ->where('r.deleted_at', null)
+            ->where('rr.deleted_at', null)
+            ->whereIn('r.status', ['Checked-In', 'Checked-Out'])
+            ->orderBy('r.id', 'DESC')
+            ->limit(100)
+            ->get()
+            ->getResultArray();
+
+        $this->viewData['title']               = ld('App.hk_lost_found_title');
+        $this->viewData['items']               = $items;
+        $this->viewData['kpi']                 = $kpi;
+        $this->viewData['filters']             = $filters;
+        $this->viewData['rooms']               = $this->roomModel->getDetailedRooms([]);
+        $this->viewData['floors']              = (new FloorWingModel())->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();
+        $this->viewData['recent_reservations'] = $recentReservations;
+        $this->viewData['categories']          = $this->optionModel->getGroupOptions('lf_category');
+        $this->viewData['business_date']       = $this->getBusinessDate();
 
         return view('housekeeping/lost_and_found', $this->viewData);
     }
@@ -632,9 +809,12 @@ class TaskController extends BaseController
             $reportType = 'Found';
         }
 
-        $prefix = 'LF-' . date('Ymd') . '-';
-        $count  = (int) \Config\Database::connect()->table('pms_hk_lost_found')->like('report_no', $prefix, 'after')->countAllResults() + 1;
+        $prefix   = 'LF-' . date('Ymd') . '-';
+        $count    = (int) \Config\Database::connect()->table('pms_hk_lost_found')->like('report_no', $prefix, 'after')->countAllResults() + 1;
         $reportNo = $prefix . str_pad((string) $count, 3, '0', STR_PAD_LEFT);
+
+        $resId  = (int) $this->request->getPost('reservation_id') ?: null;
+        $roomId = (int) $this->request->getPost('room_id') ?: null;
 
         $this->lostFoundModel->insert([
             'report_no'        => $reportNo,
@@ -643,11 +823,12 @@ class TaskController extends BaseController
             'category'         => trim((string) $this->request->getPost('category')) ?: 'General',
             'description'      => trim((string) $this->request->getPost('description')) ?: null,
             'location_found'   => trim((string) $this->request->getPost('location_found')) ?: null,
-            'room_id'          => (int) $this->request->getPost('room_id') ?: null,
+            'room_id'          => $roomId,
+            'reservation_id'   => $resId,
             'guest_name'       => trim((string) $this->request->getPost('guest_name')) ?: null,
             'found_date'       => $foundDate,
-            'found_by'         => trim((string) $this->request->getPost('found_by')) ?: (string) (session('full_name') ?: ''),
-            'storage_location' => trim((string) $this->request->getPost('storage_location')) ?: 'HK Lost & Found Locker',
+            'found_by'         => trim((string) $this->request->getPost('found_by')) ?: (string) (session('pms_user_name') ?: session('full_name') ?: ''),
+            'storage_location' => trim((string) $this->request->getPost('storage_location')) ?: null,
             'status'           => 'Stored',
         ]);
 
@@ -670,7 +851,7 @@ class TaskController extends BaseController
             'status'         => $row['report_type'] === 'Lost' ? 'Returned' : 'Claimed',
             'claimed_by'     => $claimedBy,
             'claimed_id_no'  => trim((string) $this->request->getPost('claimed_id_no')) ?: null,
-            'claimed_at'     => date('Y-m-d H:i:s'),
+            'claimed_at'     => $this->getBusinessTimestamp(),
             'handover_notes' => trim((string) $this->request->getPost('handover_notes')) ?: null,
         ]);
 
