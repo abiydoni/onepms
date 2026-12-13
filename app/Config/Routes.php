@@ -188,12 +188,63 @@ $routes->group('front-office', function ($routes) {
 // Housekeeping
 // ---------------------------------------------------------------
 $routes->group('housekeeping', function ($routes) {
+    // HK Status & OOO/OOI
     $routes->get('status',                  'Housekeeping\StatusController::index');
     $routes->post('status/update-ajax',     'Housekeeping\StatusController::updateAjax');
     $routes->post('status/bulk-update',     'Housekeeping\StatusController::bulkUpdate');
     $routes->get('ooo-ooi',                 'Housekeeping\StatusController::oooOoi');
     $routes->post('ooo-ooi/store',          'Housekeeping\StatusController::storeBlock');
     $routes->post('ooo-ooi/release/(:num)', 'Housekeeping\StatusController::releaseBlock/$1');
+
+    // HK Tasks, Assignment, Room Inspection & Lost & Found
+    $routes->get('task-list',                     'Housekeeping\TaskController::taskList');
+    $routes->post('task-list/store',              'Housekeeping\TaskController::storeTask');
+    $routes->post('task-list/update/(:num)',      'Housekeeping\TaskController::updateTask/$1');
+    $routes->post('task-list/start/(:num)',       'Housekeeping\TaskController::startTask/$1');
+    $routes->post('task-list/complete/(:num)',    'Housekeeping\TaskController::completeTask/$1');
+    $routes->post('task-list/delete/(:num)',      'Housekeeping\TaskController::deleteTask/$1');
+
+    $routes->get('assign-task',                   'Housekeeping\TaskController::assignTask');
+    $routes->post('assign-task/bulk',             'Housekeeping\TaskController::bulkAssign');
+
+    $routes->get('room-inspection',               'Housekeeping\TaskController::roomInspection');
+    $routes->post('room-inspection/store',        'Housekeeping\TaskController::storeInspection');
+
+    $routes->get('lost-and-found',                'Housekeeping\TaskController::lostAndFound');
+    $routes->post('lost-and-found/store',         'Housekeeping\TaskController::storeLostFound');
+    $routes->post('lost-and-found/claim/(:num)',  'Housekeeping\TaskController::claimLostFound/$1');
+    $routes->post('lost-and-found/dispose/(:num)','Housekeeping\TaskController::disposeLostFound/$1');
+    $routes->post('lost-and-found/delete/(:num)', 'Housekeeping\TaskController::deleteLostFound/$1');
+
+    // HK Inventory (Amenities, Minibar + Folio Charge, Cleaning Supplies)
+    $routes->get('amenities-stock',               'Housekeeping\InventoryController::amenities');
+    $routes->get('minibar-stock',                 'Housekeeping\InventoryController::minibar');
+    $routes->post('minibar-stock/consume',        'Housekeeping\InventoryController::postMinibarConsumption');
+    $routes->get('cleaning-supplies',             'Housekeeping\InventoryController::cleaning');
+    $routes->post('inventory/store',              'Housekeeping\InventoryController::store');
+    $routes->post('inventory/update/(:num)',      'Housekeeping\InventoryController::update/$1');
+    $routes->post('inventory/delete/(:num)',      'Housekeeping\InventoryController::delete/$1');
+    $routes->post('inventory/move',               'Housekeeping\InventoryController::moveStock');
+
+    // Linen Stock, Linen Laundry, Par Stock & Guest Laundry (+ Folio Charge)
+    $routes->get('linen-stock',                   'Housekeeping\LinenController::linenStock');
+    $routes->post('linen-stock/store',            'Housekeeping\LinenController::storeLinen');
+    $routes->post('linen-stock/update/(:num)',    'Housekeeping\LinenController::updateLinen/$1');
+    $routes->post('linen-stock/adjust/(:num)',    'Housekeeping\LinenController::adjustLinen/$1');
+    $routes->post('linen-stock/delete/(:num)',    'Housekeeping\LinenController::deleteLinen/$1');
+
+    $routes->get('linen-laundry',                 'Housekeeping\LinenController::linenLaundry');
+    $routes->post('linen-laundry/store',          'Housekeeping\LinenController::storeLaundryBatch');
+    $routes->post('linen-laundry/receive/(:num)', 'Housekeeping\LinenController::receiveLaundryBatch/$1');
+
+    $routes->get('linen-par-stock',               'Housekeeping\LinenController::linenParStock');
+    $routes->post('linen-par-stock/update/(:num)','Housekeeping\LinenController::updateParTarget/$1');
+
+    $routes->get('guest-laundry',                      'Housekeeping\LinenController::guestLaundry');
+    $routes->post('guest-laundry/store',               'Housekeeping\LinenController::storeGuestLaundry');
+    $routes->post('guest-laundry/status/(:num)',       'Housekeeping\LinenController::updateGuestLaundryStatus/$1');
+    $routes->post('guest-laundry/post-folio/(:num)',   'Housekeeping\LinenController::postGuestLaundryToFolio/$1');
+    $routes->post('guest-laundry/delete/(:num)',       'Housekeeping\LinenController::deleteGuestLaundry/$1');
 });
 
 // ---------------------------------------------------------------
@@ -397,10 +448,6 @@ $routes->group('reports', function ($routes) {
 });
 
 // --- Generated Placeholders ---
-$routes->get('housekeeping/task-list', 'HousekeepingController::taskList');
-$routes->get('housekeeping/assign-task', 'HousekeepingController::assignTask');
-$routes->get('housekeeping/linen-stock', 'HousekeepingController::linenStock');
-$routes->get('housekeeping/linen-laundry', 'HousekeepingController::linenLaundry');
 $routes->get('fnb/pos-order', 'FnbController::posOrder');
 $routes->get('fnb/pos-table', 'FnbController::posTable');
 $routes->get('fnb/pos-history', 'FnbController::posHistory');

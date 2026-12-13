@@ -25,6 +25,7 @@ class OnePmsSeeder extends Seeder
         $this->seedRoomMaster();
         $this->seedAccountingMaster();
         $this->seedCompanyMaster($now);
+        $this->seedHousekeepingMaster($now);
     }
 
     private function seedModules(string $now): void
@@ -1395,5 +1396,76 @@ class OnePmsSeeder extends Seeder
 
         // 12. Default Standard DRR Rows & Formulas (Reports -> Pengaturan DRR)
         (new \App\Models\DrrItemModel())->ensureDefaultTemplate();
+    }
+
+    private function seedHousekeepingMaster(string $now): void
+    {
+        $coaMap = array_column(
+            $this->db->table('pms_coa')->select('id, code')->get()->getResultArray(),
+            'id',
+            'code'
+        );
+
+        // 1. Starter HK Inventory Items (Amenities, Minibar, Cleaning Supplies)
+        if ($this->db->tableExists('pms_hk_inventory_items')) {
+            $invItems = [
+                // Amenities
+                ['code' => 'AMN-DENT', 'name' => 'Dental Kit (Toothbrush & Paste)', 'category' => 'amenities', 'unit' => 'pcs',    'current_stock' => 250, 'min_stock' => 50, 'par_stock' => 300, 'unit_cost' => 3500,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+                ['code' => 'AMN-SOAP', 'name' => 'Bath Soap Bar 30g',               'category' => 'amenities', 'unit' => 'pcs',    'current_stock' => 300, 'min_stock' => 60, 'par_stock' => 350, 'unit_cost' => 2800,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+                ['code' => 'AMN-SHMP', 'name' => 'Shampoo & Conditioner 35ml',      'category' => 'amenities', 'unit' => 'btl',    'current_stock' => 220, 'min_stock' => 50, 'par_stock' => 300, 'unit_cost' => 4500,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+                ['code' => 'AMN-SLIP', 'name' => 'Hotel Bedroom Slipper (Pair)',    'category' => 'amenities', 'unit' => 'pair',   'current_stock' => 180, 'min_stock' => 40, 'par_stock' => 250, 'unit_cost' => 7500,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+                ['code' => 'AMN-SCAP', 'name' => 'Shower Cap & Sanitary Bag',       'category' => 'amenities', 'unit' => 'pcs',    'current_stock' => 240, 'min_stock' => 50, 'par_stock' => 300, 'unit_cost' => 2000,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+                ['code' => 'AMN-WTR',  'name' => 'Complimentary Mineral Water 600ml','category'=> 'amenities', 'unit' => 'btl',    'current_stock' => 360, 'min_stock' => 80, 'par_stock' => 400, 'unit_cost' => 2500,  'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Pantry'],
+                // Minibar (with USALI Minibar Food 42014 & Beverage 42024 COA)
+                ['code' => 'MB-COLA',  'name' => 'Coca-Cola Can 330ml',             'category' => 'minibar',   'unit' => 'can',    'current_stock' => 80,  'min_stock' => 20, 'par_stock' => 100, 'unit_cost' => 7000,  'selling_price' => 35000, 'coa_id' => $coaMap['42024'] ?? ($coaMap['42021'] ?? null), 'location' => 'Minibar Chiller'],
+                ['code' => 'MB-BEER',  'name' => 'Bintang Beer Can 330ml',          'category' => 'minibar',   'unit' => 'can',    'current_stock' => 60,  'min_stock' => 15, 'par_stock' => 80,  'unit_cost' => 18000, 'selling_price' => 65000, 'coa_id' => $coaMap['42024'] ?? ($coaMap['42021'] ?? null), 'location' => 'Minibar Chiller'],
+                ['code' => 'MB-JUICE', 'name' => 'Orange Juice Pack 250ml',         'category' => 'minibar',   'unit' => 'pack',   'current_stock' => 70,  'min_stock' => 20, 'par_stock' => 90,  'unit_cost' => 8500,  'selling_price' => 38000, 'coa_id' => $coaMap['42024'] ?? ($coaMap['42021'] ?? null), 'location' => 'Minibar Chiller'],
+                ['code' => 'MB-CHIPS', 'name' => 'Pringles Original 107g',          'category' => 'minibar',   'unit' => 'tube',   'current_stock' => 45,  'min_stock' => 12, 'par_stock' => 60,  'unit_cost' => 22000, 'selling_price' => 55000, 'coa_id' => $coaMap['42014'] ?? ($coaMap['42011'] ?? null), 'location' => 'Minibar Store'],
+                ['code' => 'MB-NUTS',  'name' => 'Roasted Cashew Nuts 80g',         'category' => 'minibar',   'unit' => 'pack',   'current_stock' => 50,  'min_stock' => 15, 'par_stock' => 60,  'unit_cost' => 19000, 'selling_price' => 48000, 'coa_id' => $coaMap['42014'] ?? ($coaMap['42011'] ?? null), 'location' => 'Minibar Store'],
+                // Cleaning Supplies
+                ['code' => 'CLN-MPC',  'name' => 'Multi-Purpose Cleaner 5L',        'category' => 'cleaning',  'unit' => 'gallon', 'current_stock' => 18,  'min_stock' => 5,  'par_stock' => 25,  'unit_cost' => 85000, 'selling_price' => 0,     'coa_id' => null, 'location' => 'Chemical Room'],
+                ['code' => 'CLN-GLS',  'name' => 'Glass & Mirror Cleaner 5L',       'category' => 'cleaning',  'unit' => 'gallon', 'current_stock' => 14,  'min_stock' => 4,  'par_stock' => 20,  'unit_cost' => 75000, 'selling_price' => 0,     'coa_id' => null, 'location' => 'Chemical Room'],
+                ['code' => 'CLN-TBC',  'name' => 'Toilet Bowl Disinfectant 5L',     'category' => 'cleaning',  'unit' => 'gallon', 'current_stock' => 16,  'min_stock' => 5,  'par_stock' => 24,  'unit_cost' => 92000, 'selling_price' => 0,     'coa_id' => null, 'location' => 'Chemical Room'],
+                ['code' => 'CLN-MFR',  'name' => 'Microfiber Cleaning Cloth',       'category' => 'cleaning',  'unit' => 'pcs',    'current_stock' => 60,  'min_stock' => 20, 'par_stock' => 80,  'unit_cost' => 12000, 'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Equipment'],
+                ['code' => 'CLN-BAG',  'name' => 'Trash Bag Roll (Black 60x80)',    'category' => 'cleaning',  'unit' => 'roll',   'current_stock' => 35,  'min_stock' => 10, 'par_stock' => 50,  'unit_cost' => 24000, 'selling_price' => 0,     'coa_id' => null, 'location' => 'HK Store Lt. 1'],
+            ];
+
+            foreach ($invItems as $it) {
+                if ($this->db->table('pms_hk_inventory_items')->where('code', $it['code'])->countAllResults() === 0) {
+                    $this->db->table('pms_hk_inventory_items')->insert(array_merge($it, [
+                        'is_taxable'       => $it['category'] === 'minibar' ? 1 : 0,
+                        'is_serviceable'   => $it['category'] === 'minibar' ? 1 : 0,
+                        'is_tax_inclusive' => 0,
+                        'is_active'        => 1,
+                        'created_at'       => $now,
+                        'updated_at'       => $now,
+                    ]));
+                }
+            }
+        }
+
+        // 2. Starter Linen Items & Par Stock
+        if ($this->db->tableExists('pms_hk_linen_items')) {
+            $linenItems = [
+                ['code' => 'LIN-SHT-K', 'name' => 'Flat Sheet King (280x280 TC300)', 'category' => 'bed_linen',  'unit' => 'pcs', 'par_per_room' => 2.00, 'target_par_level' => 3.0, 'qty_clean' => 80,  'qty_dirty' => 15, 'qty_in_laundry' => 10, 'qty_damaged' => 2, 'unit_cost' => 185000],
+                ['code' => 'LIN-SHT-T', 'name' => 'Flat Sheet Twin (180x280 TC300)', 'category' => 'bed_linen',  'unit' => 'pcs', 'par_per_room' => 2.00, 'target_par_level' => 3.0, 'qty_clean' => 90,  'qty_dirty' => 12, 'qty_in_laundry' => 8,  'qty_damaged' => 1, 'unit_cost' => 135000],
+                ['code' => 'LIN-DUV-K', 'name' => 'Duvet Cover King (TC300)',        'category' => 'bed_linen',  'unit' => 'pcs', 'par_per_room' => 1.00, 'target_par_level' => 3.0, 'qty_clean' => 45,  'qty_dirty' => 8,  'qty_in_laundry' => 6,  'qty_damaged' => 1, 'unit_cost' => 260000],
+                ['code' => 'LIN-PIL',   'name' => 'Pillow Case Standard (50x70)',    'category' => 'bed_linen',  'unit' => 'pcs', 'par_per_room' => 4.00, 'target_par_level' => 3.0, 'qty_clean' => 180, 'qty_dirty' => 30, 'qty_in_laundry' => 20, 'qty_damaged' => 4, 'unit_cost' => 42000],
+                ['code' => 'LIN-BTWL',  'name' => 'Bath Towel 550 GSM (70x140)',     'category' => 'bath_linen', 'unit' => 'pcs', 'par_per_room' => 2.00, 'target_par_level' => 4.0, 'qty_clean' => 120, 'qty_dirty' => 25, 'qty_in_laundry' => 15, 'qty_damaged' => 3, 'unit_cost' => 95000],
+                ['code' => 'LIN-HTWL',  'name' => 'Hand Towel 500 GSM (35x75)',      'category' => 'bath_linen', 'unit' => 'pcs', 'par_per_room' => 2.00, 'target_par_level' => 4.0, 'qty_clean' => 110, 'qty_dirty' => 18, 'qty_in_laundry' => 12, 'qty_damaged' => 2, 'unit_cost' => 45000],
+                ['code' => 'LIN-BMAT',  'name' => 'Bath Mat 700 GSM (50x75)',        'category' => 'bath_linen', 'unit' => 'pcs', 'par_per_room' => 1.00, 'target_par_level' => 4.0, 'qty_clean' => 65,  'qty_dirty' => 10, 'qty_in_laundry' => 8,  'qty_damaged' => 1, 'unit_cost' => 65000],
+                ['code' => 'LIN-TBL',   'name' => 'Banquet Table Cloth Round 280cm', 'category' => 'fnb_linen',  'unit' => 'pcs', 'par_per_room' => 0.50, 'target_par_level' => 3.0, 'qty_clean' => 40,  'qty_dirty' => 6,  'qty_in_laundry' => 4,  'qty_damaged' => 0, 'unit_cost' => 175000],
+            ];
+
+            foreach ($linenItems as $li) {
+                if ($this->db->table('pms_hk_linen_items')->where('code', $li['code'])->countAllResults() === 0) {
+                    $this->db->table('pms_hk_linen_items')->insert(array_merge($li, [
+                        'is_active'  => 1,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]));
+                }
+            }
+        }
     }
 }
