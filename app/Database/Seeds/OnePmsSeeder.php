@@ -182,8 +182,9 @@ class OnePmsSeeder extends Seeder
             ['sub_key' => 'hk_status', 'item_key' => 'clean_rooms', 'name_id' => 'Kamar Bersih', 'name_en' => 'Clean Rooms', 'icon' => 'cil-check', 'route' => 'housekeeping/status?tab=clean', 'sort_order' => 3, 'is_active' => 1],
             ['sub_key' => 'hk_status', 'item_key' => 'status_log', 'name_id' => 'Log Status', 'name_en' => 'Status Log', 'icon' => 'cil-history', 'route' => 'housekeeping/status?tab=log', 'sort_order' => 4, 'is_active' => 1],
             ['sub_key' => 'rate_master', 'item_key' => 'rate_plans_breakdowns', 'name_id' => 'Rate Plan & Breakdown', 'name_en' => 'Rate Plan & Breakdown', 'icon' => 'cil-layers', 'route' => 'setup/room/rates', 'sort_order' => 1, 'is_active' => 1],
-            ['sub_key' => 'rate_master', 'item_key' => 'room_rate', 'name_id' => 'Tarif Kamar', 'name_en' => 'Room Rate', 'icon' => 'cil-money', 'route' => 'setup/room-rate', 'sort_order' => 2, 'is_active' => 1],
-            ['sub_key' => 'rate_master', 'item_key' => 'extra_charge', 'name_id' => 'Biaya Tambahan', 'name_en' => 'Extra Charge', 'icon' => 'cil-plus', 'route' => 'setup/extra-charge', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'package_breakdown', 'name_id' => 'Master Breakdown', 'name_en' => 'Package Breakdowns', 'icon' => 'cil-gift', 'route' => 'setup/package-breakdown', 'sort_order' => 2, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'room_rate', 'name_id' => 'Tarif Kamar', 'name_en' => 'Room Rate', 'icon' => 'cil-money', 'route' => 'setup/room-rate', 'sort_order' => 3, 'is_active' => 1],
+            ['sub_key' => 'rate_master', 'item_key' => 'extra_charge', 'name_id' => 'Biaya Tambahan', 'name_en' => 'Extra Charge', 'icon' => 'cil-plus', 'route' => 'setup/extra-charge', 'sort_order' => 4, 'is_active' => 1],
             ['sub_key' => 'system', 'item_key' => 'menu_manager', 'name_id' => 'Manajer Menu', 'name_en' => 'Menu Manager', 'icon' => 'cil-list', 'route' => 'setup/system?tab=menu', 'sort_order' => 1, 'is_active' => 1],
             ['sub_key' => 'system', 'item_key' => 'localization', 'name_id' => 'Lokalisasi', 'name_en' => 'Localization', 'icon' => 'cil-language', 'route' => 'setup/system?tab=lang', 'sort_order' => 2, 'is_active' => 1],
             ['sub_key' => 'system', 'item_key' => 'system_logs', 'name_id' => 'Log Sistem', 'name_en' => 'System Logs', 'icon' => 'cil-notes', 'route' => 'setup/system?tab=logs', 'sort_order' => 3, 'is_active' => 1],
@@ -1244,12 +1245,14 @@ class OnePmsSeeder extends Seeder
             ['code' => 'SUI-BB', 'name' => 'Suite Room — Bed & Breakfast',   'rt' => 'SUI', 'rp' => 'BB', 'coa' => '41011', 'season_type' => 'regular', 'weekday_rate' => 1450000, 'weekend_rate' => 1650000, 'extra_bed_rate' => 350000, 'is_tax_inclusive' => 1],
         ];
 
+        $hasRatePivot = $this->db->tableExists('pms_room_rate_room_types');
         foreach ($roomRates as $rr) {
             $rtId = $rtMap[$rr['rt']] ?? null;
             if (! $rtId) {
                 continue;
             }
-            if ($this->db->table('pms_room_rates')->where('code', $rr['code'])->countAllResults() === 0) {
+            $existingRate = $this->db->table('pms_room_rates')->where('code', $rr['code'])->get()->getRowArray();
+            if (! $existingRate) {
                 $this->db->table('pms_room_rates')->insert([
                     'code'             => $rr['code'],
                     'name'             => $rr['name'],
@@ -1265,11 +1268,33 @@ class OnePmsSeeder extends Seeder
                     'created_at'       => $now,
                     'updated_at'       => $now,
                 ]);
+                $rateId = (int) $this->db->insertID();
+            } else {
+                $rateId = (int) $existingRate['id'];
+            }
+
+            if ($hasRatePivot && $rateId > 0) {
+                $pivotExists = $this->db->table('pms_room_rate_room_types')
+                    ->where('room_rate_id', $rateId)
+                    ->where('room_type_id', $rtId)
+                    ->countAllResults();
+                if ($pivotExists === 0) {
+                    $this->db->table('pms_room_rate_room_types')->insert([
+                        'room_rate_id'   => $rateId,
+                        'room_type_id'   => $rtId,
+                        'weekday_rate'   => $rr['weekday_rate'],
+                        'weekend_rate'   => $rr['weekend_rate'],
+                        'extra_bed_rate' => $rr['extra_bed_rate'],
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ]);
+                }
             }
         }
 
         // 10. Default Extra Charges (Biaya Tambahan — linked directly to Transaction Types & USALI Revenue COA)
         $txMap = array_column($this->db->table('pms_transaction_types')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $hasEcServiceable = $this->db->query("SHOW COLUMNS FROM `pms_extra_charges` LIKE 'is_serviceable'")->getNumRows() > 0;
         $extraCharges = [
             ['code' => 'EXB',      'name' => 'Extra Bed (Rollaway)',         'category' => 'room',      'price' => 250000, 'charge_unit' => 'per_night', 'transaction_type_id' => $txMap['EXTRA_BED'] ?? null,  'coa_id' => $coaMap['41013'] ?? null, 'is_taxable' => 1, 'description' => 'Ranjang tambahan lengkap linen & bantal.',        'sort_order' => 1],
             ['code' => 'BF-ADD',   'name' => 'Additional Breakfast Buffet',  'category' => 'fnb',       'price' => 125000, 'charge_unit' => 'per_pax',   'transaction_type_id' => $txMap['FNB'] ?? null,        'coa_id' => $coaMap['42011'] ?? null, 'is_taxable' => 1, 'description' => 'Sarapan tambahan dewasa di restoran utama.',      'sort_order' => 2],
@@ -1283,11 +1308,58 @@ class OnePmsSeeder extends Seeder
 
         foreach ($extraCharges as $ec) {
             if ($this->db->table('pms_extra_charges')->where('code', $ec['code'])->countAllResults() === 0) {
-                $this->db->table('pms_extra_charges')->insert(array_merge($ec, [
+                $insertData = array_merge($ec, [
                     'is_active'  => 1,
                     'created_at' => $now,
                     'updated_at' => $now,
-                ]));
+                ]);
+                if ($hasEcServiceable) {
+                    $insertData['is_serviceable'] = $ec['is_taxable'];
+                }
+                $this->db->table('pms_extra_charges')->insert($insertData);
+            }
+        }
+
+        // 10b. Ensure Starter Package Breakdowns have valid COA & Transaction Type links (important on fresh install)
+        if ($this->db->tableExists('pms_package_breakdowns')) {
+            $fnbTx  = $txMap['FNB_RESTAURANT'] ?? ($txMap['FNB'] ?? null);
+            $miscTx = $txMap['MISC_OTHER'] ?? ($txMap['FNB'] ?? null);
+            $starterBreakdowns = [
+                'PKG-BF'  => ['name' => 'Breakfast',            'category' => 'fnb',     'tx' => $fnbTx,                  'coa' => $coaMap['42011'] ?? ($coaMap['41020'] ?? null), 'amount' => 100000.00, 'notes' => 'Sarapan pagi per kamar/malam'],
+                'PKG-LN'  => ['name' => 'Lunch',                'category' => 'fnb',     'tx' => $fnbTx,                  'coa' => $coaMap['42011'] ?? ($coaMap['41020'] ?? null), 'amount' => 125000.00, 'notes' => 'Makan siang paket grup / corporate'],
+                'PKG-DN'  => ['name' => 'Dinner',               'category' => 'fnb',     'tx' => $fnbTx,                  'coa' => $coaMap['42011'] ?? ($coaMap['41020'] ?? null), 'amount' => 150000.00, 'notes' => 'Makan malam paket grup / corporate'],
+                'PKG-CB'  => ['name' => 'Coffee Break',         'category' => 'banquet', 'tx' => $txMap['FNB'] ?? $fnbTx, 'coa' => $coaMap['42013'] ?? ($coaMap['42023'] ?? ($coaMap['41020'] ?? null)), 'amount' => 75000.00, 'notes' => 'Coffee break / snack meeting'],
+                'PKG-MTG' => ['name' => 'Meeting Room Package', 'category' => 'meeting', 'tx' => $miscTx,                 'coa' => $coaMap['42031'] ?? ($coaMap['42013'] ?? ($coaMap['41030'] ?? null)), 'amount' => 200000.00, 'notes' => 'Alokasi ruang meeting dalam paket kamar'],
+            ];
+            foreach ($starterBreakdowns as $bCode => $bDef) {
+                $existingB = $this->db->table('pms_package_breakdowns')->where('code', $bCode)->get()->getRowArray();
+                if (! $existingB) {
+                    $this->db->table('pms_package_breakdowns')->insert([
+                        'code'                => $bCode,
+                        'name'                => $bDef['name'],
+                        'category'            => $bDef['category'],
+                        'transaction_type_id' => $bDef['tx'],
+                        'coa_id'              => $bDef['coa'],
+                        'default_amount'      => $bDef['amount'],
+                        'is_percentage'       => 0,
+                        'notes'               => $bDef['notes'],
+                        'is_active'           => 1,
+                        'created_at'          => $now,
+                        'updated_at'          => $now,
+                    ]);
+                } else {
+                    $patch = [];
+                    if (empty($existingB['transaction_type_id']) && ! empty($bDef['tx'])) {
+                        $patch['transaction_type_id'] = $bDef['tx'];
+                    }
+                    if (empty($existingB['coa_id']) && ! empty($bDef['coa'])) {
+                        $patch['coa_id'] = $bDef['coa'];
+                    }
+                    if (! empty($patch)) {
+                        $patch['updated_at'] = $now;
+                        $this->db->table('pms_package_breakdowns')->where('id', (int) $existingB['id'])->update($patch);
+                    }
+                }
             }
         }
 
