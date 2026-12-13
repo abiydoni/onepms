@@ -132,6 +132,10 @@
                         </td>
                         <td class="py-2.5 px-3 text-right whitespace-nowrap">
                             <?php if ($o['payment_status'] === 'Unpaid'): ?>
+                                <a href="<?= base_url('fnb/pos-order?order_id=' . (int) $o['id']) ?>"
+                                   class="inline-block px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold hover:bg-blue-700 mr-1">
+                                    + <?= ld('App.fnb_add_items_btn') ?>
+                                </a>
                                 <button type="button" onclick="openSettleModal(<?= (int) $o['id'] ?>, '<?= esc($o['order_no'], 'js') ?>', <?= (float) $o['total_amount'] ?>)"
                                         class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700">Settle</button>
                             <?php endif; ?>

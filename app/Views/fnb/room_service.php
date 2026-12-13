@@ -63,6 +63,8 @@
                             </span>
                             <?php if (! empty($o['folio_id']) && ! empty($o['reservation_id'])): ?>
                                 <a href="<?= base_url('front-office/folio/' . (int) $o['reservation_id']) ?>" class="block text-[10px] font-bold text-pms-primary hover:underline mt-0.5">Folio #<?= (int) $o['folio_id'] ?></a>
+                            <?php elseif ($o['payment_status'] === 'Unpaid'): ?>
+                                <a href="<?= base_url('fnb/pos-order?order_id=' . (int) $o['id']) ?>" class="inline-block mt-1 px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold hover:bg-blue-700">+ <?= ld('App.fnb_add_items_btn') ?></a>
                             <?php endif; ?>
                         </td>
                         <td class="py-2.5 px-3">

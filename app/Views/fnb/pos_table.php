@@ -80,10 +80,16 @@
         </div>
         <div class="mt-3 pt-2 border-t border-slate-200/70 space-y-1.5">
             <?php if ($open): ?>
-                <a href="<?= base_url('fnb/pos-history?q=' . urlencode((string) $open['order_no'])) ?>"
-                   class="block w-full text-center py-1 rounded-lg bg-rose-600 text-white text-[10.5px] font-bold hover:bg-rose-700">
-                    Settle Bill &rarr;
-                </a>
+                <div class="grid grid-cols-2 gap-1">
+                    <a href="<?= base_url('fnb/pos-order?order_id=' . (int) $open['id']) ?>"
+                       class="block text-center py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold hover:bg-blue-700">
+                        + <?= ld('App.fnb_add_items_btn') ?>
+                    </a>
+                    <a href="<?= base_url('fnb/pos-history?q=' . urlencode((string) $open['order_no'])) ?>"
+                       class="block text-center py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700">
+                        Settle &rarr;
+                    </a>
+                </div>
             <?php else: ?>
                 <a href="<?= base_url('fnb/pos-order?outlet_id=' . (int) $t['outlet_id'] . '&table_id=' . (int) $t['id']) ?>"
                    class="block w-full text-center py-1 rounded-lg bg-pms-primary text-white text-[10.5px] font-bold hover:opacity-90">

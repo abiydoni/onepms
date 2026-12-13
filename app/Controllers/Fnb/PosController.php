@@ -63,9 +63,50 @@ class PosController extends BaseController
     {
         $db        = \Config\Database::connect();
         $outlets   = $this->outletModel->where('is_active', 1)->orderBy('id', 'ASC')->findAll();
-        $outletId  = (int) ($this->request->getGet('outlet_id') ?: (! empty($outlets) ? $outlets[0]['id'] : 0));
-        $tableId   = (int) ($this->request->getGet('table_id') ?: 0);
-        $orderType = trim((string) ($this->request->getGet('order_type') ?: 'Dine-In'));
+        $editId    = (int) ($this->request->getGet('order_id') ?: 0);
+
+        $editingOrder = null;
+        $editingItems = [];
+        if ($editId > 0) {
+            $editingOrder = $db->table('pms_fnb_orders o')
+                ->select('o.*, ot.name AS outlet_name, tb.table_no, rm.room_number, r.booking_code')
+                ->join('pms_fnb_outlets ot', 'ot.id = o.outlet_id', 'left')
+                ->join('pms_fnb_tables tb', 'tb.id = o.table_id', 'left')
+                ->join('pms_rooms rm', 'rm.id = o.room_id', 'left')
+                ->join('pms_reservations r', 'r.id = o.reservation_id', 'left')
+                ->where('o.id', $editId)
+                ->where('o.deleted_at', null)
+                ->where('o.payment_status', 'Unpaid')
+                ->get()->getRowArray();
+
+            if ($editingOrder) {
+                $editingItems = $db->table('pms_fnb_order_items')
+                    ->where('order_id', $editId)
+                    ->orderBy('id', 'ASC')
+                    ->get()->getResultArray();
+            }
+        }
+
+        $outletId  = $editingOrder
+            ? (int) $editingOrder['outlet_id']
+            : (int) ($this->request->getGet('outlet_id') ?: (! empty($outlets) ? $outlets[0]['id'] : 0));
+        $tableId   = $editingOrder
+            ? (int) ($editingOrder['table_id'] ?? 0)
+            : (int) ($this->request->getGet('table_id') ?: 0);
+        $orderType = $editingOrder
+            ? (string) $editingOrder['order_type']
+            : trim((string) ($this->request->getGet('order_type') ?: 'Dine-In'));
+
+        $openBills = $db->table('pms_fnb_orders o')
+            ->select('o.id, o.order_no, o.outlet_id, o.order_type, o.customer_name, o.total_amount, ot.name AS outlet_name, tb.table_no, rm.room_number')
+            ->join('pms_fnb_outlets ot', 'ot.id = o.outlet_id', 'left')
+            ->join('pms_fnb_tables tb', 'tb.id = o.table_id', 'left')
+            ->join('pms_rooms rm', 'rm.id = o.room_id', 'left')
+            ->where('o.deleted_at', null)
+            ->where('o.payment_status', 'Unpaid')
+            ->orderBy('o.id', 'DESC')
+            ->limit(50)
+            ->get()->getResultArray();
 
         $tables = $this->tableModel->where('is_active', 1)
             ->where('outlet_id', $outletId)
@@ -188,6 +229,9 @@ class PosController extends BaseController
         $this->viewData['selected_outlet']      = $selectedOutlet;
         $this->viewData['outlet_themes']        = $outletThemes;
         $this->viewData['outlet_menu_counts']   = $outletMenuCounts;
+        $this->viewData['editing_order']        = $editingOrder;
+        $this->viewData['editing_items']        = $editingItems;
+        $this->viewData['open_bills']           = $openBills;
         $this->viewData['selected_table_id']    = $tableId;
         $this->viewData['default_order_type']   = $orderType;
         $this->viewData['tables']               = $tables;
@@ -402,6 +446,223 @@ class PosController extends BaseController
 
         return redirect()->to(base_url($returnTo))
             ->with('success', str_replace('{no}', $orderNo, ld('App.fnb_order_created_ok')));
+    }
+
+    /**
+     * Add additional items to an existing Unpaid (Open Bill) order,
+     * send new items to KDS (Pending), deduct recipe stock for newly added items,
+     * recalculate combined order totals, and optionally settle immediately.
+     */
+    public function addItemsToOrder(int $id)
+    {
+        $order = $this->orderModel->find($id);
+        if (! $order || $order['payment_status'] !== 'Unpaid') {
+            return redirect()->to(base_url('fnb/pos-order'))->with('error', ld('App.fnb_err_open_bill_only'));
+        }
+
+        $db        = \Config\Database::connect();
+        $outlet    = $this->outletModel->find((int) $order['outlet_id']);
+        $payAction = trim((string) $this->request->getPost('pay_action')) ?: 'open'; // open | pay_now | room_charge
+        $payTypeId = (int) $this->request->getPost('payment_type_id') ?: null;
+        $discount  = max(0, (float) $this->request->getPost('discount_amount'));
+        $extraNote = trim((string) $this->request->getPost('notes'));
+        $pax       = max(1, (int) ($this->request->getPost('pax') ?: ($order['pax'] ?? 1)));
+
+        // Optional in-house room attachment if cashier selected one during add-items
+        $roomPair      = trim((string) $this->request->getPost('in_house_room'));
+        $reservationId = ! empty($order['reservation_id']) ? (int) $order['reservation_id'] : null;
+        $roomId        = ! empty($order['room_id']) ? (int) $order['room_id'] : null;
+        $guestId       = ! empty($order['guest_id']) ? (int) $order['guest_id'] : null;
+        $customerName  = trim((string) $this->request->getPost('customer_name')) ?: (string) $order['customer_name'];
+
+        if ($roomPair !== '') {
+            $parts         = explode('|', $roomPair);
+            $reservationId = ((int) ($parts[0] ?? 0)) ?: $reservationId;
+            $roomId        = ((int) ($parts[1] ?? 0)) ?: $roomId;
+            $guestId       = ((int) ($parts[2] ?? 0)) ?: $guestId;
+            if ($customerName === '' && ! empty($parts[3])) {
+                $customerName = trim($parts[3]);
+            }
+        }
+
+        if ($payAction === 'room_charge' && ! $reservationId) {
+            return redirect()->back()->with('error', ld('App.hk_err_select_inhouse_room'));
+        }
+
+        $menuIds   = (array) $this->request->getPost('item_menu_id');
+        $qtys      = (array) $this->request->getPost('item_qty');
+        $itemNotes = (array) $this->request->getPost('item_notes');
+
+        $taxModel = new TaxServiceModel();
+        $isRs     = ($order['order_type'] === 'Room Service' || ($outlet['outlet_type'] ?? '') === 'room_service');
+        $newLines = [];
+
+        foreach ($menuIds as $idx => $midVal) {
+            $mid = (int) $midVal;
+            $q   = max(0, (int) ($qtys[$idx] ?? 0));
+            if ($mid <= 0 || $q <= 0) {
+                continue;
+            }
+            $menu = $this->menuModel->find($mid);
+            if (! $menu) {
+                continue;
+            }
+
+            $uPrice  = round((float) $menu['selling_price'], 2);
+            $lineSub = round($uPrice * $q, 2);
+            $isTax   = (bool) ($menu['is_taxable'] ?? 1);
+            $isSvc   = (bool) ($menu['is_serviceable'] ?? 1);
+            $isNett  = (bool) ($menu['is_tax_inclusive'] ?? 0);
+
+            if ($isRs) {
+                $coaId = $menu['item_type'] === 'beverage'
+                    ? JournalEntryModel::resolveCoaId(['42022', '42021', '41020'])
+                    : JournalEntryModel::resolveCoaId(['42012', '42011', '41020']);
+            } else {
+                $coaId = ! empty($menu['coa_id']) ? (int) $menu['coa_id'] : null;
+                if (! $coaId && $outlet) {
+                    $coaId = $menu['item_type'] === 'beverage'
+                        ? (! empty($outlet['bev_coa_id']) ? (int) $outlet['bev_coa_id'] : null)
+                        : (! empty($outlet['food_coa_id']) ? (int) $outlet['food_coa_id'] : null);
+                }
+                if (! $coaId) {
+                    $coaId = $menu['item_type'] === 'beverage'
+                        ? JournalEntryModel::resolveCoaId(['42021', '41020'])
+                        : JournalEntryModel::resolveCoaId(['42011', '41020']);
+                }
+            }
+
+            $newLines[] = [
+                'menu_id'          => $mid,
+                'item_name'        => $menu['name'],
+                'item_type'        => $menu['item_type'] ?: 'food',
+                'kitchen_station'  => $menu['kitchen_station'] ?: 'Hot Kitchen',
+                'coa_id'           => $coaId,
+                'qty'              => $q,
+                'unit_price'       => $uPrice,
+                'line_total'       => $lineSub,
+                'is_taxable'       => $isTax ? 1 : 0,
+                'is_serviceable'   => $isSvc ? 1 : 0,
+                'is_tax_inclusive' => $isNett ? 1 : 0,
+                'notes'            => trim((string) ($itemNotes[$idx] ?? '')) ?: null,
+            ];
+        }
+
+        if (empty($newLines)) {
+            return redirect()->back()->with('error', ld('App.fnb_err_cart_empty'));
+        }
+
+        $bizNow = $this->getBusinessTimestamp();
+        $db->transStart();
+
+        // 1. Insert new items (sent fresh as Pending to KDS!)
+        foreach ($newLines as $ln) {
+            $this->orderItemModel->insert([
+                'order_id'         => $id,
+                'menu_id'          => $ln['menu_id'],
+                'item_name'        => $ln['item_name'],
+                'item_type'        => $ln['item_type'],
+                'kitchen_station'  => $ln['kitchen_station'],
+                'coa_id'           => $ln['coa_id'],
+                'qty'              => $ln['qty'],
+                'unit_price'       => $ln['unit_price'],
+                'line_total'       => $ln['line_total'],
+                'is_taxable'       => $ln['is_taxable'],
+                'is_serviceable'   => $ln['is_serviceable'],
+                'is_tax_inclusive' => $ln['is_tax_inclusive'],
+                'kitchen_status'   => 'Pending',
+                'notes'            => $ln['notes'],
+            ]);
+        }
+
+        // 2. Deduct recipe stock ONLY for newly added items
+        $this->deductRecipeStockForOrder($id, (string) $order['order_no'], $newLines);
+
+        // 3. Recalculate combined totals across ALL non-cancelled items of this order
+        $allItems = $this->orderItemModel->where('order_id', $id)->where('kitchen_status !=', 'Cancelled')->findAll();
+        $subtotal = 0.0;
+        $svcTotal = 0.0;
+        $taxTotal = 0.0;
+        $grandSum = 0.0;
+        $allLines = [];
+
+        foreach ($allItems as $ai) {
+            $lineSub = round((float) $ai['line_total'], 2);
+            $taxRes  = $taxModel->calculateChargeTax(
+                $lineSub,
+                'FNB',
+                (bool) $ai['is_taxable'],
+                (bool) $ai['is_tax_inclusive'],
+                null,
+                (bool) $ai['is_serviceable']
+            );
+            $subtotal += $lineSub;
+            $svcTotal += (float) ($taxRes['service_amount'] ?? 0);
+            $taxTotal += (float) ($taxRes['tax_amount'] ?? 0);
+            $grandSum += (float) ($taxRes['grand_total'] ?? $lineSub);
+
+            $allLines[] = array_merge($ai, [
+                'net_rev'   => round((float) ($taxRes['net_amount'] ?? $lineSub), 2),
+                'svc_amt'   => round((float) ($taxRes['service_amount'] ?? 0), 2),
+                'tax_amt'   => round((float) ($taxRes['tax_amount'] ?? 0), 2),
+                'gross_amt' => round((float) ($taxRes['grand_total'] ?? $lineSub), 2),
+            ]);
+        }
+
+        $discount   = min($discount, $grandSum);
+        $finalTotal = max(0, round($grandSum - $discount, 2));
+        $payStatus  = $payAction === 'pay_now' ? 'Paid' : ($payAction === 'room_charge' ? 'Room Charge' : 'Unpaid');
+        $newKitchen = ($order['kitchen_status'] === 'Pending') ? 'Pending' : 'Preparing';
+
+        $mergedNotes = trim((string) ($order['notes'] ?? ''));
+        if ($extraNote !== '') {
+            $mergedNotes = $mergedNotes !== '' ? ($mergedNotes . ' | + ' . $extraNote) : $extraNote;
+        }
+
+        $this->orderModel->update($id, [
+            'reservation_id'  => $reservationId,
+            'room_id'         => $roomId,
+            'guest_id'        => $guestId,
+            'customer_name'   => $customerName,
+            'pax'             => $pax,
+            'subtotal'        => round($subtotal, 2),
+            'discount_amount' => round($discount, 2),
+            'service_amount'  => round($svcTotal, 2),
+            'tax_amount'      => round($taxTotal, 2),
+            'total_amount'    => $finalTotal,
+            'payment_status'  => $payStatus,
+            'payment_type_id' => $payAction === 'pay_now' ? $payTypeId : null,
+            'paid_at'         => $payAction !== 'open' ? $bizNow : null,
+            'kitchen_status'  => $newKitchen,
+            'notes'           => $mergedNotes !== '' ? $mergedNotes : null,
+        ]);
+
+        // 4. Optional immediate settlement
+        if ($payAction === 'room_charge' && $reservationId) {
+            $this->postOrderToRoomFolio($id, $outlet, $allLines);
+            if (! empty($order['table_id'])) {
+                $this->tableModel->update((int) $order['table_id'], ['status' => 'Cleaning']);
+            }
+        } elseif ($payAction === 'pay_now') {
+            $this->postDirectPosJournal($id, $outlet, $allLines, $payTypeId);
+            if (! empty($order['table_id'])) {
+                $this->tableModel->update((int) $order['table_id'], ['status' => 'Cleaning']);
+            }
+        }
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->with('error', ld('App.fnb_err_save_failed'));
+        }
+
+        if ($payAction !== 'open') {
+            return redirect()->to(base_url('fnb/pos-history'))
+                ->with('success', str_replace('{no}', (string) $order['order_no'], ld('App.fnb_order_settled_ok')));
+        }
+
+        return redirect()->to(base_url('fnb/pos-order?order_id=' . $id))
+            ->with('success', str_replace('{no}', (string) $order['order_no'], ld('App.fnb_order_items_added_ok')));
     }
 
     /**

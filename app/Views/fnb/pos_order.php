@@ -149,28 +149,96 @@
     </div>
 
     <!-- Right: Order Cart & Checkout (5 cols) -->
-    <div class="lg:col-span-5">
-        <form id="form-pos-order" method="post" action="<?= base_url('fnb/pos-order/store') ?>" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden sticky top-3">
+    <?php
+        $isEditMode   = ! empty($editing_order);
+        $editOrderId  = $isEditMode ? (int) $editing_order['id'] : 0;
+        $editExistingSub = $isEditMode ? (float) ($editing_order['subtotal'] ?? 0) : 0.0;
+        $editExistingTot = $isEditMode ? (float) ($editing_order['total_amount'] ?? 0) : 0.0;
+        $formAction   = $isEditMode
+            ? base_url('fnb/pos-order/add-items/' . $editOrderId)
+            : base_url('fnb/pos-order/store');
+    ?>
+    <div class="lg:col-span-5 space-y-2.5">
+        <!-- Quick Open Bill Switcher -->
+        <?php if (! empty($open_bills)): ?>
+        <div class="bg-amber-50/90 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs shadow-sm">
+            <i class="cil-notes text-amber-700 text-base shrink-0"></i>
+            <select onchange="if (this.value) { window.location.href='<?= base_url('fnb/pos-order') ?>?order_id=' + this.value; } else { window.location.href='<?= base_url('fnb/pos-order') ?>?outlet_id=<?= (int) $selected_outlet_id ?>'; }"
+                    class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-bold text-slate-800 text-xs">
+                <option value="">+ <?= ld('App.fnb_new_order_mode') ?> (<?= count($open_bills) ?> <?= ld('App.fnb_open_bills') ?>)</option>
+                <?php foreach ($open_bills as $ob): ?>
+                    <?php
+                        $obLoc = $ob['order_type'];
+                        if (! empty($ob['table_no'])) $obLoc .= ' #' . $ob['table_no'];
+                        elseif (! empty($ob['room_number'])) $obLoc .= ' Rm ' . $ob['room_number'];
+                    ?>
+                    <option value="<?= (int) $ob['id'] ?>" <?= $editOrderId === (int) $ob['id'] ? 'selected' : '' ?>>
+                        [<?= esc($ob['order_no']) ?>] <?= esc($ob['customer_name']) ?> · <?= esc($obLoc) ?> (Rp <?= number_format((float) $ob['total_amount'], 0, ',', '.') ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <?php if ($isEditMode): ?>
+                <a href="<?= base_url('fnb/pos-order?outlet_id=' . (int) $selected_outlet_id) ?>"
+                   class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-800 font-bold text-[10.5px] hover:bg-amber-100 shrink-0">
+                    <?= ld('App.fnb_new_order_short') ?>
+                </a>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
+        <form id="form-pos-order" method="post" action="<?= $formAction ?>" class="bg-white rounded-2xl border <?= $isEditMode ? 'border-amber-400 ring-2 ring-amber-200/70' : 'border-slate-200/80' ?> shadow-sm overflow-hidden sticky top-3">
             <?= csrf_field() ?>
             <input type="hidden" name="outlet_id" value="<?= (int) $selected_outlet_id ?>">
             <input type="hidden" name="return_to" value="fnb/pos-order?outlet_id=<?= (int) $selected_outlet_id ?>">
             <input type="hidden" name="pay_action" id="pos-pay-action" value="open">
 
-            <div class="px-4 py-3 border-b flex items-center justify-between <?= esc($selOutletTheme['banner']) ?>">
+            <div class="px-4 py-3 border-b flex items-center justify-between <?= $isEditMode ? 'bg-amber-100/90 border-amber-300 text-amber-950' : esc($selOutletTheme['banner']) ?>">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="w-2.5 h-2.5 rounded-full shrink-0 <?= esc($selOutletTheme['dot']) ?>"></span>
                     <h3 class="font-black text-xs uppercase tracking-wider truncate">
-                        <i class="cil-cart mr-1"></i><?= ld('App.fnb_current_order') ?> · <?= esc($selOutletName) ?>
+                        <?php if ($isEditMode): ?>
+                            <i class="cil-plus mr-1"></i><?= ld('App.fnb_add_to_open_bill') ?>: <?= esc($editing_order['order_no']) ?>
+                        <?php else: ?>
+                            <i class="cil-cart mr-1"></i><?= ld('App.fnb_current_order') ?> · <?= esc($selOutletName) ?>
+                        <?php endif; ?>
                     </h3>
                 </div>
                 <button type="button" onclick="clearPosCart()" class="text-[10px] font-bold text-rose-600 hover:underline shrink-0"><?= ld('App.reset') ?></button>
             </div>
 
             <div class="p-4 space-y-3 text-xs">
+                <?php if ($isEditMode): ?>
+                    <!-- Active Open Bill Summary & Previously Ordered Items -->
+                    <div class="rounded-xl bg-amber-50/80 border border-amber-200 p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2 text-[11px]">
+                            <div class="font-bold text-amber-950">
+                                <?= esc($editing_order['outlet_name']) ?> · <?= esc($editing_order['order_type']) ?>
+                                <?= ! empty($editing_order['table_no']) ? ' · ' . ld('App.fnb_table') . ' ' . esc($editing_order['table_no']) : '' ?>
+                                <?= ! empty($editing_order['room_number']) ? ' · ' . ld('App.room_short') . ' #' . esc($editing_order['room_number']) : '' ?>
+                            </div>
+                            <span class="font-mono font-black text-amber-800">Rp <?= number_format($editExistingTot, 0, ',', '.') ?></span>
+                        </div>
+                        <div class="border-t border-amber-200/70 pt-1.5">
+                            <div class="text-[10px] font-bold uppercase text-amber-700 mb-1"><?= ld('App.fnb_existing_items') ?> (<?= count($editing_items) ?>)</div>
+                            <div class="max-h-28 overflow-y-auto space-y-1 pr-1">
+                                <?php foreach ($editing_items as $ei): ?>
+                                    <div class="flex items-center justify-between gap-2 text-[11px] bg-white/80 rounded-lg px-2 py-1 border border-amber-100">
+                                        <span class="truncate font-semibold text-slate-700">
+                                            <b><?= (int) $ei['qty'] ?>x</b> <?= esc($ei['item_name']) ?>
+                                            <span class="ml-1 px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 text-[9px] font-bold"><?= esc($ei['kitchen_status']) ?></span>
+                                        </span>
+                                        <span class="font-mono text-slate-600 shrink-0">Rp <?= number_format((float) $ei['line_total'], 0, ',', '.') ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <div class="grid grid-cols-3 gap-2">
                     <div>
                         <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1"><?= ld('App.type') ?></label>
-                        <select name="order_type" id="pos-order-type" onchange="togglePosMode()" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white font-bold">
+                        <select name="order_type" id="pos-order-type" onchange="togglePosMode()" <?= $isEditMode ? 'disabled' : '' ?> class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white font-bold <?= $isEditMode ? 'opacity-70 bg-slate-50' : '' ?>">
                             <option value="Dine-In" <?= $default_order_type === 'Dine-In' ? 'selected' : '' ?>>Dine-In</option>
                             <option value="Room Service" <?= $default_order_type === 'Room Service' ? 'selected' : '' ?>>Room Service</option>
                             <option value="Takeaway" <?= $default_order_type === 'Takeaway' ? 'selected' : '' ?>>Takeaway</option>
@@ -178,7 +246,7 @@
                     </div>
                     <div id="wrap-pos-table">
                         <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1"><?= ld('App.fnb_table') ?></label>
-                        <select name="table_id" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+                        <select name="table_id" <?= $isEditMode ? 'disabled' : '' ?> class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white <?= $isEditMode ? 'opacity-70 bg-slate-50' : '' ?>">
                             <option value="">— No Table —</option>
                             <?php foreach ($tables as $t): ?>
                                 <option value="<?= (int) $t['id'] ?>" <?= (int) $selected_table_id === (int) $t['id'] ? 'selected' : '' ?>>
@@ -189,18 +257,21 @@
                     </div>
                     <div>
                         <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Pax</label>
-                        <input type="number" name="pax" value="1" min="1" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl">
+                        <input type="number" name="pax" value="<?= $isEditMode ? (int) ($editing_order['pax'] ?? 1) : 1 ?>" min="1" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
                         <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1"><?= ld('App.hk_inhouse_room') ?> (Room Charge)</label>
+                        <?php $editResId = $isEditMode ? (int) ($editing_order['reservation_id'] ?? 0) : 0; ?>
                         <select name="in_house_room" id="pos-inhouse" onchange="syncPosGuest(this)" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
                             <option value="">— Walk-In / Non-Resident —</option>
                             <?php foreach ($in_house_rooms as $ih): ?>
                                 <?php $gName = trim((string) ($ih['guest_names'] ?: trim(($ih['first_name'] ?? '') . ' ' . ($ih['last_name'] ?? '')))); ?>
-                                <option value="<?= (int) $ih['reservation_id'] ?>|<?= (int) $ih['room_id'] ?>|<?= (int) ($ih['guest_id'] ?? 0) ?>|<?= esc($gName) ?>" data-guest="<?= esc($gName) ?>">
+                                <option value="<?= (int) $ih['reservation_id'] ?>|<?= (int) $ih['room_id'] ?>|<?= (int) ($ih['guest_id'] ?? 0) ?>|<?= esc($gName) ?>"
+                                        data-guest="<?= esc($gName) ?>"
+                                        <?= $editResId > 0 && $editResId === (int) $ih['reservation_id'] ? 'selected' : '' ?>>
                                     #<?= esc($ih['room_number']) ?> — <?= esc($gName) ?>
                                 </option>
                             <?php endforeach; ?>
@@ -208,24 +279,38 @@
                     </div>
                     <div>
                         <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1"><?= ld('App.guest_name') ?></label>
-                        <input type="text" name="customer_name" id="pos-customer" placeholder="Walk-In Guest" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl">
+                        <input type="text" name="customer_name" id="pos-customer" value="<?= $isEditMode ? esc($editing_order['customer_name']) : '' ?>" placeholder="Walk-In Guest" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl">
                     </div>
                 </div>
 
-                <!-- Cart Items Container -->
-                <div id="pos-cart-list" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto bg-slate-50/50">
+                <!-- New Cart Items Container -->
+                <?php if ($isEditMode): ?>
+                    <div class="text-[10px] font-bold uppercase text-pms-primary -mb-1.5"><?= ld('App.fnb_new_items_to_add') ?></div>
+                <?php endif; ?>
+                <div id="pos-cart-list" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-56 overflow-y-auto bg-slate-50/50">
                     <div id="pos-cart-empty" class="text-center py-8 text-slate-400"><?= ld('App.fnb_cart_empty_hint') ?></div>
                 </div>
 
                 <!-- Totals -->
                 <div class="bg-slate-50 rounded-xl p-3 space-y-1.5 border border-slate-200">
+                    <?php if ($isEditMode): ?>
+                    <div class="flex justify-between text-amber-800 font-semibold">
+                        <span><?= ld('App.fnb_prev_bill_subtotal') ?></span>
+                        <span class="font-mono">Rp <?= number_format($editExistingSub, 0, ',', '.') ?></span>
+                    </div>
+                    <div class="flex justify-between text-slate-600">
+                        <span><?= ld('App.fnb_added_subtotal') ?></span>
+                        <span class="font-mono font-bold">+ Rp <span id="pos-sub">0</span></span>
+                    </div>
+                    <?php else: ?>
                     <div class="flex justify-between text-slate-600">
                         <span>Subtotal</span>
                         <span class="font-mono font-bold">Rp <span id="pos-sub">0</span></span>
                     </div>
+                    <?php endif; ?>
                     <div class="flex items-center justify-between text-slate-600">
                         <span>Discount (Rp)</span>
-                        <input type="number" name="discount_amount" id="pos-disc" value="0" min="0" step="500" oninput="renderPosCart()"
+                        <input type="number" name="discount_amount" id="pos-disc" value="<?= $isEditMode ? (float) ($editing_order['discount_amount'] ?? 0) : 0 ?>" min="0" step="500" oninput="renderPosCart()"
                                class="w-28 px-2 py-0.5 border border-slate-200 rounded-lg text-right font-mono bg-white">
                     </div>
                     <?php if (! empty($global_tax_inclusive)): ?>
@@ -234,8 +319,8 @@
                         <div class="text-[10px] text-slate-400 text-right">Tax &amp; Service auto-calculated on submit (F&amp;B Setup)</div>
                     <?php endif; ?>
                     <div class="flex justify-between text-sm font-black text-slate-800 pt-1.5 border-t border-slate-200">
-                        <span>Est. Total</span>
-                        <span class="font-mono text-pms-primary">Rp <span id="pos-tot">0</span></span>
+                        <span><?= $isEditMode ? ld('App.fnb_est_combined_total') : 'Est. Total' ?></span>
+                        <span class="font-mono text-pms-primary">Rp <span id="pos-tot"><?= $isEditMode ? number_format(max(0, $editExistingSub - (float) ($editing_order['discount_amount'] ?? 0)), 0, ',', '.') : '0' ?></span></span>
                     </div>
                 </div>
 
@@ -258,13 +343,13 @@
                 <!-- Action Buttons -->
                 <div class="grid grid-cols-3 gap-2 pt-1">
                     <button type="button" onclick="submitPosOrder('open')" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px]">
-                        <i class="cil-restaurant block text-sm mb-0.5"></i>Open Bill
+                        <i class="<?= $isEditMode ? 'cil-plus' : 'cil-restaurant' ?> block text-sm mb-0.5"></i><?= $isEditMode ? ld('App.fnb_save_add_open') : 'Open Bill' ?>
                     </button>
                     <button type="button" onclick="submitPosOrder('pay_now')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
-                        <i class="cil-money block text-sm mb-0.5"></i>Pay Now
+                        <i class="cil-money block text-sm mb-0.5"></i><?= $isEditMode ? ld('App.fnb_add_and_pay') : 'Pay Now' ?>
                     </button>
                     <button type="button" onclick="submitPosOrder('room_charge')" class="py-2.5 rounded-xl bg-pms-primary hover:opacity-90 text-white font-bold text-[11px]">
-                        <i class="cil-bed block text-sm mb-0.5"></i>Room Folio
+                        <i class="cil-bed block text-sm mb-0.5"></i><?= $isEditMode ? ld('App.fnb_add_and_folio') : 'Room Folio' ?>
                     </button>
                 </div>
             </div>
@@ -275,6 +360,7 @@
 <script>
 const activePosOutletId   = <?= (int) $selected_outlet_id ?>;
 const activePosOutletName = <?= json_encode($selOutletName) ?>;
+const existingBillSub     = <?= json_encode($editExistingSub) ?>;
 let posCart = [];
 let activeCat = '';
 let activeOutletFilter = '';
@@ -405,10 +491,22 @@ function renderPosCart() {
         wrap.appendChild(row);
     });
     const disc = parseFloat(document.getElementById('pos-disc').value || '0');
-    const tot  = Math.max(0, sub - disc);
+    const tot  = Math.max(0, (existingBillSub + sub) - disc);
     document.getElementById('pos-sub').textContent = sub.toLocaleString('id-ID');
     document.getElementById('pos-tot').textContent = tot.toLocaleString('id-ID');
 }
+
+// Ensure empty cart resets to existingBillSub when editing an open bill
+(function() {
+    const origRender = renderPosCart;
+    renderPosCart = function() {
+        origRender();
+        if (posCart.length === 0 && existingBillSub > 0) {
+            const disc = parseFloat(document.getElementById('pos-disc').value || '0');
+            document.getElementById('pos-tot').textContent = Math.max(0, existingBillSub - disc).toLocaleString('id-ID');
+        }
+    };
+})();
 
 function syncPosGuest(sel) {
     const opt = sel.options[sel.selectedIndex];

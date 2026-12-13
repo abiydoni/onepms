@@ -256,6 +256,7 @@ $routes->group('fnb', function ($routes) {
     // POS & Outlet Operations
     $routes->get('pos-order',                      'Fnb\PosController::posOrder');
     $routes->post('pos-order/store',               'Fnb\PosController::storeOrder');
+    $routes->post('pos-order/add-items/(:num)',    'Fnb\PosController::addItemsToOrder/$1');
 
     $routes->get('pos-table',                      'Fnb\PosController::posTable');
     $routes->post('pos-table/store',               'Fnb\PosController::storeTable');
