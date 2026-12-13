@@ -250,6 +250,79 @@ $routes->group('housekeeping', function ($routes) {
 });
 
 // ---------------------------------------------------------------
+// Food & Beverage (POS, Menu & Recipe, Kitchen/KDS, F&B Stock)
+// ---------------------------------------------------------------
+$routes->group('fnb', function ($routes) {
+    // POS & Outlet Operations
+    $routes->get('pos-order',                      'Fnb\PosController::posOrder');
+    $routes->post('pos-order/store',               'Fnb\PosController::storeOrder');
+
+    $routes->get('pos-table',                      'Fnb\PosController::posTable');
+    $routes->post('pos-table/store',               'Fnb\PosController::storeTable');
+    $routes->post('pos-table/status/(:num)',       'Fnb\PosController::updateTableStatus/$1');
+    $routes->post('pos-table/delete/(:num)',       'Fnb\PosController::deleteTable/$1');
+
+    $routes->get('pos-history',                    'Fnb\PosController::posHistory');
+    $routes->post('pos-history/settle/(:num)',     'Fnb\PosController::settleOrder/$1');
+    $routes->post('pos-history/void/(:num)',       'Fnb\PosController::voidOrder/$1');
+
+    $routes->get('room-service',                   'Fnb\PosController::roomService');
+
+    $routes->get('shift-closing',                  'Fnb\PosController::shiftClosing');
+    $routes->post('shift-closing/store',           'Fnb\PosController::storeShiftClosing');
+
+    // Menu, Category, Outlet & Recipe Costing
+    $routes->get('outlet-list',                    'Fnb\MenuController::outletList');
+    $routes->post('outlet-list/store',             'Fnb\MenuController::storeOutlet');
+    $routes->post('outlet-list/update/(:num)',     'Fnb\MenuController::updateOutlet/$1');
+    $routes->post('outlet-list/delete/(:num)',     'Fnb\MenuController::deleteOutlet/$1');
+
+    $routes->get('menu-category',                  'Fnb\MenuController::menuCategory');
+    $routes->post('menu-category/store',           'Fnb\MenuController::storeCategory');
+    $routes->post('menu-category/update/(:num)',   'Fnb\MenuController::updateCategory/$1');
+    $routes->post('menu-category/delete/(:num)',   'Fnb\MenuController::deleteCategory/$1');
+
+    $routes->get('menu-list',                      'Fnb\MenuController::menuList');
+    $routes->post('menu-list/store',               'Fnb\MenuController::storeMenu');
+    $routes->post('menu-list/update/(:num)',       'Fnb\MenuController::updateMenu/$1');
+    $routes->post('menu-list/toggle/(:num)',       'Fnb\MenuController::toggleMenuAvailability/$1');
+    $routes->post('menu-list/delete/(:num)',       'Fnb\MenuController::deleteMenu/$1');
+
+    $routes->get('recipe-costing',                 'Fnb\MenuController::recipeCosting');
+    $routes->post('recipe-costing/store',          'Fnb\MenuController::storeRecipeLine');
+    $routes->post('recipe-costing/delete/(:num)',  'Fnb\MenuController::deleteRecipeLine/$1');
+
+    // Kitchen Display (KDS), Queue, Daily Prep & Requisition
+    $routes->get('kitchen-display',                      'Fnb\KitchenController::kitchenDisplay');
+    $routes->post('kitchen-display/order-status/(:num)', 'Fnb\KitchenController::updateOrderStatus/$1');
+    $routes->post('kitchen-display/item-status/(:num)',  'Fnb\KitchenController::updateItemStatus/$1');
+
+    $routes->get('kitchen-queue',                        'Fnb\KitchenController::kitchenQueue');
+
+    $routes->get('prep-list',                            'Fnb\KitchenController::prepList');
+    $routes->post('prep-list/store',                     'Fnb\KitchenController::storePrep');
+    $routes->post('prep-list/status/(:num)',             'Fnb\KitchenController::updatePrepStatus/$1');
+    $routes->post('prep-list/delete/(:num)',             'Fnb\KitchenController::deletePrep/$1');
+
+    $routes->get('kitchen-requisition',                  'Fnb\KitchenController::kitchenRequisition');
+    $routes->post('kitchen-requisition/store',           'Fnb\KitchenController::storeRequisition');
+    $routes->post('kitchen-requisition/status/(:num)',   'Fnb\KitchenController::updateRequisitionStatus/$1');
+    $routes->post('kitchen-requisition/delete/(:num)',   'Fnb\KitchenController::deleteRequisition/$1');
+
+    // F&B Inventory, Stock Movements & Waste Log
+    $routes->get('stock-list',                     'Fnb\StockController::stockList');
+    $routes->post('stock-list/store',              'Fnb\StockController::storeIngredient');
+    $routes->post('stock-list/update/(:num)',      'Fnb\StockController::updateIngredient/$1');
+    $routes->post('stock-list/delete/(:num)',      'Fnb\StockController::deleteIngredient/$1');
+
+    $routes->get('stock-movement',                 'Fnb\StockController::stockMovement');
+    $routes->post('stock-movement/store',          'Fnb\StockController::storeMovement');
+
+    $routes->get('waste-log',                      'Fnb\StockController::wasteLog');
+    $routes->post('waste-log/store',               'Fnb\StockController::storeWaste');
+});
+
+// ---------------------------------------------------------------
 // Accounting
 // ---------------------------------------------------------------
 $routes->group('accounting', function ($routes) {
@@ -450,13 +523,6 @@ $routes->group('reports', function ($routes) {
 });
 
 // --- Generated Placeholders ---
-$routes->get('fnb/pos-order', 'FnbController::posOrder');
-$routes->get('fnb/pos-table', 'FnbController::posTable');
-$routes->get('fnb/pos-history', 'FnbController::posHistory');
-$routes->get('fnb/menu-list', 'FnbController::menuList');
-$routes->get('fnb/menu-category', 'FnbController::menuCategory');
-$routes->get('fnb/kitchen-display', 'FnbController::kitchenDisplay');
-$routes->get('fnb/kitchen-queue', 'FnbController::kitchenQueue');
 $routes->get('accounting/store-list', 'AccountingController::storeList');
 $routes->get('accounting/requisition', 'AccountingController::requisition');
 $routes->get('accounting/stock-opname', 'AccountingController::stockOpname');

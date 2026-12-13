@@ -26,6 +26,7 @@ class OnePmsSeeder extends Seeder
         $this->seedAccountingMaster();
         $this->seedCompanyMaster($now);
         $this->seedHousekeepingMaster($now);
+        $this->seedFnbMaster($now);
     }
 
     private function seedModules(string $now): void
@@ -1579,6 +1580,205 @@ class OnePmsSeeder extends Seeder
                     $row['is_serviceable'] = 1;
                 }
                 $this->db->table('pms_extra_charges')->insert($row);
+            }
+        }
+    }
+
+    private function seedFnbMaster(string $now): void
+    {
+        if (! $this->db->tableExists('pms_fnb_outlets')) {
+            return;
+        }
+
+        $coaMap = array_column($this->db->table('pms_coa')->select('id, code')->get()->getResultArray(), 'id', 'code');
+        $mainBranch = $this->db->table('pms_branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->limit(1)->get()->getRowArray();
+        $branchId = $mainBranch ? (int) $mainBranch['id'] : null;
+
+        // 1. Starter Outlets (linked to USALI Revenue & Cash Outlet COA)
+        $outlets = [
+            ['code' => 'OUT-RESTO', 'name' => 'Nusantara Restaurant',  'outlet_type' => 'restaurant',   'food_coa' => '42011', 'bev_coa' => '42021', 'cash_coa' => '11011', 'open_time' => '06:00:00', 'close_time' => '23:00:00', 'description' => 'All-day dining restaurant & breakfast buffet.'],
+            ['code' => 'OUT-LNG',   'name' => 'Sky Lounge & Bar',      'outlet_type' => 'lounge',       'food_coa' => '42011', 'bev_coa' => '42021', 'cash_coa' => '11011', 'open_time' => '11:00:00', 'close_time' => '23:59:00', 'description' => 'Lobby lounge, coffee bar & evening cocktails.'],
+            ['code' => 'OUT-RS',    'name' => 'In-Room Dining (24H)',  'outlet_type' => 'room_service', 'food_coa' => '42012', 'bev_coa' => '42022', 'cash_coa' => '11011', 'open_time' => '00:00:00', 'close_time' => '23:59:00', 'description' => 'Layanan Room Service 24 jam langsung ke kamar tamu.'],
+        ];
+        foreach ($outlets as $o) {
+            if ($this->db->table('pms_fnb_outlets')->where('code', $o['code'])->countAllResults() === 0) {
+                $this->db->table('pms_fnb_outlets')->insert([
+                    'code'        => $o['code'],
+                    'name'        => $o['name'],
+                    'outlet_type' => $o['outlet_type'],
+                    'branch_id'   => $branchId,
+                    'food_coa_id' => $coaMap[$o['food_coa']] ?? null,
+                    'bev_coa_id'  => $coaMap[$o['bev_coa']] ?? null,
+                    'cash_coa_id' => $coaMap[$o['cash_coa']] ?? ($coaMap['11010'] ?? null),
+                    'open_time'   => $o['open_time'],
+                    'close_time'  => $o['close_time'],
+                    'description' => $o['description'],
+                    'is_active'   => 1,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ]);
+            }
+        }
+        $outletMap = array_column($this->db->table('pms_fnb_outlets')->select('id, code')->get()->getResultArray(), 'id', 'code');
+
+        // 2. Starter Tables
+        $restoId = $outletMap['OUT-RESTO'] ?? null;
+        $lngId   = $outletMap['OUT-LNG'] ?? null;
+        if ($restoId && $this->db->table('pms_fnb_tables')->countAllResults() === 0) {
+            $tables = [];
+            for ($i = 1; $i <= 8; $i++) {
+                $tables[] = [
+                    'outlet_id'  => $restoId,
+                    'table_no'   => 'T-' . str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                    'table_name' => 'Table ' . $i,
+                    'capacity'   => $i <= 4 ? 4 : ($i <= 6 ? 2 : 6),
+                    'area'       => $i <= 6 ? 'Indoor Main' : 'Terrace / Outdoor',
+                    'status'     => 'Available',
+                    'is_active'  => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            if ($lngId) {
+                for ($i = 1; $i <= 4; $i++) {
+                    $tables[] = [
+                        'outlet_id'  => $lngId,
+                        'table_no'   => 'L-' . str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                        'table_name' => 'Lounge Sofa ' . $i,
+                        'capacity'   => 4,
+                        'area'       => 'Lounge Area',
+                        'status'     => 'Available',
+                        'is_active'  => 1,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+            $this->db->table('pms_fnb_tables')->insertBatch($tables);
+        }
+
+        // 3. Starter Menu Categories
+        $cats = [
+            ['code' => 'CAT-MAIN', 'name' => 'Main Course',      'item_type' => 'food',     'coa' => '42011', 'sort' => 1],
+            ['code' => 'CAT-APP',  'name' => 'Appetizer & Soup', 'item_type' => 'food',     'coa' => '42011', 'sort' => 2],
+            ['code' => 'CAT-DES',  'name' => 'Dessert & Pastry', 'item_type' => 'food',     'coa' => '42011', 'sort' => 3],
+            ['code' => 'CAT-COF',  'name' => 'Coffee & Tea',     'item_type' => 'beverage', 'coa' => '42021', 'sort' => 4],
+            ['code' => 'CAT-JUI',  'name' => 'Juice & Mocktail', 'item_type' => 'beverage', 'coa' => '42021', 'sort' => 5],
+            ['code' => 'CAT-SOFT', 'name' => 'Soft Drink & Beer','item_type' => 'beverage', 'coa' => '42021', 'sort' => 6],
+        ];
+        foreach ($cats as $c) {
+            if ($this->db->table('pms_fnb_categories')->where('code', $c['code'])->countAllResults() === 0) {
+                $this->db->table('pms_fnb_categories')->insert([
+                    'code'       => $c['code'],
+                    'name'       => $c['name'],
+                    'item_type'  => $c['item_type'],
+                    'coa_id'     => $coaMap[$c['coa']] ?? null,
+                    'sort_order' => $c['sort'],
+                    'is_active'  => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+        $catMap = array_column($this->db->table('pms_fnb_categories')->select('id, code')->get()->getResultArray(), 'id', 'code');
+
+        // 4. Starter Ingredients (F&B Stock)
+        $ings = [
+            ['code' => 'ING-RICE', 'name' => 'Beras Pandan Wangi',        'category' => 'Dry Goods',    'unit' => 'kg',  'stock' => 45, 'min' => 10, 'par' => 60, 'cost' => 16000,  'loc' => 'Dry Store'],
+            ['code' => 'ING-CHKN', 'name' => 'Daging Ayam Fillet',        'category' => 'Meat & Poultry','unit'=> 'kg',  'stock' => 22, 'min' => 8,  'par' => 35, 'cost' => 48000,  'loc' => 'Chiller Meat'],
+            ['code' => 'ING-BEEF', 'name' => 'Beef Sirloin Imported',     'category' => 'Meat & Poultry','unit'=> 'kg',  'stock' => 14, 'min' => 5,  'par' => 20, 'cost' => 165000, 'loc' => 'Chiller Meat'],
+            ['code' => 'ING-EGG',  'name' => 'Telur Ayam Negeri',         'category' => 'Dairy & Egg',  'unit' => 'pcs', 'stock' => 180,'min' => 50, 'par' => 240,'cost' => 2200,   'loc' => 'Chiller Dairy'],
+            ['code' => 'ING-OIL',  'name' => 'Minyak Goreng Premium',     'category' => 'Dry Goods',    'unit' => 'ltr', 'stock' => 30, 'min' => 10, 'par' => 40, 'cost' => 19000,  'loc' => 'Dry Store'],
+            ['code' => 'ING-COFB', 'name' => 'Arabica Espresso Beans',    'category' => 'Beverage Raw', 'unit' => 'kg',  'stock' => 8,  'min' => 2,  'par' => 12, 'cost' => 240000, 'loc' => 'Bar Store'],
+            ['code' => 'ING-MILK', 'name' => 'Fresh Milk Full Cream',     'category' => 'Dairy & Egg',  'unit' => 'ltr', 'stock' => 24, 'min' => 8,  'par' => 36, 'cost' => 21000,  'loc' => 'Bar Chiller'],
+            ['code' => 'ING-ORNG', 'name' => 'Jeruk Peras Segar',         'category' => 'Produce',      'unit' => 'kg',  'stock' => 15, 'min' => 5,  'par' => 25, 'cost' => 26000,  'loc' => 'Produce Chiller'],
+            ['code' => 'ING-BREAD','name' => 'Artisan Toast Bread Loaf',  'category' => 'Bakery',       'unit' => 'pcs', 'stock' => 40, 'min' => 10, 'par' => 50, 'cost' => 4500,   'loc' => 'Pastry'],
+            ['code' => 'ING-SYRP', 'name' => 'Simple Sugar & Mint Syrup', 'category' => 'Beverage Raw', 'unit' => 'ltr', 'stock' => 10, 'min' => 3,  'par' => 15, 'cost' => 32000,  'loc' => 'Bar Store'],
+        ];
+        foreach ($ings as $ig) {
+            if ($this->db->table('pms_fnb_ingredients')->where('code', $ig['code'])->countAllResults() === 0) {
+                $this->db->table('pms_fnb_ingredients')->insert([
+                    'code'             => $ig['code'],
+                    'name'             => $ig['name'],
+                    'category'         => $ig['category'],
+                    'unit'             => $ig['unit'],
+                    'current_stock'    => $ig['stock'],
+                    'min_stock'        => $ig['min'],
+                    'par_stock'        => $ig['par'],
+                    'unit_cost'        => $ig['cost'],
+                    'storage_location' => $ig['loc'],
+                    'is_active'        => 1,
+                    'created_at'       => $now,
+                    'updated_at'       => $now,
+                ]);
+            }
+        }
+        $ingMap = array_column($this->db->table('pms_fnb_ingredients')->select('id, code')->get()->getResultArray(), 'id', 'code');
+
+        // 5. Starter F&B Menus (linked to Outlets, Categories & USALI COAs)
+        $menus = [
+            ['code' => 'MNU-NSG',  'name' => 'Nasi Goreng Nusantara Spesial', 'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 85000,  'cost' => 21000, 'coa' => '42011'],
+            ['code' => 'MNU-STK',  'name' => 'Grilled Sirloin Steak 200g',    'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 185000, 'cost' => 58000, 'coa' => '42011'],
+            ['code' => 'MNU-CLUB', 'name' => 'Hotel Club Sandwich & Fries',   'cat' => 'CAT-APP',  'type' => 'food',     'station' => 'Cold Kitchen', 'price' => 75000,  'cost' => 19500, 'coa' => '42011'],
+            ['code' => 'MNU-SOPB', 'name' => 'Sop Buntut Klasik + Nasi',      'cat' => 'CAT-MAIN', 'type' => 'food',     'station' => 'Hot Kitchen',  'price' => 135000, 'cost' => 42000, 'coa' => '42011'],
+            ['code' => 'MNU-CAKE', 'name' => 'Belgian Chocolate Lava Cake',   'cat' => 'CAT-DES',  'type' => 'food',     'station' => 'Pastry',       'price' => 62000,  'cost' => 15000, 'coa' => '42011'],
+            ['code' => 'MNU-CAP',  'name' => 'Cappuccino / Caffe Latte',      'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 45000,  'cost' => 9500,  'coa' => '42021'],
+            ['code' => 'MNU-AMRC', 'name' => 'Iced / Hot Americano',          'cat' => 'CAT-COF',  'type' => 'beverage', 'station' => 'Bar',          'price' => 38000,  'cost' => 5200,  'coa' => '42021'],
+            ['code' => 'MNU-ORGJ', 'name' => 'Fresh Squeezed Orange Juice',   'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 48000,  'cost' => 11000, 'coa' => '42021'],
+            ['code' => 'MNU-MOJT', 'name' => 'Virgin Lychee Mint Mojito',     'cat' => 'CAT-JUI',  'type' => 'beverage', 'station' => 'Bar',          'price' => 52000,  'cost' => 9000,  'coa' => '42021'],
+        ];
+        foreach ($menus as $mn) {
+            if ($this->db->table('pms_fnb_menus')->where('code', $mn['code'])->countAllResults() === 0) {
+                $this->db->table('pms_fnb_menus')->insert([
+                    'code'             => $mn['code'],
+                    'name'             => $mn['name'],
+                    'outlet_id'        => $restoId,
+                    'category_id'      => $catMap[$mn['cat']] ?? null,
+                    'item_type'        => $mn['type'],
+                    'kitchen_station'  => $mn['station'],
+                    'selling_price'    => $mn['price'],
+                    'cost_price'       => $mn['cost'],
+                    'coa_id'           => $coaMap[$mn['coa']] ?? null,
+                    'is_taxable'       => 1,
+                    'is_serviceable'   => 1,
+                    'is_tax_inclusive' => 0,
+                    'is_available'     => 1,
+                    'is_active'        => 1,
+                    'created_at'       => $now,
+                    'updated_at'       => $now,
+                ]);
+            }
+        }
+        $menuMap = array_column($this->db->table('pms_fnb_menus')->select('id, code')->get()->getResultArray(), 'id', 'code');
+
+        // 6. Starter Recipes (for Recipe Costing & Auto Stock Deduction)
+        if ($this->db->table('pms_fnb_recipes')->countAllResults() === 0) {
+            $recipes = [
+                ['MNU-NSG', 'ING-RICE', 0.250, 'kg'],
+                ['MNU-NSG', 'ING-CHKN', 0.120, 'kg'],
+                ['MNU-NSG', 'ING-EGG',  1.000, 'pcs'],
+                ['MNU-NSG', 'ING-OIL',  0.040, 'ltr'],
+                ['MNU-STK', 'ING-BEEF', 0.220, 'kg'],
+                ['MNU-STK', 'ING-OIL',  0.030, 'ltr'],
+                ['MNU-CAP', 'ING-COFB', 0.018, 'kg'],
+                ['MNU-CAP', 'ING-MILK', 0.180, 'ltr'],
+                ['MNU-ORGJ','ING-ORNG', 0.350, 'kg'],
+            ];
+            $batch = [];
+            foreach ($recipes as [$mc, $ic, $q, $u]) {
+                if (isset($menuMap[$mc], $ingMap[$ic])) {
+                    $batch[] = [
+                        'menu_id'       => (int) $menuMap[$mc],
+                        'ingredient_id' => (int) $ingMap[$ic],
+                        'qty'           => $q,
+                        'unit'          => $u,
+                        'created_at'    => $now,
+                        'updated_at'    => $now,
+                    ];
+                }
+            }
+            if (! empty($batch)) {
+                $this->db->table('pms_fnb_recipes')->insertBatch($batch);
             }
         }
     }
