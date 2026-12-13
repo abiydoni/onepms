@@ -107,15 +107,17 @@
         $jsSubMenus[$modKey] = [];
         foreach ($mod['sub_menus'] as $sub) {
             $subLabel = $sub[$nameField];
+            $subUid   = $modKey . '::' . ($sub['sub_key'] ?? $sub['id']);
             $jsSubMenus[$modKey][] = [
+                'key'   => $subUid,
                 'label' => $subLabel,
                 'icon'  => $sub['icon'],
                 'color' => $sub['color']
             ];
 
-            $jsSidebarOptions[$subLabel] = [];
+            $jsSidebarOptions[$subUid] = [];
             foreach ($sub['items'] as $item) {
-                $jsSidebarOptions[$subLabel][] = [
+                $jsSidebarOptions[$subUid][] = [
                     'label' => $item[$nameField],
                     'icon'  => $item['icon'],
                     'url'   => $item['route'] ? (str_starts_with($item['route'], 'http') ? $item['route'] : $baseUrl . ltrim($item['route'], '/')) : '#'
@@ -287,8 +289,11 @@
 
         if (items.length > 0) {
             items.forEach(item => {
+                const safeKey   = String(item.key || item.label).replace(/'/g, "\\'");
+                const safeLabel = String(item.label || '').replace(/'/g, "\\'");
                 html += `
-                    <button onclick="switchSidebar('${item.label}', this)"
+                    <button onclick="switchSidebar('${safeKey}', '${safeLabel}', this)"
+                            data-subkey="${item.key}"
                             data-label="${item.label}"
                             data-color="${item.color}"
                             class="submenu-icon flex-shrink-0 group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/70 hover:bg-white transition-all">
@@ -303,11 +308,11 @@
         bar.innerHTML = html;
         localStorage.setItem('pms_active_module', moduleKey);
 
-        let activeLabel = null;
+        let activeItem = null;
 
         if (subMenus[moduleKey]) {
             for (const item of subMenus[moduleKey]) {
-                const options = sidebarOptions[item.label] || [];
+                const options = sidebarOptions[item.key] || [];
                 const match = options.find(opt => {
                     try {
                         if (!opt.url || opt.url === '#' || opt.url === '') return false;
@@ -318,30 +323,36 @@
                 });
 
                 if (match) {
-                    activeLabel = item.label;
+                    activeItem = item;
                     break;
                 }
             }
         }
 
-        const finalLabel = activeLabel || (items.length > 0 ? items[0].label : null);
-        if (finalLabel) {
-            const targetBtn = bar.querySelector(`[data-label="${finalLabel}"]`);
-            switchSidebar(finalLabel, targetBtn);
+        const finalItem = activeItem || (items.length > 0 ? items[0] : null);
+        if (finalItem) {
+            const targetBtn = bar.querySelector(`[data-subkey="${finalItem.key}"]`);
+            switchSidebar(finalItem.key, finalItem.label, targetBtn);
         }
     }
 
-    function switchSidebar(itemLabel, btn) {
+    function switchSidebar(subKey, itemLabel, btn) {
         const nav = document.getElementById('sidebar-nav');
         const title = document.getElementById('sidebar-title');
         if (!nav) return;
+
+        // Backward-compat if called with (label, btn)
+        if (typeof itemLabel !== 'string') {
+            btn = itemLabel;
+            itemLabel = subKey;
+        }
 
         const currentLocale = '<?= service('request')->getLocale() ?>';
         if (title) {
             const menuText = currentLocale === 'id' ? 'Menu ' : ' Menu';
             title.innerText = currentLocale === 'id' ? menuText + itemLabel : itemLabel + menuText;
         }
-        localStorage.setItem('pms_active_submenu', itemLabel);
+        localStorage.setItem('pms_active_submenu', subKey);
 
         if (btn) {
             document.querySelectorAll('.submenu-icon').forEach(b => {
@@ -363,7 +374,7 @@
 
         let html = '';
         const currentUrlStr = new URL(window.location.href).href.split('#')[0].replace(/\/$/, '');
-        const options = sidebarOptions[itemLabel] || [];
+        const options = sidebarOptions[subKey] || sidebarOptions[itemLabel] || [];
         const lastClickedLabel = localStorage.getItem('pms_last_clicked_sidebar');
 
         let exactMatchFound = false;
@@ -435,7 +446,7 @@
         for (const modKey of authorizedKeys) {
             const subs = subMenus[modKey] || [];
             for (const sub of subs) {
-                const opts = sidebarOptions[sub.label] || [];
+                const opts = sidebarOptions[sub.key] || [];
                 const hit = opts.some(opt => {
                     if (!opt.url || opt.url === '#') return false;
                     try {
