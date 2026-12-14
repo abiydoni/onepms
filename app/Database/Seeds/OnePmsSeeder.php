@@ -822,6 +822,7 @@ class OnePmsSeeder extends Seeder
             ['code' => 'LAUNDRY',        'name' => 'Laundry Service',              'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43011', 'coa' => '43011'],
             ['code' => 'SPA',            'name' => 'Spa & Massage',                'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43012', 'coa' => '43012'],
             ['code' => 'MISC_OTHER',     'name' => 'Other / Miscellaneous Charge', 'type' => 'DEBIT',  'dr' => '11020', 'cr' => '43013', 'coa' => '43013'],
+            ['code' => 'REFUND',         'name' => 'Refund Deposit / Paid Out',    'type' => 'DEBIT',  'dr' => '11020', 'cr' => null,    'coa' => '11020'],
             ['code' => 'DISCOUNT',       'name' => 'Discount',                     'type' => 'CREDIT', 'dr' => '41019', 'cr' => '11020', 'coa' => '41019'],
             ['code' => 'PAYMENT',        'name' => 'Payment / Deposit',            'type' => 'CREDIT', 'dr' => null,    'cr' => '11020', 'coa' => '11020'],
         ];

@@ -143,6 +143,7 @@ $routes->group('front-office', function ($routes) {
     $routes->post('folio/post-charge',            'FrontOffice\FolioController::postCharge');
     $routes->post('folio/post-room-charge/(:num)','FrontOffice\FolioController::postRoomCharge/$1');
     $routes->post('folio/add-payment',            'FrontOffice\FolioController::addPayment');
+    $routes->post('folio/refund-deposit',         'FrontOffice\FolioController::refundDeposit');
     $routes->post('folio/transfer-item',          'FrontOffice\FolioController::transferItem');
     $routes->post('folio/void-item/(:num)',       'FrontOffice\FolioController::voidItem/$1');
     $routes->post('folio/save-notes/(:num)',      'FrontOffice\FolioController::saveNotes/$1');

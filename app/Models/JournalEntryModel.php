@@ -114,8 +114,8 @@ class JournalEntryModel extends PmsBaseModel
         $txType = strtoupper((string) ($folio['tx_type'] ?? 'DEBIT'));
         $total  = round((float) ($folio['total_amount'] ?? 0), 2);
 
-        // Payment credit rows are journalized by postForPayment()
-        if ($txCode === 'PAYMENT' || $total <= 0) {
+        // Payment & Refund rows are journalized by postForPayment()
+        if (in_array($txCode, ['PAYMENT', 'REFUND', 'PAID_OUT'], true) || $total <= 0) {
             return 0;
         }
 

@@ -40,6 +40,13 @@
                 class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white shadow font-bold text-xs inline-flex items-center gap-1.5 hover:bg-emerald-700">
             <i class="cil-money"></i> <?= esc(ld('App.folio_add_payment')) ?>
         </button>
+
+        <?php if ($folio_balance < -0.01 || ($net_payments ?? 0) > 0): ?>
+            <button type="button" onclick="folioOpenRefundModal()"
+                    class="px-3.5 py-2 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 <?= $folio_balance < -0.01 ? 'bg-amber-500 text-white shadow hover:bg-amber-600' : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100' ?>">
+                <i class="cil-action-undo"></i> <?= esc(ld('App.folio_refund_deposit')) ?>
+            </button>
+        <?php endif; ?>
     <?php endif; ?>
 
     <?php if ($reservation['status'] === 'Checked-In'): ?>
@@ -114,13 +121,18 @@ $stBadge = match ($reservation['status']) {
                 </div>
                 <div class="px-3.5 py-2 rounded-xl bg-rose-50/70 border border-rose-100">
                     <div class="text-[10px] font-bold text-rose-500 uppercase"><?= esc(ld('App.folio_posted_charges')) ?></div>
-                    <div class="text-sm font-black text-rose-600 font-mono mt-0.5">Rp <?= number_format((float) $total_debits, 0, ',', '.') ?></div>
+                    <div class="text-sm font-black text-rose-600 font-mono mt-0.5">Rp <?= number_format((float) ($net_charges ?? $total_debits), 0, ',', '.') ?></div>
                 </div>
                 <div class="px-3.5 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100">
                     <div class="text-[10px] font-bold text-emerald-600 uppercase"><?= esc(ld('App.folio_total_payments')) ?></div>
-                    <div class="text-sm font-black text-emerald-600 font-mono mt-0.5">Rp <?= number_format((float) $total_credits, 0, ',', '.') ?></div>
+                    <div class="text-sm font-black text-emerald-600 font-mono mt-0.5">Rp <?= number_format((float) ($net_payments ?? $total_credits), 0, ',', '.') ?></div>
+                    <?php if (($total_refunds ?? 0) > 0.01): ?>
+                        <div class="text-[9.5px] font-semibold text-amber-700 mt-0.5">
+                            <?= esc(ld('App.folio_refund_short')) ?>: Rp <?= number_format((float) $total_refunds, 0, ',', '.') ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
-                <div class="px-3.5 py-2 rounded-xl <?= $folio_balance > 0 ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white' ?>">
+                <div class="px-3.5 py-2 rounded-xl <?= $folio_balance > 0.01 ? 'bg-rose-600 text-white' : ($folio_balance < -0.01 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white') ?>">
                     <div class="text-[10px] font-bold uppercase opacity-80"><?= esc(ld('App.folio_current_balance')) ?></div>
                     <div class="text-sm font-black font-mono mt-0.5">Rp <?= number_format((float) $folio_balance, 0, ',', '.') ?></div>
                 </div>
@@ -191,6 +203,21 @@ $stBadge = match ($reservation['status']) {
                 <span><?= esc(ld('App.folio_room_charge_pending_hint')) ?></span>
             </div>
         <?php endif; ?>
+
+        <?php if ($folio_balance < -0.01 && $canEdit): ?>
+            <div class="mt-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="cil-wallet text-amber-600 text-base"></i>
+                    <span>
+                        <?= str_replace('{amount}', '<strong class="font-mono">Rp ' . number_format(abs((float) $folio_balance), 0, ',', '.') . '</strong>', esc(ld('App.folio_overpayment_banner'))) ?>
+                    </span>
+                </div>
+                <button type="button" onclick="folioOpenRefundModal()"
+                        class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm shrink-0">
+                    <i class="cil-action-undo"></i> <?= esc(ld('App.folio_refund_now_btn')) ?>
+                </button>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- Folio Ledger (Unified for Personal Single-Room; Tabs for Group / Multi-Room) -->
@@ -247,20 +274,26 @@ $stBadge = match ($reservation['status']) {
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($folio['transactions'] as $t): ?>
-                                        <?php $isCredit = ($t['debit_credit'] ?? 'DEBIT') === 'CREDIT'; ?>
+                                        <?php
+                                            $isCredit = ($t['debit_credit'] ?? 'DEBIT') === 'CREDIT';
+                                            $isRefund = in_array(strtoupper((string) ($t['type_code'] ?? '')), ['REFUND', 'PAID_OUT'], true);
+                                            $txBadgeCls = $isRefund
+                                                ? 'bg-amber-100 text-amber-800'
+                                                : ($isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700');
+                                        ?>
                                         <tr class="hover:bg-slate-50/80 transition-colors">
                                             <td class="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500">
                                                 <?= date('d/m/Y H:i', strtotime($t['created_at'])) ?>
                                             </td>
                                             <td class="px-3 py-2.5 whitespace-nowrap">
-                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold <?= $isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' ?>">
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold <?= $txBadgeCls ?>">
                                                     <?= esc($t['type_name'] ?? '-') ?>
                                                 </span>
                                             </td>
                                             <td class="px-3 py-2.5">
                                                 <div class="font-semibold text-slate-800"><?= esc($t['description']) ?></div>
-                                                <?php if ($isCredit && (! empty($t['payment_method_name']) || ! empty($t['ref_number']) || ! empty($t['payment_remarks']))): ?>
-                                                    <div class="text-[10px] text-emerald-700">
+                                                <?php if (($isCredit || $isRefund) && (! empty($t['payment_method_name']) || ! empty($t['ref_number']) || ! empty($t['payment_remarks']))): ?>
+                                                    <div class="text-[10px] <?= $isRefund ? 'text-amber-700' : 'text-emerald-700' ?>">
                                                         <?= esc($t['payment_method_name'] ?? '') ?>
                                                         <?= ! empty($t['ref_number']) ? ' • Ref: ' . esc($t['ref_number']) : '' ?>
                                                         <?= ! empty($t['payment_remarks']) ? ' • ' . esc($t['payment_remarks']) : '' ?>
@@ -587,6 +620,88 @@ $stBadge = match ($reservation['status']) {
     </div>
 </div>
 
+<!-- Modal: Refund Excess Deposit / Paid Out -->
+<div id="modal-folio-refund" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-amber-200 bg-amber-50 text-amber-950">
+            <h3 class="font-black text-sm flex items-center gap-2">
+                <i class="cil-action-undo text-amber-600"></i>
+                <?= esc(ld('App.folio_refund_deposit')) ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-folio-refund')" class="text-amber-700 hover:text-amber-950 p-1">
+                <i class="cil-x"></i>
+            </button>
+        </div>
+        <form id="form-folio-refund" onsubmit="folioSubmitRefund(event)" class="p-5 space-y-3.5">
+            <?= csrf_field() ?>
+            <input type="hidden" name="reservation_id" value="<?= (int) $reservation['id'] ?>">
+
+            <div class="px-3 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+                <div class="flex justify-between">
+                    <span><?= esc(ld('App.folio_excess_deposit')) ?>:</span>
+                    <strong class="font-mono text-amber-800">Rp <?= number_format(max(0, -(float) $folio_balance), 0, ',', '.') ?></strong>
+                </div>
+                <div class="text-[10px] text-amber-700"><?= esc(ld('App.folio_refund_journal_hint')) ?></div>
+            </div>
+
+            <div class="<?= ! empty($is_multi_folio) ? 'grid grid-cols-2 gap-3' : '' ?>">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_refund_method')) ?> *</label>
+                    <select name="payment_type_id" required
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                        <option value="">-- Select --</option>
+                        <?php foreach ($paymentTypes as $pt): ?>
+                            <option value="<?= (int) $pt['id'] ?>"><?= esc($pt['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php if (! empty($is_multi_folio)): ?>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_route_to')) ?></label>
+                    <select name="room_id" id="folio-refund-room-id" onchange="folioAutoFillRefund()"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                        <option value=""><?= esc(ld('App.folio_master_label')) ?></option>
+                        <?php foreach ($rooms as $rm): if (! empty($rm['room_id'])): ?>
+                            <option value="<?= (int) $rm['room_id'] ?>"><?= esc(ld('App.room_short')) ?> <?= esc($rm['room_number']) ?></option>
+                        <?php endif; endforeach; ?>
+                    </select>
+                </div>
+                <?php else: ?>
+                    <input type="hidden" name="room_id" id="folio-refund-room-id" value="<?= esc((string) ($single_room_id ?? '')) ?>">
+                <?php endif; ?>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_refund_amount')) ?> *</label>
+                    <input type="number" step="0.01" min="1" name="amount" id="folio-refund-amount" required
+                           class="w-full px-3 py-2 bg-slate-50 border border-amber-300 rounded-xl text-xs font-mono text-right text-amber-800 font-black">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.ci_payment_ref')) ?></label>
+                    <input type="text" name="ref_number" placeholder="Receipt / Transfer Ref" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_refund_reason')) ?></label>
+                <input type="text" name="remarks" placeholder="<?= esc(ld('App.folio_refund_reason_placeholder')) ?>" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-folio-refund')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    <?= esc(ld('App.cancel')) ?>
+                </button>
+                <button type="submit" id="btn-folio-refund-save"
+                        class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow">
+                    <i class="cil-action-undo mr-1"></i> <?= esc(ld('App.folio_refund_confirm_btn')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal: Transfer Item -->
 <div id="modal-folio-transfer" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
@@ -637,6 +752,7 @@ $stBadge = match ($reservation['status']) {
         <?php endforeach; ?>
     };
     var overallBalance = <?= (float) ($folio_balance > 0 ? $folio_balance : max(0, (float) $reservation['balance_amount'])) ?>;
+    var excessDeposit  = <?= (float) ($folio_balance < 0 ? abs((float) $folio_balance) : 0) ?>;
 
     window.folioSwitchTab = function(activeKey) {
         window._folioActiveTabKey = activeKey;
@@ -940,6 +1056,48 @@ $stBadge = match ($reservation['status']) {
             var data = await resp.json();
             if (data.status === 'success') {
                 pmsCloseModal('modal-folio-payment');
+                await folioFastRefresh(data.message);
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    };
+
+    window.folioOpenRefundModal = function() {
+        pmsOpenModal('modal-folio-refund');
+        window.folioAutoFillRefund();
+    };
+
+    window.folioAutoFillRefund = function() {
+        var roomSel = document.getElementById('folio-refund-room-id');
+        var amtInp  = document.getElementById('folio-refund-amount');
+        if (!amtInp) return;
+        var tabBal = roomSel ? (tabBalances[roomSel.value] || 0) : 0;
+        var val = tabBal < 0 ? Math.abs(tabBal) : excessDeposit;
+        amtInp.value = val > 0 ? Math.round(val) : '';
+    };
+
+    window.folioSubmitRefund = async function(e) {
+        e.preventDefault();
+        var btn = document.getElementById('btn-folio-refund-save');
+        var origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> ' + (folioIsId ? 'Memproses...' : 'Processing...');
+        try {
+            var resp = await fetch('<?= base_url('front-office/folio/refund-deposit') ?>', {
+                method: 'POST',
+                body: new FormData(e.target),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (data.status === 'success') {
+                pmsCloseModal('modal-folio-refund');
                 await folioFastRefresh(data.message);
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });

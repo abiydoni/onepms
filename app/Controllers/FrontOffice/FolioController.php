@@ -410,14 +410,17 @@ class FolioController extends BaseController
 
         $totalDebits         = 0.0;
         $totalCredits        = 0.0;
+        $totalRefunds        = 0.0;
         $hasRoomChargePosted = false;
 
         foreach ($transactions as $t) {
             $amt      = (float) ($t['total_amount'] ?? 0);
+            $txCode   = strtoupper((string) ($t['type_code'] ?? ''));
             $isCredit = ($t['debit_credit'] ?? 'DEBIT') === 'CREDIT';
+            $isRefund = in_array($txCode, ['REFUND', 'PAID_OUT'], true);
             $signed   = $isCredit ? -$amt : $amt;
 
-            if (in_array((string) ($t['type_code'] ?? ''), ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP'], true)) {
+            if (in_array($txCode, ['ROOM_CHARGE', 'ROOM_TRANSIENT', 'ROOM_GROUP'], true)) {
                 $hasRoomChargePosted = true;
             }
 
@@ -425,6 +428,9 @@ class FolioController extends BaseController
                 $totalCredits += $amt;
             } else {
                 $totalDebits += $amt;
+                if ($isRefund) {
+                    $totalRefunds += $amt;
+                }
             }
 
             if (! $isMultiFolio) {
@@ -471,10 +477,13 @@ class FolioController extends BaseController
             'nights'                 => $nights,
             'total_debits'           => round($totalDebits, 2),
             'total_credits'          => round($totalCredits, 2),
+            'total_refunds'          => round($totalRefunds, 2),
+            'net_charges'            => round(max(0, $totalDebits - $totalRefunds), 2),
+            'net_payments'           => round(max(0, $totalCredits - $totalRefunds), 2),
             'folio_balance'          => round($totalDebits - $totalCredits, 2),
             'can_checkout'           => FolioModel::isFolioReadyForCheckOut($totalDebits, $totalCredits, count($transactions), (float) ($reservation['total_amount'] ?? 0)),
             'has_room_charge_posted' => $hasRoomChargePosted,
-            'transactionTypes'       => $this->transactionTypeModel->where('type', 'DEBIT')->orderBy('name', 'ASC')->findAll(),
+            'transactionTypes'       => $this->transactionTypeModel->where('type', 'DEBIT')->whereNotIn('code', ['REFUND', 'PAID_OUT'])->orderBy('name', 'ASC')->findAll(),
             'paymentTypes'           => $paymentTypeModel->where('is_active', 1)->orderBy('name', 'ASC')->findAll(),
             'extraCharges'           => $activeExtraCharges,
             'global_tax_inclusive'   => $taxServiceModel->isGlobalTaxInclusive(),
@@ -876,6 +885,121 @@ class FolioController extends BaseController
         }
 
         return $this->respondFolio(true, ld('App.folio_payment_posted'), 'front-office/folio/' . $reservationId);
+    }
+
+    /**
+     * Refund Excess Deposit / Paid-Out to Guest:
+     * - Posts a DEBIT REFUND row into pms_folios (brings negative folio balance back to Rp 0 so Check-Out unlocks)
+     * - Posts a NEGATIVE payment row into pms_payments (feeds DRR 'Paid Out / Refund Deposit')
+     * - Posts balanced USALI DRAFT Journal via JournalEntryModel::postForPayment():
+     *     DR 11020 AR Guest Ledger (or 21040 Unearned Revenue if Reserved)
+     *     CR Payment COA (11010 Cash FO / 11040 Bank BCA / etc.)
+     */
+    public function refundDeposit()
+    {
+        $reservationId = (int) $this->request->getPost('reservation_id');
+        $paymentTypeId = (int) $this->request->getPost('payment_type_id');
+        $roomId        = (int) $this->request->getPost('room_id') ?: null;
+        $amount        = round((float) $this->request->getPost('amount'), 2);
+        $refNumber     = trim((string) $this->request->getPost('ref_number'));
+        $remarks       = trim((string) $this->request->getPost('remarks'));
+
+        if ($reservationId <= 0 || $paymentTypeId <= 0 || $amount <= 0) {
+            return $this->respondFolio(false, ld('App.err_folio_missing_fields'), 'front-office/folio/' . $reservationId);
+        }
+
+        $reservation = $this->reservationModel->find($reservationId);
+        if (! $reservation) {
+            return $this->respondFolio(false, ld('App.no_data'), 'front-office/folio');
+        }
+
+        // Guard: cannot refund more than total net payments received on this reservation
+        $db         = \Config\Database::connect();
+        $paidRow    = $db->table('pms_payments')
+            ->selectSum('amount')
+            ->where('reservation_id', $reservationId)
+            ->where('deleted_at', null)
+            ->get()->getRowArray();
+        $netPaidDb  = round((float) ($paidRow['amount'] ?? 0), 2);
+        $ledger     = $this->folioModel->getLedgerTotalsByReservations([$reservationId])[$reservationId]
+            ?? ['debits' => 0.0, 'credits' => 0.0];
+        $maxAllowed = max($netPaidDb, round((float) $ledger['credits'], 2));
+
+        if ($amount > $maxAllowed + 0.01) {
+            return $this->respondFolio(
+                false,
+                str_replace('{max}', 'Rp ' . number_format($maxAllowed, 0, ',', '.'), ld('App.folio_err_refund_exceeds_paid')),
+                'front-office/folio/' . $reservationId
+            );
+        }
+
+        // Ensure REFUND transaction type exists (DEBIT, DR 11020)
+        $refundTxType = $this->transactionTypeModel->where('code', 'REFUND')->first();
+        if (! $refundTxType) {
+            $arCoaId = JournalEntryModel::resolveCoaId(['11020', '11010']);
+            $newTxId = (int) $this->transactionTypeModel->insert([
+                'code'          => 'REFUND',
+                'name'          => 'Refund Deposit / Paid Out',
+                'type'          => 'DEBIT',
+                'coa_id'        => $arCoaId,
+                'debit_coa_id'  => $arCoaId,
+                'credit_coa_id' => null,
+            ], true);
+            $refundTxType = $this->transactionTypeModel->find($newTxId);
+        }
+
+        if (! $refundTxType) {
+            return $this->respondFolio(false, ld('App.err_tx_type_missing'), 'front-office/folio/' . $reservationId);
+        }
+
+        $paymentType     = (new PaymentTypeModel())->find($paymentTypeId);
+        $paymentMethodNm = $paymentType['name'] ?? 'Cash';
+        $userId          = (int) (session('pms_user_id') ?? 0) ?: null;
+
+        $db->transStart();
+
+        $desc = 'Refund Deposit (' . $paymentMethodNm . ')'
+            . ($remarks !== '' ? ' — ' . $remarks : '')
+            . ($refNumber !== '' ? ' [Ref: ' . $refNumber . ']' : '');
+
+        $newFolioId = (int) $this->folioModel->insert([
+            'reservation_id'      => $reservationId,
+            'room_id'             => $roomId,
+            'transaction_type_id' => (int) $refundTxType['id'],
+            'description'         => $desc,
+            'qty'                 => 1,
+            'amount'              => $amount,
+            'subtotal'            => $amount,
+            'discount_amount'     => 0,
+            'tax_rate'            => 0,
+            'tax_amount'          => 0,
+            'total_amount'        => $amount,
+            'is_paid'             => 1,
+            'created_by'          => $userId,
+        ], true);
+
+        // Negative amount in pms_payments triggers DRR PAID_OUT & USALI Refund Journal in postForPayment()
+        $newPaymentId = (int) $this->paymentModel->insert([
+            'reservation_id'  => $reservationId,
+            'folio_id'        => $newFolioId,
+            'payment_type_id' => $paymentTypeId,
+            'amount'          => -$amount,
+            'payment_date'    => $this->getBusinessTimestamp(),
+            'ref_number'      => $refNumber !== '' ? $refNumber : null,
+            'remarks'         => $remarks !== '' ? ('Refund: ' . $remarks) : 'Refund Excess Deposit',
+            'created_by'      => $userId,
+        ], true);
+
+        JournalEntryModel::postForPayment($newPaymentId);
+
+        $this->folioModel->recalculateReservationFinancials($reservationId);
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return $this->respondFolio(false, ld('App.save_error'), 'front-office/folio/' . $reservationId);
+        }
+
+        return $this->respondFolio(true, ld('App.folio_refund_posted'), 'front-office/folio/' . $reservationId);
     }
 
     /**
