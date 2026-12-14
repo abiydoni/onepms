@@ -158,9 +158,9 @@ $footerBizDate = ! empty($active_business_date)
         isPageLoading = true;
         
         try {
-            // Start progress bar & Fade out
-            progressBar.style.width = '30%';
-            mainContent.style.opacity = opts.preserveScroll ? '0.6' : '0.3';
+            // Subtle top progress bar without jarring white opacity blink
+            progressBar.style.width = '35%';
+            mainContent.style.opacity = '0.92';
             
             const response = await fetch(url, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -203,8 +203,53 @@ $footerBizDate = ! empty($active_business_date)
                     curBdate.textContent = newBdate.textContent;
                 }
                 
-                // 3. Update Sidebar Active State
-                updateSidebarActive(url);
+                // 3. Sync Navigation ONLY if module/sub-menu actually changed (prevents any menu flicker!)
+                const curIconBar = document.getElementById('icon-bar');
+                const newIconBar = doc.getElementById('icon-bar');
+                const newMod     = newIconBar ? (newIconBar.getAttribute('data-ssr-module') || '') : '';
+                const newSub     = newIconBar ? (newIconBar.getAttribute('data-ssr-subkey') || '') : '';
+                const curMod     = curIconBar ? (curIconBar.getAttribute('data-ssr-module') || '') : '';
+                const curSub     = curIconBar ? (curIconBar.getAttribute('data-ssr-subkey') || '') : '';
+
+                if (newMod && newMod !== curMod) {
+                    if (curIconBar && newIconBar) {
+                        curIconBar.innerHTML = newIconBar.innerHTML;
+                        curIconBar.setAttribute('data-ssr-module', newMod);
+                        curIconBar.setAttribute('data-ssr-subkey', newSub);
+                    }
+                    document.querySelectorAll('.module-link').forEach(link => {
+                        const isMatch = (link.getAttribute('data-module') || '') === newMod;
+                        link.classList.toggle('pms-primary-text', isMatch);
+                        link.classList.toggle('bg-blue-50/80', isMatch);
+                    });
+                    if (typeof updateNavMoreActiveState === 'function') updateNavMoreActiveState();
+                    const curSide = document.getElementById('sidebar-nav');
+                    const newSide = doc.getElementById('sidebar-nav');
+                    if (curSide && newSide) {
+                        curSide.innerHTML = newSide.innerHTML;
+                        curSide.setAttribute('data-ssr-subkey', newSub);
+                    }
+                    const curTitle = document.getElementById('sidebar-title');
+                    const newTitle = doc.getElementById('sidebar-title');
+                    if (curTitle && newTitle) curTitle.textContent = newTitle.textContent;
+                } else if (newSub && newSub !== curSub) {
+                    const curSide = document.getElementById('sidebar-nav');
+                    const newSide = doc.getElementById('sidebar-nav');
+                    if (curSide && newSide) {
+                        curSide.innerHTML = newSide.innerHTML;
+                        curSide.setAttribute('data-ssr-subkey', newSub);
+                    }
+                    if (curIconBar && newIconBar) {
+                        curIconBar.innerHTML = newIconBar.innerHTML;
+                        curIconBar.setAttribute('data-ssr-subkey', newSub);
+                    }
+                    const curTitle = document.getElementById('sidebar-title');
+                    const newTitle = doc.getElementById('sidebar-title');
+                    if (curTitle && newTitle) curTitle.textContent = newTitle.textContent;
+                } else {
+                    // Same module & same sub-menu: zero DOM rewrite on header/ribbon, only toggle sidebar active class
+                    updateSidebarActive(url);
+                }
 
                 // 4. Update Browser URL
                 if (!opts.skipPushState) {
@@ -235,12 +280,12 @@ $footerBizDate = ! empty($active_business_date)
                     if (mainArea) mainArea.scrollTo({ top: 0, behavior: 'smooth' });
                 }
 
-                // 7. Finish Animation
+                // 7. Finish Animation immediately without delayed blink
+                mainContent.style.opacity = '1';
                 progressBar.style.width = '100%';
-                setTimeout(() => { 
-                    progressBar.style.width = '0'; 
-                    mainContent.style.opacity = '1';
-                }, 150);
+                setTimeout(() => {
+                    progressBar.style.width = '0';
+                }, 120);
             } else {
                 window.location.href = url;
             }
@@ -266,44 +311,48 @@ $footerBizDate = ! empty($active_business_date)
 
         const currentUrlObj = new URL(url, window.location.origin);
         const currTarget = (currentUrlObj.origin + currentUrlObj.pathname + currentUrlObj.search).replace(/\/$/, '');
+        const currPath   = (currentUrlObj.origin + currentUrlObj.pathname).replace(/\/$/, '');
 
         const links = sidebarNav.querySelectorAll('a');
         const lastClickedLabel = localStorage.getItem('pms_last_clicked_sidebar');
-        
+
         let exactMatchFound = false;
-        
-        // Pass 1: Check if last clicked item matches the current URL
+        let fullUrlExists   = false;
+
+        // Pass 1: Check if last clicked item or exact URL+query matches
         links.forEach(link => {
             if (!link.href || link.href.includes('#')) return;
             try {
                 const linkUrlObj = new URL(link.href);
                 const linkTarget = (linkUrlObj.origin + linkUrlObj.pathname + linkUrlObj.search).replace(/\/$/, '');
-                const labelSpan = link.querySelector('span.font-medium');
-                const label = labelSpan ? labelSpan.innerText.trim() : '';
-                
-                if (linkTarget === currTarget && label === lastClickedLabel) {
-                    exactMatchFound = true;
+                const labelSpan  = link.querySelector('span.font-medium');
+                const label      = labelSpan ? labelSpan.innerText.trim() : '';
+
+                if (linkTarget === currTarget) {
+                    fullUrlExists = true;
+                    if (label === lastClickedLabel) exactMatchFound = true;
                 }
             } catch(e) {}
         });
 
         let hasActiveItem = false;
-        
-        // Pass 2: Apply classes
+
+        // Pass 2: Apply classes (fallback to pathname match when query params like ?outlet_id=2 are present)
         links.forEach(link => {
             if (!link.href || link.href.includes('#')) {
                 link.className = 'flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors text-slate-600 hover:bg-slate-50 hover:text-pms-primary text-[13px]';
                 return;
             }
-            
+
             try {
                 const linkUrlObj = new URL(link.href);
                 const linkTarget = (linkUrlObj.origin + linkUrlObj.pathname + linkUrlObj.search).replace(/\/$/, '');
-                const labelSpan = link.querySelector('span.font-medium');
-                const label = labelSpan ? labelSpan.innerText.trim() : '';
-                
+                const linkPath   = (linkUrlObj.origin + linkUrlObj.pathname).replace(/\/$/, '');
+                const labelSpan  = link.querySelector('span.font-medium');
+                const label      = labelSpan ? labelSpan.innerText.trim() : '';
+
                 let isMatch = false;
-                if (linkTarget === currTarget) {
+                if (fullUrlExists ? (linkTarget === currTarget) : (linkPath === currPath)) {
                     if (exactMatchFound) {
                         if (label === lastClickedLabel) isMatch = true;
                     } else if (!hasActiveItem) {

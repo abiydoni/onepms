@@ -70,29 +70,30 @@
             font-size: var(--pms-font-size, 13px);
             color: var(--pms-dark, #1e293b);
             background-color: #f1f5f9;
-            transition: background-color 0.3s ease;
         }
 
-        #main-content {
-            opacity: 0;
-            animation: fadeInContent 0.35s ease forwards;
+        /* Suppress transitions/animations during initial page paint to eliminate menu/sidebar flicker */
+        .pms-no-transition,
+        .pms-no-transition * {
+            transition: none !important;
+            animation: none !important;
         }
 
-        @keyframes fadeInContent {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        /* Stable & Clean Layout */
+        /* Stable & Clean Layout (pre-sized shell prevents CLS & flicker before CDN CSS finishes) */
         header {
             background-color: white !important;
             border-top: 3px solid var(--pms-primary, #3b82f6);
             border-bottom: 1px solid #e2e8f0;
         }
 
+        #top-module-nav {
+            overflow: hidden;
+        }
+
         #icon-bar {
             background-color: #f8fafc;
             border-top: 1px solid #e2e8f0;
+            min-height: 45px;
         }
 
         .sidebar { background-color: white; border-right: 1px solid #e2e8f0; z-index: 30; }
@@ -105,7 +106,7 @@
         /* Dynamic Theme Helpers (Background & Border Only) - FIXED SIZE NO MOVEMENT */
         .pms-theme-bg { background-color: var(--pms-primary-10) !important; }
         .pms-theme-border { border: 1.5px solid var(--pms-primary, #3b82f6) !important; box-shadow: 0 2px 4px -1px rgba(59, 130, 246, 0.12) !important; }
-        .submenu-icon { border: 1.5px solid transparent; transition: all 0.18s ease; } /* Pre-set border to prevent jumping */
+        .submenu-icon { border: 1.5px solid transparent; transition: background-color 0.15s ease, border-color 0.15s ease; } /* Pre-set border to prevent jumping */
         
         .pms-gradient { background: linear-gradient(135deg, var(--pms-primary, #3b82f6) 0%, var(--pms-primary-text, #1d4ed8) 100%) !important; color: white !important; }
         .pms-gradient:hover { filter: brightness(1.1); box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3); }
@@ -598,7 +599,18 @@
         }
     </script>
 </head>
-<body class="antialiased flex flex-col h-screen overflow-hidden">
+<?php $ssrNav = pms_resolve_active_nav($authorized_menu ?? []); ?>
+<body class="antialiased flex flex-col h-screen overflow-hidden pms-no-transition">
+<script>
+    if (window.innerWidth >= 768 && localStorage.getItem('pms_sidebar_collapsed') === '1') {
+        document.body.classList.add('sidebar-collapsed');
+    }
+    requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+            document.body.classList.remove('pms-no-transition');
+        });
+    });
+</script>
 
     <?= $this->include('layouts/partials/header') ?>
 
@@ -609,13 +621,27 @@
     <div id="app-shell" class="flex-1 flex min-h-0 overflow-hidden relative">
         <aside id="pms-sidebar" class="sidebar flex flex-col border-r border-slate-200">
             <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between flex-shrink-0">
-                <h3 id="sidebar-title" class="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate"><?= ld('App.dashboard') ?> Menu</h3>
+                <h3 id="sidebar-title" class="text-[10px] font-black text-slate-400 uppercase tracking-widest truncate"><?= esc($ssrNav['sidebar_title']) ?></h3>
                 <button type="button" onclick="togglePmsSidebar()" class="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors" title="Toggle Sidebar">
                     <i class="cil-chevron-left text-xs"></i>
                 </button>
             </div>
-            <nav id="sidebar-nav" class="p-2 flex-1 overflow-y-auto overflow-x-hidden">
-                <!-- Content will be injected by JS -->
+            <nav id="sidebar-nav" data-ssr-subkey="<?= esc($ssrNav['active_sub_key']) ?>" class="p-2 flex-1 overflow-y-auto overflow-x-hidden">
+                <?php foreach ($ssrNav['sidebar_items'] as $opt): ?>
+                    <?php
+                        $href        = $opt['url'] ?: '#';
+                        $activeClass = ! empty($opt['is_active'])
+                            ? 'pms-sidebar-active'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-pms-primary';
+                    ?>
+                    <a href="<?= esc($href) ?>" class="flex items-center gap-2 py-1.5 px-2.5 rounded-lg mb-0.5 transition-colors <?= $activeClass ?> text-[13px]">
+                        <?= pms_render_icon($opt['icon'], 'w-4 h-4', 'text-xs opacity-70 flex-shrink-0') ?>
+                        <span class="font-medium truncate"><?= esc($opt['label']) ?></span>
+                        <?php if ($href !== '#'): ?>
+                            <i class="cil-arrow-right ml-auto text-[10px] opacity-25 flex-shrink-0"></i>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
             </nav>
         </aside>
 
@@ -623,7 +649,7 @@
             <!-- Progress Bar for SPA loading -->
             <div id="page-progress" class="fixed top-0 left-0 h-1 bg-pms-primary z-[100] transition-all duration-300 w-0"></div>
 
-            <div id="main-content" class="transition-all duration-300 min-w-0">
+            <div id="main-content" class="transition-opacity duration-150 min-w-0">
                 <!-- Page Header -->
                 <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
                     <div class="flex items-center gap-2.5 min-w-0">

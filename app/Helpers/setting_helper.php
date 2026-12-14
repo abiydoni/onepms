@@ -89,3 +89,140 @@ if (!function_exists('pms_render_icon')) {
         return '<i class="' . esc($cls) . '"></i>';
     }
 }
+
+if (!function_exists('pms_resolve_active_nav')) {
+    /**
+     * Resolve active top module, sub-menu ribbon, and left sidebar items server-side
+     * so the initial HTML paints immediately without JS re-injection or menu flicker.
+     */
+    function pms_resolve_active_nav(array $authorizedMenu, ?string $locale = null): array
+    {
+        $locale    = $locale ?: (service('request')->getLocale() ?: 'id');
+        $nameField = $locale === 'id' ? 'name_id' : 'name_en';
+        $baseUrl   = rtrim(base_url(), '/') . '/';
+
+        $currPath  = trim((string) uri_string(), '/');
+        $currQuery = trim((string) ($_SERVER['QUERY_STRING'] ?? ''), '?');
+        $currFull  = $currQuery !== '' ? ($currPath . '?' . $currQuery) : $currPath;
+
+        $activeModuleKey = '';
+        $activeSubKey    = '';
+        $activeItemIndex = -1;
+
+        // Default fallback module: dashboard if authorized, else first module
+        foreach ($authorizedMenu as $m) {
+            if (($m['module_key'] ?? '') === 'dashboard') {
+                $activeModuleKey = 'dashboard';
+                break;
+            }
+        }
+        if ($activeModuleKey === '' && ! empty($authorizedMenu)) {
+            $activeModuleKey = (string) ($authorizedMenu[0]['module_key'] ?? '');
+        }
+
+        // Pass 1: Exact full (path+query) -> exact path -> prefix path match
+        $bestScore = 0; // 3 = exact full, 2 = exact path, 1 = prefix path
+        foreach ($authorizedMenu as $mod) {
+            $modKey = (string) ($mod['module_key'] ?? '');
+            foreach ($mod['sub_menus'] ?? [] as $sub) {
+                $subUid = $modKey . '::' . ($sub['sub_key'] ?? $sub['id']);
+                foreach ($sub['items'] ?? [] as $idx => $item) {
+                    $route = trim((string) ($item['route'] ?? ''), '/');
+                    if ($route === '' || $route === '#') {
+                        continue;
+                    }
+                    $routePath = explode('?', $route, 2)[0];
+                    $score     = 0;
+                    if ($route === $currFull && $currQuery !== '') {
+                        $score = 3;
+                    } elseif ($routePath === $currPath) {
+                        $score = 2;
+                    } elseif ($routePath !== '' && str_starts_with($currPath, $routePath . '/')) {
+                        $score = 1;
+                    }
+
+                    if ($score > $bestScore) {
+                        $bestScore       = $score;
+                        $activeModuleKey = $modKey;
+                        $activeSubKey    = $subUid;
+                        $activeItemIndex = $idx;
+                    }
+                }
+            }
+        }
+
+        // Pass 2: Fallback by first URL segment matching module_key slug
+        if ($bestScore === 0 && $currPath !== '') {
+            $firstSeg = strtolower(explode('/', $currPath, 2)[0]);
+            foreach ($authorizedMenu as $mod) {
+                $modKey = (string) ($mod['module_key'] ?? '');
+                $slug   = strtolower(str_replace('_', '-', $modKey));
+                if ($firstSeg === $slug) {
+                    $activeModuleKey = $modKey;
+                    break;
+                }
+            }
+        }
+
+        // Collect sub_menus & sidebar_items for the resolved active module
+        $subMenus      = [];
+        $sidebarItems  = [];
+        $activeSubLbl  = '';
+
+        foreach ($authorizedMenu as $mod) {
+            $modKey = (string) ($mod['module_key'] ?? '');
+            if ($modKey !== $activeModuleKey) {
+                continue;
+            }
+            $rawSubs = $mod['sub_menus'] ?? [];
+            if ($activeSubKey === '' && ! empty($rawSubs)) {
+                $firstSub     = $rawSubs[0];
+                $activeSubKey = $modKey . '::' . ($firstSub['sub_key'] ?? $firstSub['id']);
+            }
+
+            foreach ($rawSubs as $sub) {
+                $subUid   = $modKey . '::' . ($sub['sub_key'] ?? $sub['id']);
+                $subLabel = (string) ($sub[$nameField] ?? $sub['name_en'] ?? '');
+                $isActive = ($subUid === $activeSubKey);
+
+                $subMenus[] = [
+                    'key'       => $subUid,
+                    'label'     => $subLabel,
+                    'icon'      => (string) ($sub['icon'] ?? 'cil-menu'),
+                    'color'     => (string) ($sub['color'] ?? 'blue'),
+                    'is_active' => $isActive,
+                ];
+
+                if ($isActive) {
+                    $activeSubLbl = $subLabel;
+                    foreach ($sub['items'] ?? [] as $idx => $item) {
+                        $rawRoute = (string) ($item['route'] ?? '');
+                        $url      = $rawRoute !== ''
+                            ? (str_starts_with($rawRoute, 'http') ? $rawRoute : $baseUrl . ltrim($rawRoute, '/'))
+                            : '#';
+                        $sidebarItems[] = [
+                            'label'     => (string) ($item[$nameField] ?? $item['name_en'] ?? ''),
+                            'icon'      => (string) ($item['icon'] ?? 'cil-menu'),
+                            'url'       => $url,
+                            'is_active' => ($idx === $activeItemIndex),
+                        ];
+                    }
+                }
+            }
+            break;
+        }
+
+        $sidebarTitle = $activeSubLbl !== ''
+            ? ($locale === 'id' ? 'Menu ' . $activeSubLbl : $activeSubLbl . ' Menu')
+            : ($locale === 'id' ? 'Menu ' . ld('App.dashboard') : ld('App.dashboard') . ' Menu');
+
+        return [
+            'module_key'       => $activeModuleKey,
+            'active_sub_key'   => $activeSubKey,
+            'active_sub_label' => $activeSubLbl,
+            'sidebar_title'    => $sidebarTitle,
+            'sub_menus'        => $subMenus,
+            'sidebar_items'    => $sidebarItems,
+        ];
+    }
+}

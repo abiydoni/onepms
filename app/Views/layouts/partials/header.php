@@ -21,13 +21,16 @@
                 <?php
                 $currentLocale = service('request')->getLocale();
                 $nameField = $currentLocale == 'id' ? 'name_id' : 'name_en';
+                $ssrNav = pms_resolve_active_nav($authorized_menu ?? [], $currentLocale);
 
-                foreach ($authorized_menu ?? [] as $mod): ?>
+                foreach ($authorized_menu ?? [] as $mod):
+                    $isModActive = (($mod['module_key'] ?? '') === $ssrNav['module_key']);
+                ?>
                     <a href="javascript:void(0)"
                        data-module="<?= esc($mod['module_key']) ?>"
                        onclick="switchModule('<?= esc($mod['module_key']) ?>')"
                        data-text="<?= esc($mod[$nameField]) ?>"
-                       class="module-link flex-shrink-0 px-2 xl:px-2.5 py-1 rounded-lg hover:bg-slate-100 hover:text-pms-primary transition-colors"><?= esc($mod[$nameField]) ?></a>
+                       class="module-link flex-shrink-0 px-2 xl:px-2.5 py-1 rounded-lg hover:bg-slate-100 hover:text-pms-primary transition-colors <?= $isModActive ? 'pms-primary-text bg-blue-50/80' : '' ?>"><?= esc($mod[$nameField]) ?></a>
                 <?php endforeach; ?>
 
                 <!-- Overflow "More" Dropdown (shown automatically only if viewport is too narrow) -->
@@ -86,9 +89,33 @@
         </div>
     </div>
 
-    <!-- Icon Shortcuts (Compact Sub-Menu Ribbon) -->
-    <div id="icon-bar" class="bg-slate-50 px-3 py-1.5 border-t border-slate-200/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <!-- Content will be injected by JS -->
+    <!-- Icon Shortcuts (Compact Sub-Menu Ribbon - Server-Rendered to Prevent Flicker) -->
+    <div id="icon-bar"
+         data-ssr-module="<?= esc($ssrNav['module_key']) ?>"
+         data-ssr-subkey="<?= esc($ssrNav['active_sub_key']) ?>"
+         class="bg-slate-50 px-3 py-1.5 border-t border-slate-200/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <?php foreach ($ssrNav['sub_menus'] as $sub): ?>
+            <?php
+                $subColor   = preg_replace('/[^a-z]/', '', strtolower((string) ($sub['color'] ?: 'blue'))) ?: 'blue';
+                $subActive  = ! empty($sub['is_active']);
+                $btnActive  = $subActive ? 'pms-theme-border pms-theme-bg' : '';
+                $boxClasses = $subActive
+                    ? "bg-white text-{$subColor}-600 shadow-sm"
+                    : "bg-{$subColor}-50 text-{$subColor}-600 group-hover:bg-{$subColor}-600 group-hover:text-white";
+                $lblClasses = $subActive ? 'pms-primary-text' : 'text-slate-600';
+            ?>
+            <button type="button"
+                    onclick="switchSidebar('<?= esc($sub['key'], 'js') ?>', '<?= esc($sub['label'], 'js') ?>', this)"
+                    data-subkey="<?= esc($sub['key']) ?>"
+                    data-label="<?= esc($sub['label']) ?>"
+                    data-color="<?= esc($subColor) ?>"
+                    class="submenu-icon flex-shrink-0 group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/70 hover:bg-white <?= $btnActive ?>">
+                <div class="icon-box w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors <?= $boxClasses ?>">
+                    <?= pms_render_icon($sub['icon'], 'w-4 h-4', 'text-sm') ?>
+                </div>
+                <span class="label-text text-xs font-semibold whitespace-nowrap <?= $lblClasses ?>"><?= esc($sub['label']) ?></span>
+            </button>
+        <?php endforeach; ?>
     </div>
 </header>
 
@@ -230,11 +257,26 @@
         moreBtn.classList.toggle('bg-blue-50', hasActive);
     }
 
-    function reflowTopNav() {
+    let lastTopNavWidth = -1;
+    function reflowTopNav(force = false) {
         const nav = document.getElementById('top-module-nav');
         const moreWrap = document.getElementById('nav-more-wrap');
         const moreMenu = document.getElementById('nav-more-menu');
         if (!nav || !moreWrap || !moreMenu) return;
+
+        const availableWidth = nav.clientWidth;
+        if (availableWidth <= 0) return;
+
+        // Fast no-op when width unchanged & not forced (prevents DOM thrash/flicker)
+        if (!force && availableWidth === lastTopNavWidth) return;
+
+        // Fast no-op if nothing is in More dropdown and everything already fits cleanly
+        if (moreMenu.children.length === 0 && nav.scrollWidth <= availableWidth + 1) {
+            lastTopNavWidth = availableWidth;
+            return;
+        }
+
+        lastTopNavWidth = availableWidth;
 
         // 1. Move all links back into the main nav bar first
         const overflowed = Array.from(moreMenu.querySelectorAll('.module-link'));
@@ -242,14 +284,10 @@
         moreWrap.classList.add('hidden');
         moreMenu.classList.add('hidden');
 
-        // 2. Check if all items fit naturally
-        const availableWidth = nav.clientWidth;
-        if (availableWidth <= 0) return;
-
+        // 2. Move trailing items into the More dropdown only if nav actually overflows
         if (nav.scrollWidth > availableWidth + 1) {
             moreWrap.classList.remove('hidden');
             const navLinks = Array.from(nav.querySelectorAll(':scope > .module-link'));
-            // Move trailing items into the More dropdown until nav fits cleanly
             for (let i = navLinks.length - 1; i >= 0; i--) {
                 if (nav.scrollWidth <= availableWidth + 1) break;
                 moreMenu.insertBefore(navLinks[i], moreMenu.firstChild);
@@ -306,6 +344,7 @@
             });
         }
         bar.innerHTML = html;
+        bar.setAttribute('data-ssr-module', moduleKey);
         localStorage.setItem('pms_active_module', moduleKey);
 
         let activeItem = null;
@@ -425,64 +464,29 @@
         });
 
         nav.innerHTML = html;
+        nav.setAttribute('data-ssr-subkey', subKey);
+        const iconBar = document.getElementById('icon-bar');
+        if (iconBar) iconBar.setAttribute('data-ssr-subkey', subKey);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-        if (window.innerWidth >= 768 && localStorage.getItem('pms_sidebar_collapsed') === '1') {
-            document.body.classList.add('sidebar-collapsed');
+        const barEl = document.getElementById('icon-bar');
+        const ssrMod = barEl ? (barEl.getAttribute('data-ssr-module') || '') : '';
+        const ssrSub = barEl ? (barEl.getAttribute('data-ssr-subkey') || '') : '';
+
+        if (ssrMod) {
+            // SSR already painted top module, sub-menu ribbon, and sidebar on first byte — skip redundant innerHTML rewrite!
+            localStorage.setItem('pms_active_module', ssrMod);
+            if (ssrSub) localStorage.setItem('pms_active_submenu', ssrSub);
+        } else {
+            const authorizedKeys = <?= json_encode(array_values(array_column($authorized_menu ?? [], 'module_key'))) ?>;
+            const fallbackMod = authorizedKeys.includes('dashboard') ? 'dashboard' : (authorizedKeys[0] || '');
+            if (fallbackMod) switchModule(fallbackMod);
         }
 
-        const authorizedKeys = <?= json_encode(array_values(array_column($authorized_menu ?? [], 'module_key'))) ?>;
-        const currentUrlObj  = new URL(window.location.href);
-        const currCleanUrl   = (currentUrlObj.origin + currentUrlObj.pathname + currentUrlObj.search).replace(/\/$/, '');
-        const currPathOnly   = (currentUrlObj.origin + currentUrlObj.pathname).replace(/\/$/, '');
-
-        let activeModule = authorizedKeys.includes('dashboard')
-            ? 'dashboard'
-            : (authorizedKeys[0] || '');
-
-        // 1. Prioritaskan pencocokan URL eksak item menu untuk mendeteksi modul aktif
-        let exactModFound = false;
-        for (const modKey of authorizedKeys) {
-            const subs = subMenus[modKey] || [];
-            for (const sub of subs) {
-                const opts = sidebarOptions[sub.key] || [];
-                const hit = opts.some(opt => {
-                    if (!opt.url || opt.url === '#') return false;
-                    try {
-                        const u = new URL(opt.url, baseUrl);
-                        const full = (u.origin + u.pathname + u.search).replace(/\/$/, '');
-                        const path = (u.origin + u.pathname).replace(/\/$/, '');
-                        return full === currCleanUrl || path === currPathOnly || currPathOnly.startsWith(path + '/');
-                    } catch (e) { return false; }
-                });
-                if (hit) {
-                    activeModule = modKey;
-                    exactModFound = true;
-                    break;
-                }
-            }
-            if (exactModFound) break;
-        }
-
-        // 2. Fallback prefix path pertama jika halaman adalah sub-route yang belum tercatat persis
-        if (!exactModFound) {
-            const pathSeg = currentUrlObj.pathname.toLowerCase();
-            for (const modKey of authorizedKeys) {
-                const slug = modKey.replace(/_/g, '-');
-                if (pathSeg.includes('/' + slug + '/') || pathSeg.endsWith('/' + slug)) {
-                    activeModule = modKey;
-                    break;
-                }
-            }
-        }
-
-        if (activeModule) {
-            switchModule(activeModule);
-        }
         reflowTopNav();
         if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(() => reflowTopNav());
+            document.fonts.ready.then(() => reflowTopNav(true));
         }
 
         const navEl = document.getElementById('top-module-nav');
