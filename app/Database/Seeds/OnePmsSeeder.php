@@ -27,6 +27,7 @@ class OnePmsSeeder extends Seeder
         $this->seedCompanyMaster($now);
         $this->seedHousekeepingMaster($now);
         $this->seedFnbMaster($now);
+        $this->seedRebateMaster($now);
     }
 
     private function seedModules(string $now): void
@@ -1782,6 +1783,87 @@ class OnePmsSeeder extends Seeder
             }
             if (! empty($batch)) {
                 $this->db->table('pms_fnb_recipes')->insertBatch($batch);
+            }
+        }
+    }
+
+    private function seedRebateMaster(string $now): void
+    {
+        // 1. Master Rebate Reason Categories (DB-driven, dual-language)
+        if ($this->db->tableExists('pms_rebate_reasons')) {
+            $reasons = [
+                ['code' => 'POSTING_ERR',     'name_id' => 'Salah Posting / Kesalahan Kasir',     'name_en' => 'Posting Error / Cashier Mistake',      'sort' => 1],
+                ['code' => 'GUEST_COMPLAINT', 'name_id' => 'Komplain Tamu / Service Recovery',    'name_en' => 'Guest Complaint / Service Recovery',   'sort' => 2],
+                ['code' => 'RATE_ADJUST',     'name_id' => 'Koreksi Tarif / Kesepakatan Kontrak', 'name_en' => 'Rate Adjustment / Contract Agreement', 'sort' => 3],
+                ['code' => 'COMPLIMENTARY',   'name_id' => 'Complimentary / Kebijakan Manajemen', 'name_en' => 'Complimentary / Management Courtesy',  'sort' => 4],
+                ['code' => 'TAX_SYSTEM',      'name_id' => 'Koreksi Pajak / Sistem',              'name_en' => 'Tax / System Adjustment',              'sort' => 5],
+                ['code' => 'OTHER',           'name_id' => 'Lainnya (Jelaskan di Keterangan)',    'name_en' => 'Other (Specify in Detail Notes)',      'sort' => 6],
+            ];
+            foreach ($reasons as $r) {
+                if ($this->db->table('pms_rebate_reasons')->where('code', $r['code'])->countAllResults() === 0) {
+                    $this->db->table('pms_rebate_reasons')->insert([
+                        'code'       => $r['code'],
+                        'name_id'    => $r['name_id'],
+                        'name_en'    => $r['name_en'],
+                        'sort_order' => $r['sort'],
+                        'is_active'  => 1,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            }
+        }
+
+        // 2. Register Rebate & Allowance Approval menu item under Front Office > Cashier
+        $cashierSub = $this->db->table('pms_sub_menus')->where('sub_key', 'cashier')->get()->getRowArray();
+        if ($cashierSub) {
+            $item = $this->db->table('pms_menu_items')->where('item_key', 'rebate_approval')->get()->getRowArray();
+            if (! $item) {
+                $this->db->table('pms_menu_items')->insert([
+                    'sub_menu_id' => (int) $cashierSub['id'],
+                    'item_key'    => 'rebate_approval',
+                    'name_id'     => 'Approval Rebate',
+                    'name_en'     => 'Rebate Approval',
+                    'icon'        => 'cil-contrast',
+                    'route'       => 'front-office/rebate-approval',
+                    'sort_order'  => 6,
+                    'is_active'   => 1,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ]);
+                $item = $this->db->table('pms_menu_items')->where('item_key', 'rebate_approval')->get()->getRowArray();
+            }
+
+            // Grant access to relevant FO & Accounting approval roles
+            if ($item && $this->db->tableExists('pms_role_permissions')) {
+                $roleKeys = ['manager', 'om', 'fom', 'fo_spv', 'fo_cashier', 'night_auditor', 'ca', 'auditor'];
+                $roles    = $this->db->table('pms_roles')->whereIn('role_key', $roleKeys)->get()->getResultArray();
+                $modId    = (int) ($cashierSub['module_id'] ?? 2);
+                $subId    = (int) $cashierSub['id'];
+                $itemId   = (int) $item['id'];
+
+                foreach ($roles as $rl) {
+                    $rid = (int) $rl['id'];
+                    $exists = $this->db->table('pms_role_permissions')
+                        ->where('role_id', $rid)
+                        ->where('menu_item_id', $itemId)
+                        ->countAllResults();
+                    if ($exists === 0) {
+                        $canApprove = in_array($rl['role_key'], ['manager', 'om', 'fom', 'ca', 'auditor'], true) ? 1 : 0;
+                        $this->db->table('pms_role_permissions')->insert([
+                            'role_id'      => $rid,
+                            'module_id'    => $modId,
+                            'sub_menu_id'  => $subId,
+                            'menu_item_id' => $itemId,
+                            'can_view'     => 1,
+                            'can_create'   => 1,
+                            'can_edit'     => $canApprove,
+                            'can_delete'   => 0,
+                            'created_at'   => $now,
+                            'updated_at'   => $now,
+                        ]);
+                    }
+                }
             }
         }
     }

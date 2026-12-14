@@ -7,11 +7,13 @@ use App\Models\BankAccountModel;
 use App\Models\CompanyModel;
 use App\Models\ExtraChargeModel;
 use App\Models\FolioModel;
+use App\Models\FolioRebateRequestModel;
 use App\Models\GuestModel;
 use App\Models\InvoiceTemplateModel;
 use App\Models\JournalEntryModel;
 use App\Models\PaymentModel;
 use App\Models\PaymentTypeModel;
+use App\Models\RebateReasonModel;
 use App\Models\ReservationModel;
 use App\Models\ReservationRoomModel;
 use App\Models\RoomRateModel;
@@ -470,6 +472,27 @@ class FolioController extends BaseController
             ->orderBy('sort_order', 'ASC')
             ->findAll();
 
+        // Load DB-driven Rebate Reason Categories & existing Rebate Requests for this reservation
+        $db            = \Config\Database::connect();
+        $rebateReasons = (new RebateReasonModel())->where('is_active', 1)->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->findAll();
+        $rebateRequests = $db->table('pms_folio_rebate_requests rr')
+            ->select('rr.*, u1.full_name AS requester_name, u2.full_name AS l1_name, u3.full_name AS final_name')
+            ->join('pms_users u1', 'u1.id = rr.requested_by', 'left')
+            ->join('pms_users u2', 'u2.id = rr.verified_l1_by', 'left')
+            ->join('pms_users u3', 'u3.id = rr.approved_final_by', 'left')
+            ->where('rr.reservation_id', $reservationId)
+            ->where('rr.deleted_at', null)
+            ->orderBy('rr.id', 'DESC')
+            ->get()->getResultArray();
+
+        $rebateSumByFolio = [];
+        foreach ($rebateRequests as $rr) {
+            if ($rr['status'] !== FolioRebateRequestModel::STATUS_REJECTED) {
+                $ofid = (int) $rr['original_folio_id'];
+                $rebateSumByFolio[$ofid] = ($rebateSumByFolio[$ofid] ?? 0.0) + (float) $rr['rebate_amount'];
+            }
+        }
+
         return view('front_office/folio/show', array_merge($this->viewData, [
             'title'                  => ld('App.folio_title') . ' — ' . $reservation['booking_code'],
             'reservation'            => $reservation,
@@ -494,6 +517,9 @@ class FolioController extends BaseController
             'extraCharges'           => $activeExtraCharges,
             'global_tax_inclusive'   => $taxServiceModel->isGlobalTaxInclusive(),
             'active_tax_rules'       => $activeTaxRules,
+            'rebate_reasons'         => $rebateReasons,
+            'rebate_requests'        => $rebateRequests,
+            'rebate_sum_by_folio'    => $rebateSumByFolio,
         ]));
     }
 
@@ -804,14 +830,19 @@ class FolioController extends BaseController
     }
 
     /**
-     * Post an append-only Rebate / Allowance (CREDIT) to correct or cancel a posted DEBIT charge
-     * without erasing the original transaction from the Guest Folio audit trail.
+     * Stage 1 of 3-Stage Hotel Rebate SOP:
+     * Cashier submits a Rebate / Allowance Request (Pending L1).
+     * Does NOT post to Guest Folio or GL Journal until:
+     *   Stage 2: Dept Head Verification (FOM / OM)
+     *   Stage 3: Final Approval (Income Audit / CA / GM) -> Posts Credit REBATE to Folio & USALI Journal.
      */
     public function rebateItem()
     {
-        $folioId = (int) $this->request->getPost('folio_id');
-        $amount  = round((float) $this->request->getPost('amount'), 2);
-        $reason  = trim((string) $this->request->getPost('reason'));
+        $folioId       = (int) $this->request->getPost('folio_id');
+        $reasonId      = (int) $this->request->getPost('reason_id');
+        $amount        = round((float) $this->request->getPost('amount'), 2);
+        $reasonDetail  = trim((string) $this->request->getPost('reason'));
+        $supportingRef = trim((string) $this->request->getPost('supporting_ref'));
 
         $orig = $this->folioModel->find($folioId);
         if (! $orig) {
@@ -819,7 +850,12 @@ class FolioController extends BaseController
         }
 
         $reservationId = (int) $orig['reservation_id'];
-        if ($amount <= 0 || $reason === '') {
+        if ($amount <= 0 || $reasonId <= 0 || $reasonDetail === '') {
+            return $this->respondFolio(false, ld('App.folio_err_rebate_required'), 'front-office/folio/' . $reservationId);
+        }
+
+        $reasonRow = (new RebateReasonModel())->find($reasonId);
+        if (! $reasonRow) {
             return $this->respondFolio(false, ld('App.folio_err_rebate_required'), 'front-office/folio/' . $reservationId);
         }
 
@@ -831,72 +867,66 @@ class FolioController extends BaseController
             return $this->respondFolio(false, ld('App.folio_err_rebate_charge_only'), 'front-office/folio/' . $reservationId);
         }
 
-        $origTotal = round((float) ($orig['total_amount'] ?? 0), 2);
-        if ($amount > $origTotal + 0.01) {
+        $db = \Config\Database::connect();
+        // Check remaining refundable/rebatable balance on this specific charge (sum of Pending + Approved requests)
+        $alreadyRow = $db->table('pms_folio_rebate_requests')
+            ->selectSum('rebate_amount')
+            ->where('original_folio_id', $folioId)
+            ->where('deleted_at', null)
+            ->where('status !=', FolioRebateRequestModel::STATUS_REJECTED)
+            ->get()->getRowArray();
+        $alreadyAmt = round((float) ($alreadyRow['rebate_amount'] ?? 0), 2);
+        $origTotal  = round((float) ($orig['total_amount'] ?? 0), 2);
+        $remaining  = max(0.0, round($origTotal - $alreadyAmt, 2));
+
+        if ($amount > $remaining + 0.01) {
             return $this->respondFolio(
                 false,
-                str_replace('{max}', 'Rp ' . number_format($origTotal, 0, ',', '.'), ld('App.folio_err_rebate_exceeds')),
+                str_replace('{max}', 'Rp ' . number_format($remaining, 0, ',', '.'), ld('App.folio_err_rebate_exceeds')),
                 'front-office/folio/' . $reservationId
             );
         }
 
-        // Ensure REBATE transaction type exists (CREDIT, DR 41019 / CR 11020)
-        $rebateTx = $this->transactionTypeModel->where('code', 'REBATE')->first()
-            ?: $this->transactionTypeModel->where('code', 'DISCOUNT')->first();
-
-        if (! $rebateTx) {
-            $arCoaId    = JournalEntryModel::resolveCoaId(['11020', '11010']);
-            $allowCoaId = JournalEntryModel::resolveCoaId(['41019', '41010']);
-            $newTxId    = (int) $this->transactionTypeModel->insert([
-                'code'          => 'REBATE',
-                'name'          => 'Rebate / Allowance',
-                'type'          => 'CREDIT',
-                'coa_id'        => $allowCoaId,
-                'debit_coa_id'  => $allowCoaId,
-                'credit_coa_id' => $arCoaId,
-            ], true);
-            $rebateTx = $this->transactionTypeModel->find($newTxId);
-        }
-
-        // Pick matching USALI contra-revenue COA (42099 for F&B, 41019 for Room/Other)
+        // Resolve matching USALI contra-revenue COA (42099 for F&B, 41019 for Room/Other)
         $isFnb       = in_array($origCode, ['FNB', 'FNB_RESTAURANT', 'FNB_RS', 'ROOM_SERVICE', 'RESTAURANT', 'BAR', 'MINIBAR'], true);
         $contraCoaId = $isFnb
             ? JournalEntryModel::resolveCoaId(['42099', '41019', '41010'])
             : JournalEntryModel::resolveCoaId(['41019', '41010']);
 
-        $userId = (int) (session('pms_user_id') ?? 0) ?: null;
-        $desc   = 'Rebate / Correction [#' . $folioId . ': ' . ($orig['description'] ?? 'Charge') . '] — ' . $reason;
+        $bizDate   = $this->getBusinessDate();
+        $bizNow    = $this->getBusinessTimestamp();
+        $prefix    = 'RBT-' . str_replace('-', '', $bizDate) . '-';
+        $seq       = (int) $db->table('pms_folio_rebate_requests')->like('voucher_no', $prefix, 'after')->countAllResults() + 1;
+        $voucherNo = $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+        $userId    = (int) (session('pms_user_id') ?? session('user_id') ?? 0) ?: null;
+        $locale    = service('request')->getLocale() ?: 'id';
+        $catLabel  = (string) ($locale === 'id' ? $reasonRow['name_id'] : $reasonRow['name_en']);
 
-        $db = \Config\Database::connect();
-        $db->transStart();
+        $reqModel = new FolioRebateRequestModel();
+        $reqModel->insert([
+            'voucher_no'           => $voucherNo,
+            'business_date'        => $bizDate,
+            'reservation_id'       => $reservationId,
+            'original_folio_id'    => $folioId,
+            'room_id'              => ! empty($orig['room_id']) ? (int) $orig['room_id'] : null,
+            'reason_id'            => $reasonId,
+            'reason_category'      => $catLabel,
+            'reason_detail'        => $reasonDetail,
+            'supporting_ref'       => $supportingRef !== '' ? $supportingRef : null,
+            'original_description' => (string) ($orig['description'] ?? 'Charge'),
+            'original_amount'      => $origTotal,
+            'rebate_amount'        => $amount,
+            'contra_coa_id'        => $contraCoaId,
+            'status'               => FolioRebateRequestModel::STATUS_PENDING_L1,
+            'requested_by'         => $userId,
+            'requested_at'         => $bizNow,
+        ]);
 
-        $newFolioId = (int) $this->folioModel->insert([
-            'reservation_id'      => $reservationId,
-            'room_id'             => ! empty($orig['room_id']) ? (int) $orig['room_id'] : null,
-            'transaction_type_id' => (int) $rebateTx['id'],
-            'coa_id'              => $contraCoaId,
-            'description'         => $desc,
-            'qty'                 => 1,
-            'amount'              => $amount,
-            'subtotal'            => $amount,
-            'discount_amount'     => 0,
-            'tax_rate'            => 0,
-            'tax_amount'          => 0,
-            'total_amount'        => $amount,
-            'is_paid'             => 1,
-            'created_by'          => $userId,
-        ], true);
-
-        JournalEntryModel::postForFolio($newFolioId, $contraCoaId);
-
-        $this->folioModel->recalculateReservationFinancials($reservationId);
-        $db->transComplete();
-
-        if ($db->transStatus() === false) {
-            return $this->respondFolio(false, ld('App.save_error'), 'front-office/folio/' . $reservationId);
-        }
-
-        return $this->respondFolio(true, ld('App.folio_rebate_posted'), 'front-office/folio/' . $reservationId);
+        return $this->respondFolio(
+            true,
+            str_replace('{no}', $voucherNo, ld('App.rebate_msg_submitted')),
+            'front-office/folio/' . $reservationId
+        );
     }
 
     public function addPayment()

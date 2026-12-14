@@ -149,6 +149,15 @@ $routes->group('front-office', function ($routes) {
     $routes->post('folio/void-item/(:num)',       'FrontOffice\FolioController::voidItem/$1');
     $routes->post('folio/save-notes/(:num)',      'FrontOffice\FolioController::saveNotes/$1');
 
+    // 3-Stage Rebate & Allowance Approval Queue + Printable Voucher
+    $routes->get('rebate-approval',                        'FrontOffice\RebateController::index');
+    $routes->post('rebate-approval/verify-l1/(:num)',      'FrontOffice\RebateController::verifyL1/$1');
+    $routes->post('rebate-approval/approve-final/(:num)',  'FrontOffice\RebateController::approveFinal/$1');
+    $routes->post('rebate-approval/reject/(:num)',         'FrontOffice\RebateController::reject/$1');
+    $routes->get('rebate-approval/voucher/(:num)',         'FrontOffice\RebateController::voucher/$1');
+    $routes->post('rebate-approval/reasons/store',         'FrontOffice\RebateController::storeReason');
+    $routes->post('rebate-approval/reasons/delete/(:num)', 'FrontOffice\RebateController::deleteReason/$1');
+
     $routes->get('guest/search-ajax',             'FrontOffice\GuestController::searchAjax');
     $routes->post('guest/store-ajax',             'FrontOffice\GuestController::storeAjax');
 

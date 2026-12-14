@@ -342,12 +342,22 @@ $stBadge = match ($reservation['status']) {
                                                         </button>
                                                         <?php endif; ?>
                                                         <?php if ($canRebateRow): ?>
+                                                        <?php
+                                                            $alreadyReb = (float) ($rebate_sum_by_folio[(int) $t['id']] ?? 0);
+                                                            $remReb     = max(0.0, round((float) $t['total_amount'] - $alreadyReb, 2));
+                                                        ?>
+                                                        <?php if ($remReb > 0.01): ?>
                                                         <button type="button"
-                                                                onclick="folioOpenRebateModal(<?= (int) $t['id'] ?>, '<?= esc((string) ($t['description'] ?? ''), 'js') ?>', <?= (float) $t['total_amount'] ?>)"
+                                                                onclick="folioOpenRebateModal(<?= (int) $t['id'] ?>, '<?= esc((string) ($t['description'] ?? ''), 'js') ?>', <?= $remReb ?>)"
                                                                 class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold inline-flex items-center gap-1"
-                                                                title="<?= esc(ld('App.folio_rebate_item')) ?>">
-                                                            <i class="cil-contrast"></i> <?= esc(ld('App.folio_rebate_short')) ?>
+                                                                title="<?= esc(ld('App.rebate_request_btn')) ?>">
+                                                            <i class="cil-contrast"></i> <?= esc(ld('App.rebate_request_short')) ?>
                                                         </button>
+                                                        <?php else: ?>
+                                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-400 text-[9.5px] font-bold" title="<?= esc(ld('App.rebate_already_requested')) ?>">
+                                                            <i class="cil-clock"></i> Rebate
+                                                        </span>
+                                                        <?php endif; ?>
                                                         <?php elseif (empty($is_multi_folio)): ?>
                                                         <span class="text-slate-300 text-[11px]" title="<?= esc(ld('App.folio_immutable_hint')) ?>">
                                                             <i class="cil-lock-locked"></i>
@@ -366,6 +376,65 @@ $stBadge = match ($reservation['status']) {
             <?php $first = false; endforeach; ?>
         </div>
     </div>
+
+    <?php if (! empty($rebate_requests)): ?>
+    <!-- Rebate / Allowance Request Tracker (3-Stage Approval Audit Trail) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-indigo-200/80 overflow-hidden">
+        <div class="px-4 py-3 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-black text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="cil-contrast text-indigo-600"></i>
+                <?= esc(ld('App.rebate_tracker_title')) ?> (<?= count($rebate_requests) ?>)
+            </h3>
+            <a href="<?= base_url('front-office/rebate-approval') ?>" class="text-[11px] font-bold text-indigo-700 hover:underline">
+                <?= esc(ld('App.rebate_open_approval_queue')) ?> &rarr;
+            </a>
+        </div>
+        <div class="divide-y divide-slate-100 text-xs">
+            <?php foreach ($rebate_requests as $rr): ?>
+                <?php
+                    $rst = (string) $rr['status'];
+                    $rstCls = match ($rst) {
+                        'Pending L1'    => 'bg-amber-100 text-amber-800',
+                        'Pending Final' => 'bg-blue-100 text-blue-800',
+                        'Approved'      => 'bg-emerald-100 text-emerald-800',
+                        default         => 'bg-rose-100 text-rose-700',
+                    };
+                    $rstLbl = match ($rst) {
+                        'Pending L1'    => ld('App.rebate_status_pending_l1'),
+                        'Pending Final' => ld('App.rebate_status_pending_final'),
+                        'Approved'      => ld('App.rebate_status_approved'),
+                        default         => ld('App.rebate_status_rejected'),
+                    };
+                ?>
+                <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono font-black text-slate-800"><?= esc($rr['voucher_no']) ?></span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold <?= $rstCls ?>"><?= esc($rstLbl) ?></span>
+                            <span class="px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold"><?= esc($rr['reason_category']) ?></span>
+                        </div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">
+                            <strong><?= esc($rr['original_description']) ?></strong> — <?= esc($rr['reason_detail']) ?>
+                        </div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">
+                            Req: <?= esc($rr['requester_name'] ?: '-') ?>
+                            <?= ! empty($rr['l1_name']) ? ' · L1: ' . esc($rr['l1_name']) : '' ?>
+                            <?= ! empty($rr['final_name']) ? ' · Final: ' . esc($rr['final_name']) : '' ?>
+                            <?= ! empty($rr['rejection_reason']) ? ' · Reject: ' . esc($rr['rejection_reason']) : '' ?>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-mono font-black text-indigo-700">Rp <?= number_format((float) $rr['rebate_amount'], 0, ',', '.') ?></span>
+                        <a href="<?= base_url('front-office/rebate-approval/voucher/' . (int) $rr['id']) ?>" target="_blank"
+                           class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">
+                            <i class="cil-print"></i> Voucher
+                        </a>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 <?= $this->endSection() ?>
 
@@ -715,13 +784,13 @@ $stBadge = match ($reservation['status']) {
     </div>
 </div>
 
-<!-- Modal: Rebate / Correction (Append-Only Audit Adjustment) -->
+<!-- Modal: Stage-1 Rebate / Allowance Request (Requires 3-Stage Approval before Posting) -->
 <div id="modal-folio-rebate" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
         <div class="flex items-center justify-between px-5 py-4 border-b border-indigo-200 bg-indigo-50 text-indigo-950">
             <h3 class="font-black text-sm flex items-center gap-2">
                 <i class="cil-contrast text-indigo-600"></i>
-                <?= esc(ld('App.folio_rebate_item')) ?>
+                <?= esc(ld('App.rebate_request_btn')) ?>
             </h3>
             <button type="button" onclick="pmsCloseModal('modal-folio-rebate')" class="text-indigo-700 hover:text-indigo-950 p-1">
                 <i class="cil-x"></i>
@@ -737,20 +806,41 @@ $stBadge = match ($reservation['status']) {
                     <span><?= esc(ld('App.folio_orig_amount')) ?>:</span>
                     <strong class="font-mono" id="folio-rebate-orig-amt">Rp 0</strong>
                 </div>
-                <div class="text-[10px] text-indigo-600"><?= esc(ld('App.folio_rebate_audit_hint')) ?></div>
+                <div class="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1 font-semibold">
+                    <i class="cil-shield-alt mr-1"></i><?= esc(ld('App.rebate_3stage_notice')) ?>
+                </div>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_rebate_amount')) ?> *</label>
-                <input type="number" step="0.01" min="1" name="amount" id="folio-rebate-amount" required
-                       class="w-full px-3 py-2 bg-slate-50 border border-indigo-300 rounded-xl text-xs font-mono text-right text-indigo-800 font-black">
+                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.rebate_reason_category')) ?> *</label>
+                <?php $curLoc = service('request')->getLocale() ?: 'id'; ?>
+                <select name="reason_id" id="folio-rebate-reason-id" required
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                    <option value="">— <?= esc(ld('App.select')) ?> —</option>
+                    <?php foreach ($rebate_reasons ?? [] as $rrCat): ?>
+                        <option value="<?= (int) $rrCat['id'] ?>"><?= esc($curLoc === 'id' ? $rrCat['name_id'] : $rrCat['name_en']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_rebate_amount')) ?> *</label>
+                    <input type="number" step="0.01" min="1" name="amount" id="folio-rebate-amount" required
+                           class="w-full px-3 py-2 bg-slate-50 border border-indigo-300 rounded-xl text-xs font-mono text-right text-indigo-800 font-black">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.rebate_supporting_ref')) ?></label>
+                    <input type="text" name="supporting_ref" id="folio-rebate-ref" placeholder="MOD Log / Email GM"
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_rebate_reason')) ?> *</label>
-                <input type="text" name="reason" id="folio-rebate-reason" required
-                       placeholder="<?= esc(ld('App.folio_rebate_reason_placeholder')) ?>"
-                       class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                <textarea name="reason" id="folio-rebate-reason" rows="2" required
+                          placeholder="<?= esc(ld('App.folio_rebate_reason_placeholder')) ?>"
+                          class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"></textarea>
             </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -760,7 +850,7 @@ $stBadge = match ($reservation['status']) {
                 </button>
                 <button type="submit" id="btn-folio-rebate-save"
                         class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow">
-                    <i class="cil-contrast mr-1"></i> <?= esc(ld('App.folio_rebate_confirm_btn')) ?>
+                    <i class="cil-send mr-1"></i> <?= esc(ld('App.rebate_submit_stage1_btn')) ?>
                 </button>
             </div>
         </form>
@@ -1183,6 +1273,10 @@ $stBadge = match ($reservation['status']) {
         var amtInp = document.getElementById('folio-rebate-amount');
         amtInp.value = Math.round(origAmount || 0);
         amtInp.max   = Math.round(origAmount || 0);
+        var catSel = document.getElementById('folio-rebate-reason-id');
+        if (catSel) catSel.selectedIndex = 0;
+        var refInp = document.getElementById('folio-rebate-ref');
+        if (refInp) refInp.value = '';
         document.getElementById('folio-rebate-reason').value = '';
         pmsOpenModal('modal-folio-rebate');
     };
