@@ -120,7 +120,7 @@ class PosController extends BaseController
             ->where('m.deleted_at', null)
             ->where('m.is_active', 1)
             ->where('m.is_available', 1)
-            ->orderBy('o.id', 'ASC')
+            ->where('m.outlet_id', $outletId)
             ->orderBy('c.sort_order', 'ASC')
             ->orderBy('m.name', 'ASC')
             ->get()
@@ -210,15 +210,25 @@ class PosController extends BaseController
         $outletThemes['cafe'] = $outletThemes['other'];
         $outletThemes['pool'] = $outletThemes['other'];
 
-        $outletMenuCounts = ['general' => 0];
-        foreach ($menus as $m) {
-            $oid = (int) ($m['outlet_id'] ?? 0);
-            if ($oid > 0) {
-                $outletMenuCounts[$oid] = ($outletMenuCounts[$oid] ?? 0) + 1;
-            } else {
-                $outletMenuCounts['general']++;
-            }
+        // Count available menus per outlet for the Outlet Switcher tabs
+        $outletMenuCounts = [];
+        $cntRows = $db->table('pms_fnb_menus')
+            ->select('outlet_id, COUNT(*) AS cnt')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->where('is_available', 1)
+            ->where('outlet_id IS NOT NULL', null, false)
+            ->groupBy('outlet_id')
+            ->get()->getResultArray();
+        foreach ($cntRows as $cr) {
+            $outletMenuCounts[(int) $cr['outlet_id']] = (int) $cr['cnt'];
         }
+
+        // Only show categories that have available menus in the selected outlet
+        $catIdsInOutlet = array_values(array_unique(array_filter(array_map(fn($m) => (int) ($m['category_id'] ?? 0), $menus))));
+        $categories = ! empty($catIdsInOutlet)
+            ? $this->catModel->where('is_active', 1)->whereIn('id', $catIdsInOutlet)->orderBy('sort_order', 'ASC')->findAll()
+            : [];
 
         $taxModel = new TaxServiceModel();
         $taxRules = $taxModel->getActiveRulesForScope('FNB');
@@ -235,7 +245,7 @@ class PosController extends BaseController
         $this->viewData['selected_table_id']    = $tableId;
         $this->viewData['default_order_type']   = $orderType;
         $this->viewData['tables']               = $tables;
-        $this->viewData['categories']           = $this->catModel->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();
+        $this->viewData['categories']           = $categories;
         $this->viewData['menus']                = $menus;
         $this->viewData['payment_types']        = (new PaymentTypeModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
         $this->viewData['in_house_rooms']       = $this->getInHouseRooms();
@@ -1245,7 +1255,11 @@ class PosController extends BaseController
         $this->viewData['orders']         = $orders;
         $this->viewData['items_by_order'] = $itemsByOrder;
         $this->viewData['in_house_rooms'] = $this->getInHouseRooms();
-        $this->viewData['menus']          = $this->menuModel->where('is_active', 1)->where('is_available', 1)->orderBy('name', 'ASC')->findAll();
+        $rsMenusQb = $this->menuModel->where('is_active', 1)->where('is_available', 1);
+        if ($rsOutlet) {
+            $rsMenusQb->where('outlet_id', (int) $rsOutlet['id']);
+        }
+        $this->viewData['menus'] = $rsMenusQb->orderBy('name', 'ASC')->findAll();
         $this->viewData['payment_types']  = (new PaymentTypeModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
         return view('fnb/room_service', $this->viewData);

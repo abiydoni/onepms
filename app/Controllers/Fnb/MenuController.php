@@ -299,10 +299,11 @@ class MenuController extends BaseController
 
     public function storeMenu()
     {
-        $code = strtoupper(trim((string) $this->request->getPost('code')));
-        $name = trim((string) $this->request->getPost('name'));
-        if ($code === '' || $name === '') {
-            return redirect()->back()->with('error', ld('App.hk_err_code_name_required'));
+        $code     = strtoupper(trim((string) $this->request->getPost('code')));
+        $name     = trim((string) $this->request->getPost('name'));
+        $outletId = (int) $this->request->getPost('outlet_id');
+        if ($code === '' || $name === '' || $outletId <= 0) {
+            return redirect()->back()->with('error', ld('App.fnb_err_required_fields'));
         }
         if ($this->menuModel->where('code', $code)->first()) {
             return redirect()->back()->with('error', ld('App.hk_err_duplicate_code'));
@@ -316,7 +317,7 @@ class MenuController extends BaseController
         $this->menuModel->insert([
             'code'             => $code,
             'name'             => $name,
-            'outlet_id'        => (int) $this->request->getPost('outlet_id') ?: null,
+            'outlet_id'        => $outletId,
             'category_id'      => $catId,
             'item_type'        => in_array($itemType, ['food', 'beverage', 'other'], true) ? $itemType : 'food',
             'kitchen_station'  => trim((string) $this->request->getPost('kitchen_station')) ?: ($itemType === 'beverage' ? 'Bar' : 'Hot Kitchen'),
@@ -340,14 +341,15 @@ class MenuController extends BaseController
         if (! $row) {
             return redirect()->back()->with('error', ld('App.data_not_found'));
         }
-        $name = trim((string) $this->request->getPost('name'));
-        if ($name === '') {
-            return redirect()->back()->with('error', ld('App.hk_err_code_name_required'));
+        $name     = trim((string) $this->request->getPost('name'));
+        $outletId = (int) $this->request->getPost('outlet_id');
+        if ($name === '' || $outletId <= 0) {
+            return redirect()->back()->with('error', ld('App.fnb_err_required_fields'));
         }
 
         $this->menuModel->update($id, [
             'name'             => $name,
-            'outlet_id'        => (int) $this->request->getPost('outlet_id') ?: null,
+            'outlet_id'        => $outletId,
             'category_id'      => (int) $this->request->getPost('category_id') ?: null,
             'item_type'        => trim((string) $this->request->getPost('item_type')) ?: $row['item_type'],
             'kitchen_station'  => trim((string) $this->request->getPost('kitchen_station')) ?: $row['kitchen_station'],

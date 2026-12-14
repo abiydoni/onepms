@@ -174,9 +174,9 @@
             </div>
             <div class="grid grid-cols-3 gap-3">
                 <div>
-                    <label class="block font-bold text-slate-600 mb-1">Outlet</label>
-                    <select name="outlet_id" id="mnu-outlet" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                        <option value="">— All Outlets —</option>
+                    <label class="block font-bold text-slate-600 mb-1"><?= ld('App.fnb_outlet') ?> *</label>
+                    <select name="outlet_id" id="mnu-outlet" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                        <option value="">— <?= ld('App.select') ?> —</option>
                         <?php foreach ($outlets as $o): ?>
                             <option value="<?= (int) $o['id'] ?>"><?= esc($o['name']) ?></option>
                         <?php endforeach; ?>

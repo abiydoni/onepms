@@ -21,6 +21,7 @@
 <?php endif; ?>
 
 <?php
+    $isEditMode     = ! empty($editing_order);
     $selOutletType  = strtolower((string) ($selected_outlet['outlet_type'] ?? 'other'));
     $selOutletTheme = $outlet_themes[$selOutletType] ?? $outlet_themes['other'];
     $selOutletName  = (string) ($selected_outlet['name'] ?? ld('App.fnb_outlet'));
@@ -29,64 +30,43 @@
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
     <!-- Left: Menu Catalog (7 cols) -->
     <div class="lg:col-span-7 space-y-3">
-        <!-- Outlet Selector & Search -->
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap items-center gap-2 text-xs shadow-sm">
-            <div class="flex items-center gap-2">
-                <span class="w-3 h-3 rounded-full shrink-0 <?= esc($selOutletTheme['dot']) ?>"></span>
-                <select id="pos-outlet-switch" onchange="window.location.href='<?= base_url('fnb/pos-order') ?>?outlet_id=' + this.value"
-                        class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-800">
-                    <?php foreach ($outlets as $o): ?>
-                        <option value="<?= (int) $o['id'] ?>" <?= (int) $selected_outlet_id === (int) $o['id'] ? 'selected' : '' ?>>
-                            <?= esc($o['name']) ?> (<?= esc(ucwords(str_replace('_', ' ', (string) ($o['outlet_type'] ?? 'other')))) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <input type="text" id="pos-menu-search" oninput="filterPosMenus()" placeholder="<?= esc(ld('App.search_placeholder')) ?>"
-                   class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-slate-200">
-        </div>
-
-        <!-- Outlet Color Legend & Quick Filter -->
-        <div class="bg-white rounded-2xl border border-slate-200/80 px-3 py-2.5 shadow-sm">
-            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <!-- Outlet Switcher Tabs (Strict per-Outlet Menus) & Search -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-2.5 text-xs shadow-sm">
+            <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] font-bold uppercase text-slate-400 mr-1"><?= ld('App.fnb_outlet') ?>:</span>
-                <button type="button" onclick="selectPosOutlet('')" data-outlet=""
-                        data-base-cls="bg-slate-100 border-slate-300 text-slate-700"
-                        data-active-cls="bg-slate-800 border-slate-800 text-white"
-                        class="pos-outlet-btn px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1.5 transition bg-slate-800 border-slate-800 text-white">
-                    <span><?= ld('App.all_outlets') ?></span>
-                    <span class="opacity-75">(<?= count($menus) ?>)</span>
-                </button>
                 <?php foreach ($outlets as $o): ?>
                     <?php
+                        $oId    = (int) $o['id'];
                         $oType  = strtolower((string) ($o['outlet_type'] ?? 'other'));
                         $oTheme = $outlet_themes[$oType] ?? $outlet_themes['other'];
-                        $oCnt   = (int) ($outlet_menu_counts[(int) $o['id']] ?? 0);
+                        $oCnt   = (int) ($outlet_menu_counts[$oId] ?? 0);
+                        $isCur  = ((int) $selected_outlet_id === $oId);
                     ?>
-                    <button type="button" onclick="selectPosOutlet('<?= (int) $o['id'] ?>')" data-outlet="<?= (int) $o['id'] ?>"
-                            data-base-cls="<?= esc($oTheme['pill']) ?>"
-                            data-active-cls="<?= esc($oTheme['pill_a']) ?>"
-                            class="pos-outlet-btn px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1.5 transition <?= esc($oTheme['pill']) ?>">
-                        <span class="w-2 h-2 rounded-full <?= esc($oTheme['dot']) ?> pos-outlet-dot"></span>
-                        <span><?= esc($o['name']) ?></span>
-                        <span class="opacity-75">(<?= $oCnt ?>)</span>
-                    </button>
+                    <?php if ($isEditMode && ! $isCur): ?>
+                        <span title="<?= esc(ld('App.fnb_add_to_open_bill')) ?>"
+                              class="px-3 py-1.5 rounded-full border font-bold inline-flex items-center gap-1.5 opacity-40 cursor-not-allowed <?= esc($oTheme['pill']) ?>">
+                            <span class="w-2 h-2 rounded-full <?= esc($oTheme['dot']) ?>"></span>
+                            <span><?= esc($o['name']) ?></span>
+                            <span class="opacity-75">(<?= $oCnt ?>)</span>
+                        </span>
+                    <?php else: ?>
+                        <a href="<?= base_url('fnb/pos-order?outlet_id=' . $oId) ?>"
+                           class="px-3 py-1.5 rounded-full border font-bold inline-flex items-center gap-1.5 transition <?= $isCur ? esc($oTheme['pill_a']) . ' shadow-sm' : esc($oTheme['pill']) . ' hover:opacity-85' ?>">
+                            <span class="w-2 h-2 rounded-full <?= $isCur ? 'bg-white' : esc($oTheme['dot']) ?>"></span>
+                            <span><?= esc($o['name']) ?></span>
+                            <span class="opacity-80">(<?= $oCnt ?>)</span>
+                        </a>
+                    <?php endif; ?>
                 <?php endforeach; ?>
-                <?php if (($outlet_menu_counts['general'] ?? 0) > 0): ?>
-                    <?php $gTheme = $outlet_themes['all']; ?>
-                    <button type="button" onclick="selectPosOutlet('0')" data-outlet="0"
-                            data-base-cls="<?= esc($gTheme['pill']) ?>"
-                            data-active-cls="<?= esc($gTheme['pill_a']) ?>"
-                            class="pos-outlet-btn px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1.5 transition <?= esc($gTheme['pill']) ?>">
-                        <span class="w-2 h-2 rounded-full <?= esc($gTheme['dot']) ?> pos-outlet-dot"></span>
-                        <span><?= ld('App.fnb_general_outlet') ?></span>
-                        <span class="opacity-75">(<?= (int) $outlet_menu_counts['general'] ?>)</span>
-                    </button>
-                <?php endif; ?>
+            </div>
+            <div class="flex items-center gap-2">
+                <input type="text" id="pos-menu-search" oninput="filterPosMenus()" placeholder="<?= esc(ld('App.search_placeholder')) ?> — <?= esc($selOutletName) ?>..."
+                       class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200">
             </div>
         </div>
 
-        <!-- Category Tabs -->
+        <!-- Category Tabs (only categories available in selected outlet) -->
+        <?php if (! empty($categories)): ?>
         <div class="flex flex-wrap gap-1.5 text-xs">
             <button type="button" onclick="selectPosCat('')" data-cat="" class="pos-cat-btn px-3 py-1.5 rounded-xl font-bold bg-pms-primary text-white"><?= ld('App.all') ?></button>
             <?php foreach ($categories as $c): ?>
@@ -96,21 +76,29 @@
                 </button>
             <?php endforeach; ?>
         </div>
+        <?php endif; ?>
 
-        <!-- Menu Grid (Color-Coded by Outlet Type: Restaurant, Lounge, Bar, Room Service, Others) -->
+        <!-- Menu Grid (Strictly Selected Outlet Menus, Color-Coded by Outlet Type) -->
+        <?php if (empty($menus)): ?>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-10 text-center shadow-sm">
+            <div class="text-slate-400 text-xs font-semibold mb-2"><?= ld('App.no_data') ?> — <?= esc($selOutletName) ?></div>
+            <a href="<?= base_url('fnb/menu-list?outlet_id=' . (int) $selected_outlet_id) ?>"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pms-gradient font-bold text-xs">
+                <i class="cil-plus"></i> <?= ld('App.fnb_add_menu') ?>
+            </a>
+        </div>
+        <?php else: ?>
         <div id="pos-menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <?php foreach ($menus as $m): ?>
             <?php
-                $mOutletId   = (int) ($m['outlet_id'] ?? 0);
-                $mOutletType = $mOutletId > 0 ? strtolower((string) ($m['outlet_type'] ?? 'other')) : 'all';
+                $mOutletId   = (int) ($m['outlet_id'] ?? $selected_outlet_id);
+                $mOutletType = strtolower((string) ($m['outlet_type'] ?? $selOutletType));
                 $mTheme      = $outlet_themes[$mOutletType] ?? $outlet_themes['other'];
-                $mOutletName = $mOutletId > 0 ? (string) ($m['outlet_name'] ?: 'Outlet #' . $mOutletId) : ld('App.fnb_general_outlet');
-                $isDiffOutlet = $mOutletId > 0 && $mOutletId !== (int) $selected_outlet_id;
+                $mOutletName = (string) ($m['outlet_name'] ?: $selOutletName);
             ?>
             <button type="button"
                     data-cat="<?= (int) ($m['category_id'] ?? 0) ?>"
-                    data-outlet="<?= $mOutletId ?>"
-                    data-name="<?= esc(strtolower($m['name'] . ' ' . $m['code'] . ' ' . $mOutletName)) ?>"
+                    data-name="<?= esc(strtolower($m['name'] . ' ' . $m['code'])) ?>"
                     onclick='addToPosCart(<?= json_encode([
                         'id'           => (int) $m['id'],
                         'name'         => $m['name'],
@@ -119,22 +107,18 @@
                         'outlet_id'    => $mOutletId,
                         'outlet_name'  => $mOutletName,
                         'outlet_dot'   => $mTheme['dot'],
-                        'outlet_badge' => $mTheme['pill'],
                     ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
                     class="pos-menu-card text-left rounded-2xl border p-3 shadow-sm hover:shadow-md transition-all flex flex-col justify-between <?= esc($mTheme['card']) ?>">
                 <div>
                     <!-- Outlet Color Strip Header -->
                     <div class="flex items-center justify-between gap-1 mb-1.5">
-                        <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black tracking-tight truncate max-w-[78%] <?= esc($mTheme['badge']) ?>">
+                        <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black tracking-tight truncate <?= esc($mTheme['badge']) ?>">
                             <?= esc($mOutletName) ?>
                         </span>
-                        <?php if ($isDiffOutlet): ?>
-                            <span title="<?= esc(ld('App.fnb_outlet_mismatch_badge')) ?>" class="px-1 py-0.5 rounded bg-amber-200 text-amber-900 text-[8.5px] font-black shrink-0">!</span>
-                        <?php endif; ?>
+                        <span class="text-[9.5px] font-mono text-slate-500 shrink-0"><?= esc($m['code']) ?></span>
                     </div>
-                    <div class="flex items-center justify-between gap-1 mb-1">
+                    <div class="flex items-center gap-1 mb-1">
                         <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase <?= $m['item_type'] === 'food' ? 'bg-orange-100 text-orange-700' : 'bg-cyan-100 text-cyan-800' ?>"><?= esc($m['item_type']) ?></span>
-                        <span class="text-[9.5px] font-mono text-slate-500"><?= esc($m['code']) ?></span>
                     </div>
                     <div class="font-bold text-slate-800 text-xs leading-snug"><?= esc($m['name']) ?></div>
                     <div class="text-[10px] text-slate-500 mt-0.5"><?= esc($m['category_name'] ?? '') ?></div>
@@ -146,15 +130,15 @@
             </button>
             <?php endforeach; ?>
         </div>
+        <?php endif; ?>
     </div>
 
     <!-- Right: Order Cart & Checkout (5 cols) -->
     <?php
-        $isEditMode   = ! empty($editing_order);
-        $editOrderId  = $isEditMode ? (int) $editing_order['id'] : 0;
+        $editOrderId     = $isEditMode ? (int) $editing_order['id'] : 0;
         $editExistingSub = $isEditMode ? (float) ($editing_order['subtotal'] ?? 0) : 0.0;
         $editExistingTot = $isEditMode ? (float) ($editing_order['total_amount'] ?? 0) : 0.0;
-        $formAction   = $isEditMode
+        $formAction      = $isEditMode
             ? base_url('fnb/pos-order/add-items/' . $editOrderId)
             : base_url('fnb/pos-order/store');
     ?>
@@ -363,19 +347,6 @@ const activePosOutletName = <?= json_encode($selOutletName) ?>;
 const existingBillSub     = <?= json_encode($editExistingSub) ?>;
 let posCart = [];
 let activeCat = '';
-let activeOutletFilter = '';
-
-function selectPosOutlet(outletId) {
-    activeOutletFilter = outletId;
-    document.querySelectorAll('.pos-outlet-btn').forEach(btn => {
-        const isActive = (btn.dataset.outlet === outletId);
-        btn.className = 'pos-outlet-btn px-2.5 py-1 rounded-full border font-bold inline-flex items-center gap-1.5 transition '
-            + (isActive ? btn.dataset.activeCls : btn.dataset.baseCls);
-        const dot = btn.querySelector('.pos-outlet-dot');
-        if (dot) dot.classList.toggle('bg-white', isActive);
-    });
-    filterPosMenus();
-}
 
 function selectPosCat(catId) {
     activeCat = catId;
@@ -389,14 +360,13 @@ function selectPosCat(catId) {
 function filterPosMenus() {
     const q = (document.getElementById('pos-menu-search').value || '').toLowerCase().trim();
     document.querySelectorAll('.pos-menu-card').forEach(card => {
-        const matchOutlet = activeOutletFilter === '' || card.dataset.outlet === activeOutletFilter;
-        const matchCat    = !activeCat || card.dataset.cat === activeCat;
-        const matchQ      = !q || (card.dataset.name || '').includes(q);
-        card.classList.toggle('hidden', !(matchOutlet && matchCat && matchQ));
+        const matchCat = !activeCat || card.dataset.cat === activeCat;
+        const matchQ   = !q || (card.dataset.name || '').includes(q);
+        card.classList.toggle('hidden', !(matchCat && matchQ));
     });
 }
 
-function pushItemToCart(item) {
+function addToPosCart(item) {
     const found = posCart.find(c => c.id === item.id);
     if (found) {
         found.qty += 1;
@@ -413,28 +383,6 @@ function pushItemToCart(item) {
         });
     }
     renderPosCart();
-}
-
-function addToPosCart(item) {
-    if (item.outlet_id > 0 && activePosOutletId > 0 && item.outlet_id !== activePosOutletId && !posCart.some(c => c.id === item.id)) {
-        if (typeof Swal !== 'undefined') {
-            Swal.fire({
-                icon: 'warning',
-                title: '<?= esc(ld('App.fnb_outlet_mismatch_title'), 'js') ?>',
-                html: '<?= esc(ld('App.fnb_outlet_mismatch_msg'), 'js') ?>'
-                    .replace('{menu_outlet}', '<b>' + item.outlet_name + '</b>')
-                    .replace('{active_outlet}', '<b>' + activePosOutletName + '</b>'),
-                showCancelButton: true,
-                confirmButtonText: '<?= esc(ld('App.fnb_add_anyway'), 'js') ?>',
-                cancelButtonText: '<?= esc(ld('App.cancel'), 'js') ?>',
-                confirmButtonColor: '#d97706'
-            }).then(res => {
-                if (res.isConfirmed) pushItemToCart(item);
-            });
-            return;
-        }
-    }
-    pushItemToCart(item);
 }
 
 function updateCartQty(idx, delta) {
