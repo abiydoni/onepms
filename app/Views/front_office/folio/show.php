@@ -122,6 +122,11 @@ $stBadge = match ($reservation['status']) {
                 <div class="px-3.5 py-2 rounded-xl bg-rose-50/70 border border-rose-100">
                     <div class="text-[10px] font-bold text-rose-500 uppercase"><?= esc(ld('App.folio_posted_charges')) ?></div>
                     <div class="text-sm font-black text-rose-600 font-mono mt-0.5">Rp <?= number_format((float) ($net_charges ?? $total_debits), 0, ',', '.') ?></div>
+                    <?php if (($total_rebates ?? 0) > 0.01): ?>
+                        <div class="text-[9.5px] font-semibold text-indigo-700 mt-0.5">
+                            <?= esc(ld('App.folio_rebate_short')) ?>: -Rp <?= number_format((float) $total_rebates, 0, ',', '.') ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <div class="px-3.5 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100">
                     <div class="text-[10px] font-bold text-emerald-600 uppercase"><?= esc(ld('App.folio_total_payments')) ?></div>
@@ -275,11 +280,16 @@ $stBadge = match ($reservation['status']) {
                                 <?php else: ?>
                                     <?php foreach ($folio['transactions'] as $t): ?>
                                         <?php
+                                            $txCode   = strtoupper((string) ($t['type_code'] ?? ''));
                                             $isCredit = ($t['debit_credit'] ?? 'DEBIT') === 'CREDIT';
-                                            $isRefund = in_array(strtoupper((string) ($t['type_code'] ?? '')), ['REFUND', 'PAID_OUT'], true);
+                                            $isRefund = in_array($txCode, ['REFUND', 'PAID_OUT'], true);
+                                            $isRebate = $isCredit && $txCode !== 'PAYMENT';
+                                            $canRebateRow = ! $isCredit && ! $isRefund;
                                             $txBadgeCls = $isRefund
                                                 ? 'bg-amber-100 text-amber-800'
-                                                : ($isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700');
+                                                : ($isRebate
+                                                    ? 'bg-indigo-50 text-indigo-700'
+                                                    : ($isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'));
                                         ?>
                                         <tr class="hover:bg-slate-50/80 transition-colors">
                                             <td class="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500">
@@ -331,15 +341,18 @@ $stBadge = match ($reservation['status']) {
                                                             <i class="cil-transfer"></i>
                                                         </button>
                                                         <?php endif; ?>
-                                                        <form method="post" action="<?= base_url('front-office/folio/void-item/' . $t['id']) ?>" class="inline">
-                                                            <?= csrf_field() ?>
-                                                            <button type="button"
-                                                                    onclick="pmsConfirmSubmit(this.form, '<?= esc(ld('App.folio_void_item'), 'js') ?>', '<?= esc(ld('App.folio_void_confirm'), 'js') ?>', '<?= esc(ld('App.folio_yes_void'), 'js') ?>')"
-                                                                    class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"
-                                                                    title="<?= esc(ld('App.folio_void_item')) ?>">
-                                                                <i class="cil-trash"></i>
-                                                            </button>
-                                                        </form>
+                                                        <?php if ($canRebateRow): ?>
+                                                        <button type="button"
+                                                                onclick="folioOpenRebateModal(<?= (int) $t['id'] ?>, '<?= esc((string) ($t['description'] ?? ''), 'js') ?>', <?= (float) $t['total_amount'] ?>)"
+                                                                class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold inline-flex items-center gap-1"
+                                                                title="<?= esc(ld('App.folio_rebate_item')) ?>">
+                                                            <i class="cil-contrast"></i> <?= esc(ld('App.folio_rebate_short')) ?>
+                                                        </button>
+                                                        <?php elseif (empty($is_multi_folio)): ?>
+                                                        <span class="text-slate-300 text-[11px]" title="<?= esc(ld('App.folio_immutable_hint')) ?>">
+                                                            <i class="cil-lock-locked"></i>
+                                                        </span>
+                                                        <?php endif; ?>
                                                     </div>
                                                 </td>
                                             <?php endif; ?>
@@ -696,6 +709,58 @@ $stBadge = match ($reservation['status']) {
                 <button type="submit" id="btn-folio-refund-save"
                         class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow">
                     <i class="cil-action-undo mr-1"></i> <?= esc(ld('App.folio_refund_confirm_btn')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Rebate / Correction (Append-Only Audit Adjustment) -->
+<div id="modal-folio-rebate" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-indigo-200 bg-indigo-50 text-indigo-950">
+            <h3 class="font-black text-sm flex items-center gap-2">
+                <i class="cil-contrast text-indigo-600"></i>
+                <?= esc(ld('App.folio_rebate_item')) ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-folio-rebate')" class="text-indigo-700 hover:text-indigo-950 p-1">
+                <i class="cil-x"></i>
+            </button>
+        </div>
+        <form id="form-folio-rebate" onsubmit="folioSubmitRebate(event)" class="p-5 space-y-3.5">
+            <?= csrf_field() ?>
+            <input type="hidden" name="folio_id" id="folio-rebate-id">
+
+            <div class="px-3 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-950 space-y-1">
+                <div class="font-bold truncate" id="folio-rebate-orig-desc">—</div>
+                <div class="flex justify-between text-indigo-700">
+                    <span><?= esc(ld('App.folio_orig_amount')) ?>:</span>
+                    <strong class="font-mono" id="folio-rebate-orig-amt">Rp 0</strong>
+                </div>
+                <div class="text-[10px] text-indigo-600"><?= esc(ld('App.folio_rebate_audit_hint')) ?></div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_rebate_amount')) ?> *</label>
+                <input type="number" step="0.01" min="1" name="amount" id="folio-rebate-amount" required
+                       class="w-full px-3 py-2 bg-slate-50 border border-indigo-300 rounded-xl text-xs font-mono text-right text-indigo-800 font-black">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1"><?= esc(ld('App.folio_rebate_reason')) ?> *</label>
+                <input type="text" name="reason" id="folio-rebate-reason" required
+                       placeholder="<?= esc(ld('App.folio_rebate_reason_placeholder')) ?>"
+                       class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-folio-rebate')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    <?= esc(ld('App.cancel')) ?>
+                </button>
+                <button type="submit" id="btn-folio-rebate-save"
+                        class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow">
+                    <i class="cil-contrast mr-1"></i> <?= esc(ld('App.folio_rebate_confirm_btn')) ?>
                 </button>
             </div>
         </form>
@@ -1098,6 +1163,45 @@ $stBadge = match ($reservation['status']) {
             var data = await resp.json();
             if (data.status === 'success') {
                 pmsCloseModal('modal-folio-refund');
+                await folioFastRefresh(data.message);
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Network error.' });
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    };
+
+    window.folioOpenRebateModal = function(folioId, desc, origAmount) {
+        document.getElementById('folio-rebate-id').value = folioId;
+        document.getElementById('folio-rebate-orig-desc').textContent = desc || '-';
+        document.getElementById('folio-rebate-orig-amt').textContent = 'Rp ' + Math.round(origAmount || 0).toLocaleString('id-ID');
+        var amtInp = document.getElementById('folio-rebate-amount');
+        amtInp.value = Math.round(origAmount || 0);
+        amtInp.max   = Math.round(origAmount || 0);
+        document.getElementById('folio-rebate-reason').value = '';
+        pmsOpenModal('modal-folio-rebate');
+    };
+
+    window.folioSubmitRebate = async function(e) {
+        e.preventDefault();
+        var btn = document.getElementById('btn-folio-rebate-save');
+        var origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> ' + (folioIsId ? 'Memproses...' : 'Processing...');
+        try {
+            var resp = await fetch('<?= base_url('front-office/folio/rebate-item') ?>', {
+                method: 'POST',
+                body: new FormData(e.target),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (data.status === 'success') {
+                pmsCloseModal('modal-folio-rebate');
                 await folioFastRefresh(data.message);
             } else {
                 Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'Error' });
