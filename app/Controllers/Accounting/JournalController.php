@@ -341,6 +341,9 @@ class JournalController extends BaseController
     private static function classifyLineCategory(array $row): string
     {
         $refType = strtoupper((string) ($row['reference_type'] ?? ''));
+        if (in_array($refType, ['FNB_POS', 'FNB_WASTE'], true)) {
+            return 'fnb';
+        }
         if (in_array($refType, ['PAYMENT', 'PAYMENT_VOID', 'DEPOSIT_RECLASS', 'DEPOSIT_RECLASS_VOID'], true)) {
             return 'payment';
         }
@@ -373,6 +376,9 @@ class JournalController extends BaseController
     private static function determineVoucherPrimaryCategory(array $v): string
     {
         $refType = strtoupper((string) ($v['reference_type'] ?? ''));
+        if (in_array($refType, ['FNB_POS', 'FNB_WASTE'], true)) {
+            return 'fnb';
+        }
         if (in_array($refType, ['PAYMENT', 'PAYMENT_VOID', 'DEPOSIT_RECLASS', 'DEPOSIT_RECLASS_VOID'], true)) {
             return 'payment';
         }

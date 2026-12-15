@@ -39,6 +39,70 @@ class PosController extends BaseController
         $this->closingModel   = new FnbShiftClosingModel();
     }
 
+    /**
+     * Accurately split a POS item line into [net_rev, svc_amt, tax_amt, gross_amt]
+     * using TaxServiceModel::calculateChargeTax() breakdown (both ++ exclusive and Nett inclusive).
+     * Guarantees: round(net_rev + svc_amt + tax_amt, 2) === round(gross_amt, 2).
+     */
+    private function computeLineTaxBreakdown(TaxServiceModel $taxModel, float $lineSub, bool $isTax, bool $isSvc, bool $isNett): array
+    {
+        $lineSub = round(max(0.0, $lineSub), 2);
+        $taxRes  = $taxModel->calculateChargeTax($lineSub, 'FNB', $isTax, $isNett, null, $isSvc);
+        $svcAmt  = 0.0;
+        $taxAmt  = 0.0;
+
+        if (! empty($taxRes['is_inclusive'])) {
+            $ext     = $taxModel->extractInclusiveTax($lineSub, 'FNB', $isTax, $isSvc);
+            $netRev  = round((float) ($ext['dpp_base'] ?? $lineSub), 2);
+            $totTax  = round((float) ($ext['total_tax'] ?? 0.0), 2);
+            if ($totTax > 0) {
+                $sim = $taxModel->simulateAmount($netRev, 'FNB', true, $isTax, $isSvc);
+                foreach ($sim['breakdown'] ?? [] as $b) {
+                    $bAmt = round((float) ($b['amount'] ?? 0), 2);
+                    if (strtoupper((string) ($b['category'] ?? 'TAX')) === 'SERVICE') {
+                        $svcAmt += $bAmt;
+                    } else {
+                        $taxAmt += $bAmt;
+                    }
+                }
+                // Reconcile any 0.01 rounding drift so net_rev + svc_amt + tax_amt === lineSub exactly
+                $drift = round($lineSub - ($netRev + $svcAmt + $taxAmt), 2);
+                if (abs($drift) > 0) {
+                    if ($taxAmt > 0) {
+                        $taxAmt = round($taxAmt + $drift, 2);
+                    } elseif ($svcAmt > 0) {
+                        $svcAmt = round($svcAmt + $drift, 2);
+                    } else {
+                        $netRev = round($netRev + $drift, 2);
+                    }
+                }
+            }
+            return [
+                'net_rev'   => $netRev,
+                'svc_amt'   => round($svcAmt, 2),
+                'tax_amt'   => round($taxAmt, 2),
+                'gross_amt' => $lineSub,
+            ];
+        }
+
+        foreach ($taxRes['breakdown'] ?? [] as $b) {
+            $bAmt = round((float) ($b['amount'] ?? 0), 2);
+            if (strtoupper((string) ($b['category'] ?? 'TAX')) === 'SERVICE') {
+                $svcAmt += $bAmt;
+            } else {
+                $taxAmt += $bAmt;
+            }
+        }
+        $gross = round($lineSub + $svcAmt + $taxAmt, 2);
+
+        return [
+            'net_rev'   => $lineSub,
+            'svc_amt'   => round($svcAmt, 2),
+            'tax_amt'   => round($taxAmt, 2),
+            'gross_amt' => $gross,
+        ];
+    }
+
     private function getInHouseRooms(): array
     {
         $db = \Config\Database::connect();
@@ -330,7 +394,7 @@ class PosController extends BaseController
             $isTax    = (bool) ($menu['is_taxable'] ?? 1);
             $isSvc    = (bool) ($menu['is_serviceable'] ?? 1);
             $isNett   = (bool) ($menu['is_tax_inclusive'] ?? 0);
-            $taxRes   = $taxModel->calculateChargeTax($lineSub, 'FNB', $isTax, $isNett, null, $isSvc);
+            $taxSplit = $this->computeLineTaxBreakdown($taxModel, $lineSub, $isTax, $isSvc, $isNett);
 
             // Resolve USALI Revenue COA (Room Service uses 42012/42022, Resto uses menu COA -> outlet COA -> 42011/42021)
             $coaId = null;
@@ -361,10 +425,10 @@ class PosController extends BaseController
                 'qty'              => $q,
                 'unit_price'       => $uPrice,
                 'line_total'       => $lineSub,
-                'net_rev'          => round((float) ($taxRes['net_amount'] ?? $lineSub), 2),
-                'svc_amt'          => round((float) ($taxRes['service_amount'] ?? 0), 2),
-                'tax_amt'          => round((float) ($taxRes['tax_amount'] ?? 0), 2),
-                'gross_amt'        => round((float) ($taxRes['grand_total'] ?? $lineSub), 2),
+                'net_rev'          => $taxSplit['net_rev'],
+                'svc_amt'          => $taxSplit['svc_amt'],
+                'tax_amt'          => $taxSplit['tax_amt'],
+                'gross_amt'        => $taxSplit['gross_amt'],
                 'is_taxable'       => $isTax ? 1 : 0,
                 'is_serviceable'   => $isSvc ? 1 : 0,
                 'is_tax_inclusive' => $isNett ? 1 : 0,
@@ -372,9 +436,9 @@ class PosController extends BaseController
             ];
 
             $subtotal += $lineSub;
-            $svcTotal += (float) ($taxRes['service_amount'] ?? 0);
-            $taxTotal += (float) ($taxRes['tax_amount'] ?? 0);
-            $grandSum += (float) ($taxRes['grand_total'] ?? $lineSub);
+            $svcTotal += $taxSplit['svc_amt'];
+            $taxTotal += $taxSplit['tax_amt'];
+            $grandSum += $taxSplit['gross_amt'];
         }
 
         if (empty($lines)) {
@@ -597,26 +661,20 @@ class PosController extends BaseController
         $allLines = [];
 
         foreach ($allItems as $ai) {
-            $lineSub = round((float) $ai['line_total'], 2);
-            $taxRes  = $taxModel->calculateChargeTax(
+            $lineSub  = round((float) $ai['line_total'], 2);
+            $taxSplit = $this->computeLineTaxBreakdown(
+                $taxModel,
                 $lineSub,
-                'FNB',
                 (bool) $ai['is_taxable'],
-                (bool) $ai['is_tax_inclusive'],
-                null,
-                (bool) $ai['is_serviceable']
+                (bool) $ai['is_serviceable'],
+                (bool) $ai['is_tax_inclusive']
             );
             $subtotal += $lineSub;
-            $svcTotal += (float) ($taxRes['service_amount'] ?? 0);
-            $taxTotal += (float) ($taxRes['tax_amount'] ?? 0);
-            $grandSum += (float) ($taxRes['grand_total'] ?? $lineSub);
+            $svcTotal += $taxSplit['svc_amt'];
+            $taxTotal += $taxSplit['tax_amt'];
+            $grandSum += $taxSplit['gross_amt'];
 
-            $allLines[] = array_merge($ai, [
-                'net_rev'   => round((float) ($taxRes['net_amount'] ?? $lineSub), 2),
-                'svc_amt'   => round((float) ($taxRes['service_amount'] ?? 0), 2),
-                'tax_amt'   => round((float) ($taxRes['tax_amount'] ?? 0), 2),
-                'gross_amt' => round((float) ($taxRes['grand_total'] ?? $lineSub), 2),
-            ]);
+            $allLines[] = array_merge($ai, $taxSplit);
         }
 
         $discount   = min($discount, $grandSum);
@@ -793,7 +851,7 @@ class PosController extends BaseController
                 if (! $firstFolioId) {
                     $firstFolioId = $fid;
                 }
-                JournalEntryModel::postForFolio($fid, $coaId > 0 ? $coaId : null, (string) $order['order_date']);
+                JournalEntryModel::postForFolio($fid, $coaId > 0 ? $coaId : null, $this->getBusinessDate());
             }
         }
 
@@ -853,7 +911,7 @@ class PosController extends BaseController
 
         $uid  = (int) (session('pms_user_id') ?? session('user_id') ?? 0) ?: null;
         $now  = $this->getBusinessTimestamp();
-        $date = (string) $order['order_date'];
+        $date = $this->getBusinessDate();
         $desc = 'POS ' . ($outlet['name'] ?? 'F&B') . ' [' . $order['order_no'] . ']';
 
         $entries = [];
@@ -1140,18 +1198,29 @@ class PosController extends BaseController
         $rawItems  = $this->orderItemModel->where('order_id', $id)->findAll();
         $taxModel  = new TaxServiceModel();
         $lines     = [];
+        $svcTotal  = 0.0;
+        $taxTotal  = 0.0;
         foreach ($rawItems as $ri) {
-            $taxRes = $taxModel->calculateChargeTax((float) $ri['line_total'], 'FNB', (bool) $ri['is_taxable'], (bool) $ri['is_tax_inclusive'], null, (bool) $ri['is_serviceable']);
-            $lines[] = array_merge($ri, [
-                'net_rev'   => round((float) ($taxRes['net_amount'] ?? $ri['line_total']), 2),
-                'svc_amt'   => round((float) ($taxRes['service_amount'] ?? 0), 2),
-                'tax_amt'   => round((float) ($taxRes['tax_amount'] ?? 0), 2),
-                'gross_amt' => round((float) ($taxRes['grand_total'] ?? $ri['line_total']), 2),
-            ]);
+            $taxSplit = $this->computeLineTaxBreakdown(
+                $taxModel,
+                (float) $ri['line_total'],
+                (bool) $ri['is_taxable'],
+                (bool) $ri['is_serviceable'],
+                (bool) $ri['is_tax_inclusive']
+            );
+            $svcTotal += $taxSplit['svc_amt'];
+            $taxTotal += $taxSplit['tax_amt'];
+            $lines[]   = array_merge($ri, $taxSplit);
         }
 
         $db = \Config\Database::connect();
         $db->transStart();
+
+        // Sync service/tax columns on order in case bill was created before tax-split fix
+        $this->orderModel->update($id, [
+            'service_amount' => round($svcTotal, 2),
+            'tax_amount'     => round($taxTotal, 2),
+        ]);
 
         if ($method === 'room_charge') {
             $resId  = (int) ($order['reservation_id'] ?? 0);
