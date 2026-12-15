@@ -388,6 +388,12 @@ class PosController extends BaseController
             if (! $menu) {
                 continue;
             }
+            if ((int) ($menu['outlet_id'] ?? 0) > 0 && (int) $menu['outlet_id'] !== $outletId) {
+                return redirect()->back()->with(
+                    'error',
+                    str_replace('{outlet}', (string) ($outlet['name'] ?? ''), ld('App.fnb_err_single_outlet_bill'))
+                );
+            }
 
             $uPrice   = round((float) $menu['selling_price'], 2);
             $lineSub  = round($uPrice * $q, 2);
@@ -580,6 +586,12 @@ class PosController extends BaseController
             $menu = $this->menuModel->find($mid);
             if (! $menu) {
                 continue;
+            }
+            if ((int) ($menu['outlet_id'] ?? 0) > 0 && (int) $menu['outlet_id'] !== (int) $order['outlet_id']) {
+                return redirect()->back()->with(
+                    'error',
+                    str_replace('{outlet}', (string) ($outlet['name'] ?? ''), ld('App.fnb_err_single_outlet_bill'))
+                );
             }
 
             $uPrice  = round((float) $menu['selling_price'], 2);

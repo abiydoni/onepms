@@ -30,7 +30,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
     <!-- Left: Menu Catalog (7 cols) -->
     <div class="lg:col-span-7 space-y-3">
-        <!-- Outlet Switcher Tabs (Strict per-Outlet Menus) & Search -->
+        <!-- Outlet Switcher Tabs (Strict 1 Bill = 1 Outlet with Switch Confirmation) -->
         <div class="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-2.5 text-xs shadow-sm">
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] font-bold uppercase text-slate-400 mr-1"><?= ld('App.fnb_outlet') ?>:</span>
@@ -42,22 +42,17 @@
                         $oCnt   = (int) ($outlet_menu_counts[$oId] ?? 0);
                         $isCur  = ((int) $selected_outlet_id === $oId);
                     ?>
-                    <?php if ($isEditMode && ! $isCur): ?>
-                        <span title="<?= esc(ld('App.fnb_add_to_open_bill')) ?>"
-                              class="px-3 py-1.5 rounded-full border font-bold inline-flex items-center gap-1.5 opacity-40 cursor-not-allowed <?= esc($oTheme['pill']) ?>">
-                            <span class="w-2 h-2 rounded-full <?= esc($oTheme['dot']) ?>"></span>
-                            <span><?= esc($o['name']) ?></span>
-                            <span class="opacity-75">(<?= $oCnt ?>)</span>
-                        </span>
-                    <?php else: ?>
-                        <a href="<?= base_url('fnb/pos-order?outlet_id=' . $oId) ?>"
-                           class="px-3 py-1.5 rounded-full border font-bold inline-flex items-center gap-1.5 transition <?= $isCur ? esc($oTheme['pill_a']) . ' shadow-sm' : esc($oTheme['pill']) . ' hover:opacity-85' ?>">
-                            <span class="w-2 h-2 rounded-full <?= $isCur ? 'bg-white' : esc($oTheme['dot']) ?>"></span>
-                            <span><?= esc($o['name']) ?></span>
-                            <span class="opacity-80">(<?= $oCnt ?>)</span>
-                        </a>
-                    <?php endif; ?>
+                    <button type="button"
+                            onclick="switchPosOutlet(<?= $oId ?>, '<?= esc($o['name'], 'js') ?>')"
+                            class="px-3 py-1.5 rounded-full border font-bold inline-flex items-center gap-1.5 transition <?= $isCur ? esc($oTheme['pill_a']) . ' shadow-sm' : esc($oTheme['pill']) . ' hover:opacity-85' ?>">
+                        <span class="w-2 h-2 rounded-full <?= $isCur ? 'bg-white' : esc($oTheme['dot']) ?>"></span>
+                        <span><?= esc($o['name']) ?></span>
+                        <span class="opacity-80">(<?= $oCnt ?>)</span>
+                    </button>
                 <?php endforeach; ?>
+                <span class="ml-auto px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold">
+                    <i class="cil-lock-locked mr-0.5"></i><?= ld('App.fnb_single_outlet_badge') ?>
+                </span>
             </div>
             <div class="flex items-center gap-2">
                 <input type="text" id="pos-menu-search" oninput="filterPosMenus()" placeholder="<?= esc(ld('App.search_placeholder')) ?> — <?= esc($selOutletName) ?>..."
@@ -147,7 +142,7 @@
         <?php if (! empty($open_bills)): ?>
         <div class="bg-amber-50/90 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs shadow-sm">
             <i class="cil-notes text-amber-700 text-base shrink-0"></i>
-            <select onchange="if (this.value) { window.location.href='<?= base_url('fnb/pos-order') ?>?order_id=' + this.value; } else { window.location.href='<?= base_url('fnb/pos-order') ?>?outlet_id=<?= (int) $selected_outlet_id ?>'; }"
+            <select id="pos-openbill-switch" onchange="switchPosOpenBill(this)"
                     class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-bold text-slate-800 text-xs">
                 <option value="">+ <?= ld('App.fnb_new_order_mode') ?> (<?= count($open_bills) ?> <?= ld('App.fnb_open_bills') ?>)</option>
                 <?php foreach ($open_bills as $ob): ?>
@@ -156,16 +151,16 @@
                         if (! empty($ob['table_no'])) $obLoc .= ' #' . $ob['table_no'];
                         elseif (! empty($ob['room_number'])) $obLoc .= ' Rm ' . $ob['room_number'];
                     ?>
-                    <option value="<?= (int) $ob['id'] ?>" <?= $editOrderId === (int) $ob['id'] ? 'selected' : '' ?>>
-                        [<?= esc($ob['order_no']) ?>] <?= esc($ob['customer_name']) ?> · <?= esc($obLoc) ?> (Rp <?= number_format((float) $ob['total_amount'], 0, ',', '.') ?>)
+                    <option value="<?= (int) $ob['id'] ?>" data-outlet-name="<?= esc($ob['outlet_name'] ?: '') ?>" <?= $editOrderId === (int) $ob['id'] ? 'selected' : '' ?>>
+                        [<?= esc($ob['outlet_name'] ?: 'POS') ?>] <?= esc($ob['order_no']) ?> · <?= esc($ob['customer_name']) ?> · <?= esc($obLoc) ?> (Rp <?= number_format((float) $ob['total_amount'], 0, ',', '.') ?>)
                     </option>
                 <?php endforeach; ?>
             </select>
             <?php if ($isEditMode): ?>
-                <a href="<?= base_url('fnb/pos-order?outlet_id=' . (int) $selected_outlet_id) ?>"
-                   class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-800 font-bold text-[10.5px] hover:bg-amber-100 shrink-0">
+                <button type="button" onclick="switchPosOutlet(<?= (int) $selected_outlet_id ?>, '<?= esc($selOutletName, 'js') ?>', true)"
+                        class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-800 font-bold text-[10.5px] hover:bg-amber-100 shrink-0">
                     <?= ld('App.fnb_new_order_short') ?>
-                </a>
+                </button>
             <?php endif; ?>
         </div>
         <?php endif; ?>
@@ -344,9 +339,113 @@
 <script>
 const activePosOutletId   = <?= (int) $selected_outlet_id ?>;
 const activePosOutletName = <?= json_encode($selOutletName) ?>;
+const isPosEditMode       = <?= $isEditMode ? 'true' : 'false' ?>;
+const currentEditOrderId  = '<?= $isEditMode ? (int) $editOrderId : '' ?>';
 const existingBillSub     = <?= json_encode($editExistingSub) ?>;
+const posBaseOrderUrl     = '<?= base_url('fnb/pos-order') ?>';
 let posCart = [];
 let activeCat = '';
+
+function navigatePosTarget(targetUrl) {
+    if (typeof loadPage === 'function') {
+        loadPage(targetUrl);
+    } else {
+        window.location.href = targetUrl;
+    }
+}
+
+function switchPosOutlet(targetOutletId, targetOutletName, forceNewBill = false) {
+    if (!forceNewBill && targetOutletId === activePosOutletId && !isPosEditMode) {
+        return;
+    }
+    const targetUrl = posBaseOrderUrl + '?outlet_id=' + targetOutletId;
+    const hasPendingBill = posCart.length > 0 || isPosEditMode;
+
+    if (!hasPendingBill) {
+        navigatePosTarget(targetUrl);
+        return;
+    }
+
+    const msgHtml = '<?= esc(ld('App.fnb_switch_outlet_msg'), 'js') ?>'
+        .replace('{current_outlet}', '<b>' + activePosOutletName + '</b>')
+        .replace('{target_outlet}', '<b>' + targetOutletName + '</b>');
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            heightAuto: false,
+            title: '<?= esc(ld('App.fnb_switch_outlet_title'), 'js') ?>',
+            html: msgHtml,
+            showCancelButton: true,
+            confirmButtonText: '<?= esc(ld('App.fnb_switch_outlet_confirm'), 'js') ?>',
+            cancelButtonText: '<?= esc(ld('App.cancel'), 'js') ?>',
+            confirmButtonColor: '#2563eb',
+            cancelButtonColor: '#64748b',
+            customClass: {
+                popup: 'rounded-2xl',
+                confirmButton: 'rounded-xl px-5 py-2 font-bold text-xs',
+                cancelButton: 'rounded-xl px-5 py-2 font-bold text-xs'
+            }
+        }).then(res => {
+            if (res.isConfirmed) {
+                posCart = [];
+                navigatePosTarget(targetUrl);
+            }
+        });
+    } else if (confirm(msgHtml.replace(/<[^>]+>/g, ''))) {
+        posCart = [];
+        navigatePosTarget(targetUrl);
+    }
+}
+
+function switchPosOpenBill(sel) {
+    const val = sel.value;
+    const targetUrl = val
+        ? (posBaseOrderUrl + '?order_id=' + val)
+        : (posBaseOrderUrl + '?outlet_id=' + activePosOutletId);
+
+    if (posCart.length === 0) {
+        navigatePosTarget(targetUrl);
+        return;
+    }
+
+    const opt = sel.options[sel.selectedIndex];
+    const targetOutletName = (opt && opt.dataset.outletName) ? opt.dataset.outletName : activePosOutletName;
+    const msgHtml = '<?= esc(ld('App.fnb_switch_outlet_msg'), 'js') ?>'
+        .replace('{current_outlet}', '<b>' + activePosOutletName + '</b>')
+        .replace('{target_outlet}', '<b>' + targetOutletName + '</b>');
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            heightAuto: false,
+            title: '<?= esc(ld('App.fnb_switch_outlet_title'), 'js') ?>',
+            html: msgHtml,
+            showCancelButton: true,
+            confirmButtonText: '<?= esc(ld('App.fnb_switch_outlet_confirm'), 'js') ?>',
+            cancelButtonText: '<?= esc(ld('App.cancel'), 'js') ?>',
+            confirmButtonColor: '#2563eb',
+            cancelButtonColor: '#64748b',
+            customClass: {
+                popup: 'rounded-2xl',
+                confirmButton: 'rounded-xl px-5 py-2 font-bold text-xs',
+                cancelButton: 'rounded-xl px-5 py-2 font-bold text-xs'
+            }
+        }).then(res => {
+            if (res.isConfirmed) {
+                posCart = [];
+                navigatePosTarget(targetUrl);
+            } else {
+                sel.value = currentEditOrderId;
+            }
+        });
+    } else if (confirm(msgHtml.replace(/<[^>]+>/g, ''))) {
+        posCart = [];
+        navigatePosTarget(targetUrl);
+    } else {
+        sel.value = currentEditOrderId;
+    }
+}
 
 function selectPosCat(catId) {
     activeCat = catId;

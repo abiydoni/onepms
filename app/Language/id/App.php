@@ -1859,4 +1859,9 @@ return [
     'dash_draft_journals'          => 'Draft Jurnal (Belum Running Sistem)',
     'dash_today_arr_dep'           => 'Jadwal Check-In & Check-Out Hari Ini',
     'dash_recent_folio_tx'         => 'Transaksi Folio Terbaru (Live)',
+    'fnb_single_outlet_badge'      => '1 Bill = 1 Outlet',
+    'fnb_switch_outlet_title'      => 'Pindah ke Bill Outlet Lain?',
+    'fnb_switch_outlet_msg'        => '1 bill POS hanya berlaku untuk 1 outlet dan tidak dapat digabung.<br><br>Anda sedang membuka bill {current_outlet}. Pindah ke bill {target_outlet}?<br><span class="text-xs text-slate-500">(Item yang belum disimpan di keranjang saat ini akan dikosongkan)</span>',
+    'fnb_switch_outlet_confirm'    => 'Ya, Pindah Bill Outlet',
+    'fnb_err_single_outlet_bill'   => '1 bill POS hanya boleh berisi menu dari 1 outlet yang sama ({outlet}).',
 ];

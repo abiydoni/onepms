@@ -1843,4 +1843,9 @@ return [
     'dash_draft_journals'          => 'Draft Journals (Pending Night Audit)',
     'dash_today_arr_dep'           => "Today's Arrivals & Departures",
     'dash_recent_folio_tx'         => 'Latest Folio Transactions (Live)',
+    'fnb_single_outlet_badge'      => '1 Bill = 1 Outlet',
+    'fnb_switch_outlet_title'      => 'Switch to Another Outlet Bill?',
+    'fnb_switch_outlet_msg'        => 'Each POS bill is strictly for 1 outlet only and cannot be combined.<br><br>You currently have an active bill in {current_outlet}. Switch to {target_outlet} bill?<br><span class="text-xs text-slate-500">(Any unsaved items in the current cart will be cleared)</span>',
+    'fnb_switch_outlet_confirm'    => 'Yes, Switch Outlet Bill',
+    'fnb_err_single_outlet_bill'   => 'A POS bill can only contain menu items from a single outlet ({outlet}).',
 ];
