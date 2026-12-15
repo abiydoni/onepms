@@ -27,6 +27,12 @@ $routes->group('dashboard', function ($routes) {
     $routes->get('occupancy-rate', 'DashboardController::occupancyRate');
     $routes->get('daily-chart', 'DashboardController::dailyChart');
     $routes->get('monthly-trend', 'DashboardController::monthlyTrend');
+    $routes->get('kpi-summary', 'DashboardController::kpiSummary');
+    $routes->get('revenue-target', 'DashboardController::revenueTarget');
+    $routes->get('department-score', 'DashboardController::departmentScore');
+    $routes->get('today-events', 'DashboardController::todayEvents');
+    $routes->get('vip-arrivals', 'DashboardController::vipArrivals');
+    $routes->get('meeting-schedule', 'DashboardController::meetingSchedule');
 });
 
 // ---------------------------------------------------------------

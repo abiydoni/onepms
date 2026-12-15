@@ -1,15 +1,68 @@
 <?= $this->extend('layouts/main') ?>
 
-<?= $this->section('title') ?>Monthly Trend<?= $this->endSection() ?>
-
-<?= $this->section('header') ?>Monthly Trend<?= $this->endSection() ?>
+<?= $this->section('title') ?>Tren Bulanan<?= $this->endSection() ?>
+<?= $this->section('header') ?>Tren Bulanan (12 Bulan Terakhir)<?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
-<div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-    <div class="flex flex-col items-center justify-center py-12 text-slate-400">
-        <i class="cil-puzzle text-4xl mb-4 opacity-50"></i>
-        <h3 class="text-lg font-bold text-slate-600 mb-2">Monthly Trend</h3>
-        <p class="text-sm text-center max-w-md"><?= ld('App.module_under_construction_desc') ?></p>
+<div class="space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-4"><i class="fa-solid fa-chart-line text-indigo-600 mr-2"></i>Tren Pendapatan Bulanan</h3>
+            <div class="h-72"><canvas id="monthlyRevChart"></canvas></div>
+        </div>
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 mb-4"><i class="fa-solid fa-chart-column text-sky-600 mr-2"></i>Tren Volume Reservasi Bulanan</h3>
+            <div class="h-72"><canvas id="monthlyResChart"></canvas></div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-800">Ringkasan Bulanan</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3">Bulan</th>
+                    <th class="px-4 py-3 text-center">Jumlah Reservasi</th>
+                    <th class="px-4 py-3 text-right">Nilai Reservasi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php if (empty($monthlyRes)): ?>
+                    <tr><td colspan="3" class="px-4 py-8 text-center text-slate-400">Belum ada data reservasi bulanan.</td></tr>
+                <?php else: foreach ($monthlyRes as $m): ?>
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-800"><?= esc($m['ym']) ?></td>
+                        <td class="px-4 py-3 text-center font-semibold"><?= (int) $m['total_res'] ?></td>
+                        <td class="px-4 py-3 text-right font-bold text-slate-900">Rp <?= number_format((float) $m['total_amount'], 0, ',', '.') ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+            </tbody>
+        </table>
     </div>
 </div>
+
+<script>
+const mRev = <?= json_encode($monthlyRevenue) ?>;
+const mRes = <?= json_encode($monthlyRes) ?>;
+
+new Chart(document.getElementById('monthlyRevChart'), {
+    type: 'line',
+    data: {
+        labels: mRev.map(r => r.ym),
+        datasets: [{ label: 'Pendapatan (Rp)', data: mRev.map(r => Number(r.total)), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.1)', fill: true, tension: 0.3 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+});
+
+new Chart(document.getElementById('monthlyResChart'), {
+    type: 'bar',
+    data: {
+        labels: mRes.map(r => r.ym),
+        datasets: [{ label: 'Jumlah Reservasi', data: mRes.map(r => Number(r.total_res)), backgroundColor: '#0ea5e9', borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
 <?= $this->endSection() ?>
