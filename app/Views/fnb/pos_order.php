@@ -337,6 +337,7 @@
 </div>
 
 <script>
+(function() {
 const activePosOutletId   = <?= (int) $selected_outlet_id ?>;
 const activePosOutletName = <?= json_encode($selOutletName) ?>;
 const isPosEditMode       = <?= $isEditMode ? 'true' : 'false' ?>;
@@ -579,6 +580,19 @@ function submitPosOrder(action) {
     document.getElementById('pos-pay-action').value = action;
     document.getElementById('form-pos-order').submit();
 }
+
+window.switchPosOutlet   = switchPosOutlet;
+window.switchPosOpenBill = switchPosOpenBill;
+window.selectPosCat      = selectPosCat;
+window.filterPosMenus    = filterPosMenus;
+window.addToPosCart      = addToPosCart;
+window.updateCartQty     = updateCartQty;
+window.clearPosCart      = clearPosCart;
+window.renderPosCart     = renderPosCart;
+window.syncPosGuest      = syncPosGuest;
+window.togglePosMode     = togglePosMode;
+window.submitPosOrder    = submitPosOrder;
+})();
 </script>
 
 <?= $this->endSection() ?>
