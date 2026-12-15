@@ -9,6 +9,9 @@ $routes->get('/', 'Home::index');
 $routes->get('login-as-admin', 'Home::loginAsAdmin');
 $routes->get('logout', 'Home::logout');
 $routes->post('login/auth', 'LoginController::auth');
+$routes->get('login/2fa', 'LoginController::twoFaForm');
+$routes->post('login/2fa/verify', 'LoginController::verifyTwoFa');
+$routes->get('security/device-pending', 'LoginController::devicePending');
 $routes->get('home/setLang/(:segment)', 'Home::setLang/$1');
 
 
@@ -112,6 +115,21 @@ $routes->group('setup/system', function ($routes) {
     $routes->get('backup/download',  'Setup\BackupController::download');
     $routes->post('backup/restore',  'Setup\BackupController::restore');
     $routes->post('backup/delete',   'Setup\BackupController::delete');
+});
+
+// Setup → Security, Device Whitelist, IP Whitelist & 2FA
+$routes->group('setup/security', function ($routes) {
+    $routes->get('/',                       'Setup\SecurityController::index');
+    $routes->post('device/approve/(:num)',  'Setup\SecurityController::approveDevice/$1');
+    $routes->post('device/block/(:num)',    'Setup\SecurityController::blockDevice/$1');
+    $routes->post('device/rename/(:num)',   'Setup\SecurityController::renameDevice/$1');
+    $routes->post('device/delete/(:num)',   'Setup\SecurityController::deleteDevice/$1');
+    $routes->post('ip/store',               'Setup\SecurityController::storeIp');
+    $routes->post('ip/toggle/(:num)',       'Setup\SecurityController::toggleIp/$1');
+    $routes->post('ip/delete/(:num)',       'Setup\SecurityController::deleteIp/$1');
+    $routes->post('policy/save',            'Setup\SecurityController::savePolicy');
+    $routes->post('2fa/enable',             'Setup\SecurityController::enable2fa');
+    $routes->post('2fa/disable',            'Setup\SecurityController::disable2fa');
 });// ---------------------------------------------------------------
 // Front Office
 // ---------------------------------------------------------------

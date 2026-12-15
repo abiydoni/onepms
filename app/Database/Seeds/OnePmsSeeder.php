@@ -28,6 +28,7 @@ class OnePmsSeeder extends Seeder
         $this->seedHousekeepingMaster($now);
         $this->seedFnbMaster($now);
         $this->seedRebateMaster($now);
+        $this->seedSecurityMaster($now);
     }
 
     private function seedModules(string $now): void
@@ -1859,6 +1860,84 @@ class OnePmsSeeder extends Seeder
                             'can_create'   => 1,
                             'can_edit'     => $canApprove,
                             'can_delete'   => 0,
+                            'created_at'   => $now,
+                            'updated_at'   => $now,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    private function seedSecurityMaster(string $now): void
+    {
+        if ($this->db->tableExists('pms_security_settings') && $this->db->table('pms_security_settings')->countAllResults() === 0) {
+            $this->db->table('pms_security_settings')->insert([
+                'enforce_ip_whitelist'    => 0,
+                'allow_localhost'         => 1,
+                'enforce_device_approval' => 1,
+                'single_session_per_user' => 1,
+                'require_2fa_privileged'  => 0,
+                'max_login_attempts'      => 5,
+                'lockout_minutes'         => 15,
+                'session_idle_minutes'    => 30,
+                'created_at'              => $now,
+                'updated_at'              => $now,
+            ]);
+        }
+
+        if ($this->db->tableExists('pms_ip_whitelist') && $this->db->table('pms_ip_whitelist')->countAllResults() === 0) {
+            $this->db->table('pms_ip_whitelist')->insert([
+                'label'      => 'Local Server / Loopback',
+                'ip_or_cidr' => '127.0.0.1',
+                'notes'      => 'Default local host access',
+                'is_active'  => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $sysSub = $this->db->table('pms_sub_menus')->where('sub_key', 'system')->get()->getRowArray();
+        if ($sysSub) {
+            $item = $this->db->table('pms_menu_items')->where('item_key', 'security_devices')->get()->getRowArray();
+            if (! $item) {
+                $this->db->table('pms_menu_items')->insert([
+                    'sub_menu_id' => (int) $sysSub['id'],
+                    'item_key'    => 'security_devices',
+                    'name_id'     => 'Keamanan & Device',
+                    'name_en'     => 'Security & Devices',
+                    'icon'        => 'cil-shield-alt',
+                    'route'       => 'setup/security',
+                    'sort_order'  => 5,
+                    'is_active'   => 1,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ]);
+                $item = $this->db->table('pms_menu_items')->where('item_key', 'security_devices')->get()->getRowArray();
+            }
+
+            if ($item && $this->db->tableExists('pms_role_permissions')) {
+                $roles  = $this->db->table('pms_roles')->whereIn('role_key', ['manager', 'it_manager'])->get()->getResultArray();
+                $modId  = (int) ($sysSub['module_id'] ?? 10);
+                $subId  = (int) $sysSub['id'];
+                $itemId = (int) $item['id'];
+
+                foreach ($roles as $rl) {
+                    $rid = (int) $rl['id'];
+                    $exists = $this->db->table('pms_role_permissions')
+                        ->where('role_id', $rid)
+                        ->where('menu_item_id', $itemId)
+                        ->countAllResults();
+                    if ($exists === 0) {
+                        $this->db->table('pms_role_permissions')->insert([
+                            'role_id'      => $rid,
+                            'module_id'    => $modId,
+                            'sub_menu_id'  => $subId,
+                            'menu_item_id' => $itemId,
+                            'can_view'     => 1,
+                            'can_create'   => 1,
+                            'can_edit'     => 1,
+                            'can_delete'   => 1,
                             'created_at'   => $now,
                             'updated_at'   => $now,
                         ]);

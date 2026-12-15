@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Libraries\SecurityGuard;
 use App\Models\PmsUserModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
@@ -33,9 +34,20 @@ class PmsAuthFilter implements FilterInterface
 
         $uri      = $request->getUri()->getPath();
         $cleanUri = trim(str_replace('index.php', '', $uri), '/');
+        $ip       = SecurityGuard::getClientIp($request);
+        $ua       = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250);
+        $policy   = SecurityGuard::getPolicy();
+
+        // 0. Zero-Trust IP Whitelist Check on every request (when enabled)
+        if (! SecurityGuard::isIpAllowed($ip)) {
+            if (! in_array($cleanUri, ['home/setLang'], true) && ! str_starts_with($cleanUri, 'home/setLang/')) {
+                SecurityGuard::logEvent('IP_BLOCKED', 'CRITICAL', null, $userId ? (int) $userId : null, null, $ip, $ua, "Blocked request to /{$cleanUri}");
+                return $this->deny($request, '/', 'Akses ditolak: IP Anda (' . $ip . ') tidak terdaftar di IP Whitelist hotel.', 403);
+            }
+        }
 
         // 1. Halaman publik yang boleh diakses tanpa login
-        $excludedRoutes = ['', 'login-as-admin', 'logout', 'home/setLang', 'login/auth'];
+        $excludedRoutes = ['', 'login-as-admin', 'logout', 'home/setLang', 'login/auth', 'login/2fa', 'login/2fa/verify', 'security/device-pending'];
         if (in_array($cleanUri, $excludedRoutes, true) || str_starts_with($cleanUri, 'home/setLang/')) {
             return;
         }
@@ -44,12 +56,41 @@ class PmsAuthFilter implements FilterInterface
             return $this->deny($request, '/', 'Silahkan login terlebih dahulu.', 401);
         }
 
+        // 1b. Idle Session Timeout Check
+        $idleMins = (int) ($policy['session_idle_minutes'] ?? 0);
+        $lastAct  = (int) ($session->get('pms_last_activity') ?? 0);
+        if ($idleMins > 0 && $lastAct > 0 && (time() - $lastAct) > ($idleMins * 60)) {
+            SecurityGuard::logEvent('IDLE_TIMEOUT', 'INFO', null, (int) $userId, null, $ip, $ua, "Session expired after {$idleMins}m idle");
+            $session->destroy();
+            return $this->deny($request, '/', "Sesi berakhir otomatis karena tidak aktif selama {$idleMins} menit. Silahkan login kembali.", 401);
+        }
+        $session->set('pms_last_activity', time());
+
         $userModel = new PmsUserModel();
         $userData  = $userModel->getUserWithRoles((int) $userId);
 
         if (! $userData || empty($userData['is_active'])) {
             $session->destroy();
             return $this->deny($request, '/', 'Akun tidak aktif atau sesi tidak valid.', 401);
+        }
+
+        // 1c. Single Active Session Enforcement (prevents stolen/duplicate session cookie hijack)
+        $sessToken = (string) ($session->get('pms_session_token') ?? '');
+        if (! empty($policy['single_session_per_user']) && $sessToken !== '' && ! empty($userData['active_session_token']) && ! hash_equals((string) $userData['active_session_token'], $sessToken)) {
+            SecurityGuard::logEvent('SESSION_HIJACK_PREVENTED', 'CRITICAL', $userData['username'] ?? null, (int) $userId, null, $ip, $ua, 'Session invalidated: newer login or token mismatch');
+            $session->destroy();
+            return $this->deny($request, '/', 'Sesi Anda dihentikan karena akun login dari perangkat/sesi lain.', 401);
+        }
+
+        // 1d. Live Device Trust Enforcement (if Admin revokes/blocks a device, kick out immediately)
+        if (! empty($policy['enforce_device_approval'])) {
+            $sessDevId = (int) ($session->get('pms_device_id') ?? 0);
+            $curDev    = SecurityGuard::getCurrentRegisteredDevice();
+            if ($sessDevId > 0 && (! $curDev || (int) $curDev['id'] !== $sessDevId || $curDev['status'] !== 'Approved')) {
+                SecurityGuard::logEvent('DEVICE_BLOCKED', 'CRITICAL', $userData['username'] ?? null, (int) $userId, $sessDevId, $ip, $ua, 'Active session terminated: device not Approved');
+                $session->destroy();
+                return $this->deny($request, '/security/device-pending', 'Perangkat ini belum disetujui atau telah diblokir oleh Administrator.', 403);
+            }
         }
 
         // 2. Bypass Superadmin (role aktif & tidak terhapus)
