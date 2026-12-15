@@ -29,10 +29,10 @@ class JournalController extends BaseController
             $dateFrom = '';
             $dateTo   = '';
         } elseif ($dateFrom === '' && $dateTo === '' && ! $this->request->getGet('submitted')) {
-            // Default: show active business_date (or last 7 days so recent transactions are immediately visible)
-            $dateFrom = date('Y-m-d', strtotime($businessDate . ' -6 days'));
+            // Default: exact active Hotel Business Date
+            $dateFrom = $businessDate;
             $dateTo   = $businessDate;
-            $preset   = '7d';
+            $preset   = 'today';
         }
 
         $category = strtolower(trim((string) ($this->request->getGet('category') ?? 'all')));
