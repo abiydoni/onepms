@@ -24,7 +24,8 @@
 
 <?= $this->section('content') ?>
 <?php
-$hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassigned_in_house);
+$preAuditBackup = $pre_audit_backup ?? null;
+$hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassigned_in_house) || empty($preAuditBackup);
 ?>
 <div class="space-y-4">
     <!-- Top Status Banner -->
@@ -162,6 +163,31 @@ $hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassi
                     <td class="px-4 py-3.5 text-right">
                         <a href="<?= base_url('front-office/room-charge-posting') ?>" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 font-bold text-[11px]">
                             Posting &rarr;
+                        </a>
+                    </td>
+                </tr>
+
+                <!-- 5. Mandatory Pre-Audit Database Backup -->
+                <tr>
+                    <td class="px-4 py-3.5 font-bold text-slate-800">Backup Database Pra-Running System (Wajib)</td>
+                    <td class="px-4 py-3.5 text-center">
+                        <?php if (! empty($preAuditBackup)): ?>
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">OK (Siap)</span>
+                        <?php else: ?>
+                            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">Belum Backup</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="px-4 py-3.5 text-slate-600">
+                        <?php if (! empty($preAuditBackup)): ?>
+                            <span class="font-mono font-bold text-emerald-700"><?= esc($preAuditBackup['filename']) ?></span>
+                            (<?= esc($preAuditBackup['size_kb']) ?> KB &bull; <?= esc($preAuditBackup['created_at']) ?>)
+                        <?php else: ?>
+                            Wajib melakukan Backup Database terlebih dahulu sebelum menjalankan Running System / Night Audit.
+                        <?php endif; ?>
+                    </td>
+                    <td class="px-4 py-3.5 text-right">
+                        <a href="<?= base_url('accounting/audit') ?>" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold text-[11px]">
+                            Backup &amp; Audit &rarr;
                         </a>
                     </td>
                 </tr>

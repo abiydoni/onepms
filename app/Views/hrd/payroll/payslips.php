@@ -1,0 +1,53 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('title') ?><?= esc($title) ?><?= $this->endSection() ?>
+<?= $this->section('header') ?><i class="fa-solid fa-file-invoice-dollar mr-2 text-blue-600"></i><?= esc($title) ?><?= $this->endSection() ?>
+
+<?= $this->section('content') ?>
+<div class="space-y-4">
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs">
+        <form method="get" action="<?= base_url('hrd/payslips') ?>" class="flex items-center gap-2">
+            <label class="font-bold">Periode Payroll:</label>
+            <select name="run_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
+                <?php foreach ($runs as $r): ?>
+                    <option value="<?= (int) $r['id'] ?>" <?= (int) $r['id'] === $runId ? 'selected' : '' ?>><?= esc($r['payroll_no']) ?> (<?= esc($r['period_ym']) ?>)</option>
+                <?php endforeach; ?>
+            </select>
+        </form>
+        <a href="<?= base_url('hrd/payroll-run') ?>" class="font-bold text-blue-600 hover:underline">&larr; Kembali ke Payroll Run</a>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3">Karyawan</th>
+                    <th class="px-4 py-3 text-right">Gaji Pokok</th>
+                    <th class="px-4 py-3 text-right">Tunjangan + Lembur</th>
+                    <th class="px-4 py-3 text-right">Service Charge</th>
+                    <th class="px-4 py-3 text-right">Potongan</th>
+                    <th class="px-4 py-3 text-right">Take Home Pay</th>
+                    <th class="px-4 py-3 text-right">Cetak</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php if (empty($items)): ?>
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada slip gaji. Jalankan Payroll Run terlebih dahulu.</td></tr>
+                <?php else: foreach ($items as $it): ?>
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3"><div class="font-bold text-slate-900"><?= esc($it['full_name']) ?></div><div class="text-[11px] text-slate-400"><?= esc($it['employee_no']) ?> · <?= esc($it['dept_name'] ?: '-') ?></div></td>
+                        <td class="px-4 py-3 text-right">Rp <?= number_format((float) $it['basic_salary'], 0, ',', '.') ?></td>
+                        <td class="px-4 py-3 text-right">Rp <?= number_format((float) $it['allowances'] + (float) $it['overtime_pay'], 0, ',', '.') ?></td>
+                        <td class="px-4 py-3 text-right text-blue-700 font-semibold">Rp <?= number_format((float) $it['service_charge'], 0, ',', '.') ?></td>
+                        <td class="px-4 py-3 text-right text-rose-600">-Rp <?= number_format((float) $it['bpjs_deduction'] + (float) $it['tax_deduction'], 0, ',', '.') ?></td>
+                        <td class="px-4 py-3 text-right font-extrabold text-emerald-700">Rp <?= number_format((float) $it['net_pay'], 0, ',', '.') ?></td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="<?= base_url('hrd/payslips/print/' . $it['id']) ?>" target="_blank" class="px-2.5 py-1 rounded bg-slate-800 text-white font-semibold"><i class="fa-solid fa-print mr-1"></i>Slip</a>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?= $this->endSection() ?>

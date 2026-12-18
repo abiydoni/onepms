@@ -23,6 +23,10 @@
        class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold">
         <?= esc(ld('App.na_report_title')) ?>
     </a>
+    <a href="<?= base_url('setup/system?tab=backup') ?>"
+       class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-xs font-bold inline-flex items-center gap-1.5">
+        <i class="cil-cloud-download"></i> <?= service('request')->getLocale() === 'id' ? 'Kelola Backup' : 'Manage Backups' ?>
+    </a>
     <?php if (! empty($is_superadmin)): ?>
         <button type="button" onclick="pmsOpenModal('modal-sandbox-reset')"
                 class="px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-xs font-bold inline-flex items-center gap-1.5">
@@ -45,10 +49,12 @@ $txSummary     = $preAudit['tx_summary'] ?? [
 $missingJr     = $preAudit['missing_journals'] ?? ['missing_folios' => 0, 'missing_payments' => 0, 'total' => 0];
 $draftBal      = $preAudit['draft_balance'] ?? ['balanced' => true, 'diff' => 0];
 $futureCi      = $preAudit['future_checked_in'] ?? [];
-$hardBlockers  = $hardBlockers ?? [];
-$softWarnings  = $softWarnings ?? [];
-$hasHardBlock  = ! empty($hardBlockers);
-$hasSoftWarn   = ! empty($softWarnings);
+$hardBlockers   = $hardBlockers ?? [];
+$softWarnings   = $softWarnings ?? [];
+$preAuditBackup = $preAuditBackup ?? null;
+$hasBackup      = ! empty($preAuditBackup);
+$hasHardBlock   = ! empty($hardBlockers);
+$hasSoftWarn    = ! empty($softWarnings);
 
 $naStepDefs = [
     1 => [
@@ -72,14 +78,18 @@ $naStepDefs = [
         'desc'  => $isId ? 'Memastikan Total Debit = Total Kredit untuk seluruh jurnal DRAFT sebelum tutup buku.' : 'Ensure Total Debit equals Total Credit across all DRAFT vouchers.',
     ],
     6 => [
+        'title' => $isId ? 'Verifikasi Backup Database Pra-Running System (Wajib)' : 'Verify Pre-Running System Database Backup (Mandatory)',
+        'desc'  => $isId ? 'Memastikan file backup SQL untuk tanggal bisnis ini sudah tersimpan aman sebelum perubahan data.' : 'Ensure a full SQL backup snapshot exists for this business date before modifying data.',
+    ],
+    7 => [
         'title' => $isId ? 'Posting Room Charge, Ekstrak Tax/Service & Pecah Breakdown USALI' : 'Post Room Charges, Extract Tax/Service & Split USALI Breakdowns',
         'desc'  => $isId ? 'Memposting room charge, auto-sweep, ekstrak PB1/Service Nett, pecah paket, dan finalisasi GL POSTED.' : 'Post charges, sweep missing items, extract Nett tax/service, split packages & post GL.',
     ],
-    7 => [
+    8 => [
         'title' => $isId ? 'Transisi Status Housekeeping (OC / OR → OD) & Log Audit' : 'Housekeeping Transition (OC / OR → OD) & Audit Log Snapshot',
         'desc'  => $isId ? 'Mengubah kamar terisi menjadi Occupied Dirty (OD) & menyimpan snapshot occupancy.' : 'Update occupied rooms to Occupied Dirty (OD) and record occupancy snapshot.',
     ],
-    8 => [
+    9 => [
         'title' => $isId ? 'Penggantian Tanggal Bisnis (+1 Hari) & Sinkronisasi Sistem' : 'Roll Business Date Forward (+1 Day) & Sync System',
         'desc'  => $isId ? 'Memajukan tanggal bisnis hotel ke hari berikutnya dan memperbarui status bar.' : 'Advance hotel business date to the next day and refresh status bar.',
     ],
@@ -329,6 +339,45 @@ $naStepDefs = [
                 <i class="cil-info mr-1"></i> <?= esc(ld('App.na_draft_finalize_hint')) ?>
             </div>
 
+            <!-- Tahap 1 Wajib: Backup Data Sebelum Running System -->
+            <div id="na-backup-box" class="p-3.5 rounded-xl border <?= $hasBackup ? 'bg-emerald-50/70 border-emerald-300' : 'bg-rose-50/80 border-rose-300' ?> space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-[11px] uppercase tracking-wide flex items-center gap-1.5 <?= $hasBackup ? 'text-emerald-800' : 'text-rose-800' ?>" id="na-backup-title">
+                        <i class="<?= $hasBackup ? 'cil-shield-alt text-emerald-600' : 'cil-warning text-rose-600' ?>" id="na-backup-icon"></i>
+                        <?= $isId ? 'Backup Data Pra-Running (Wajib)' : 'Pre-Audit Backup (Mandatory)' ?>
+                    </span>
+                    <span id="na-backup-pill" class="px-2 py-0.5 rounded-full text-[10px] font-black <?= $hasBackup ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white' ?>">
+                        <?= $hasBackup ? ($isId ? 'SIAP' : 'READY') : ($isId ? 'BELUM BACKUP' : 'REQUIRED') ?>
+                    </span>
+                </div>
+
+                <div id="na-backup-meta" class="text-[11px] <?= $hasBackup ? 'text-emerald-900' : 'text-rose-900' ?> leading-snug">
+                    <?php if ($hasBackup): ?>
+                        <div class="font-mono font-bold break-all"><?= esc($preAuditBackup['filename']) ?></div>
+                        <div class="text-[10px] text-emerald-700 mt-0.5">
+                            <?= esc($preAuditBackup['size_kb']) ?> KB &bull; <?= esc($preAuditBackup['created_at']) ?>
+                            &bull; <a href="<?= base_url('accounting/audit/backup-download?file=' . urlencode($preAuditBackup['filename'])) ?>" class="underline font-bold hover:text-emerald-950"><?= $isId ? 'Unduh SQL' : 'Download SQL' ?></a>
+                        </div>
+                    <?php else: ?>
+                        <?= $isId
+                            ? 'Sebelum menjalankan Running System (Night Audit), Anda <strong>wajib membuat Backup Database</strong> terlebih dahulu sebagai titik pemulihan data.'
+                            : 'Before executing Running System (Night Audit), you <strong>must create a Database Backup</strong> first as a recovery point.' ?>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (! $hasHardBlock): ?>
+                <button type="button" id="btn-pre-audit-backup" onclick="naRunBackupNow()"
+                        class="w-full py-2.5 rounded-xl <?= $hasBackup ? 'bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow' ?> font-black text-xs flex items-center justify-center gap-1.5 transition-all">
+                    <i class="cil-cloud-download"></i>
+                    <span id="btn-pre-audit-backup-label">
+                        <?= $hasBackup
+                            ? ($isId ? 'Buat Backup Ulang (Terbaru)' : 'Create Fresh Backup')
+                            : ($isId ? '1. Backup Data Sekarang (Wajib)' : '1. Backup Database Now (Required)') ?>
+                    </span>
+                </button>
+                <?php endif; ?>
+            </div>
+
             <?php if ($hasSoftWarn && ! $hasHardBlock): ?>
                 <label class="flex items-start gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-300 cursor-pointer text-[11px] text-amber-950 font-semibold">
                     <input type="checkbox" name="confirm_warnings" value="1" id="chk-confirm-warnings" class="mt-0.5 rounded border-amber-400 text-pms-primary focus:ring-pms-primary">
@@ -351,14 +400,16 @@ $naStepDefs = [
             <?php else: ?>
                 <div class="space-y-2">
                     <button type="button" id="btn-run-night-audit"
+                            <?= ! $hasBackup ? 'disabled' : '' ?>
                             onclick="naSubmitRunAudit(this.form)"
-                            class="w-full py-3 rounded-xl pms-gradient text-white font-black text-xs shadow-lg hover:opacity-95 flex items-center justify-center gap-2 transition-all">
-                        <i class="cil-media-play"></i> <?= esc(ld('App.na_run_btn')) ?>
+                            class="w-full py-3 rounded-xl <?= $hasBackup ? 'pms-gradient text-white shadow-lg hover:opacity-95' : 'bg-slate-200 text-slate-500 cursor-not-allowed' ?> font-black text-xs flex items-center justify-center gap-2 transition-all">
+                        <i class="<?= $hasBackup ? 'cil-media-play' : 'cil-lock-locked' ?>" id="btn-run-night-audit-icon"></i>
+                        <span id="btn-run-night-audit-label"><?= $hasBackup ? ('2. ' . esc(ld('App.na_run_btn'))) : ($isId ? 'Backup Data Dulu untuk Running System' : 'Backup Data First to Run Audit') ?></span>
                     </button>
                     <button type="button" id="btn-precheck-only"
                             onclick="naRunPreCheckOnly()"
                             class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors">
-                        <i class="cil-task"></i> <?= $isId ? 'Uji Pengecekan Otomatis (Langkah 1–5)' : 'Dry-Run Automated Checks (Steps 1–5)' ?>
+                        <i class="cil-task"></i> <?= $isId ? 'Uji Pengecekan Otomatis (Langkah 1–6)' : 'Dry-Run Automated Checks (Steps 1–6)' ?>
                     </button>
                 </div>
             <?php endif; ?>
@@ -401,7 +452,7 @@ $naStepDefs = [
                          style="width: 0%"></div>
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                    <span id="na-step-counter">0 / 8 <?= $isId ? 'langkah selesai' : 'steps completed' ?></span>
+                    <span id="na-step-counter">0 / 9 <?= $isId ? 'langkah selesai' : 'steps completed' ?></span>
                     <span><?= date('d M Y', strtotime($auditDate)) ?> &rarr; <?= date('d M Y', strtotime($nextDate)) ?></span>
                 </div>
             </div>
@@ -606,8 +657,11 @@ $naStepDefs = [
 (function() {
     const isId          = <?= $isId ? 'true' : 'false' ?>;
     const checkStepUrl  = '<?= base_url('accounting/audit/check-step') ?>';
+    const backupUrl     = '<?= base_url('accounting/audit/backup') ?>';
     const runAuditUrl   = '<?= base_url('accounting/audit/run') ?>';
-    const totalSteps    = 8;
+    const runBtnText    = '2. <?= esc(ld('App.na_run_btn'), 'js') ?>';
+    const totalSteps    = 9;
+    let hasPreBackup    = <?= $hasBackup ? 'true' : 'false' ?>;
     let naRunning       = false;
     let timerHandle     = null;
     let startTimeMs     = 0;
@@ -739,27 +793,133 @@ $naStepDefs = [
         }
     }
 
-    function setButtonsDisabled(disabled) {
-        ['btn-run-night-audit', 'btn-precheck-only'].forEach(id => {
-            const b = document.getElementById(id);
-            if (b) {
-                b.disabled = disabled;
-                b.classList.toggle('opacity-60', disabled);
-                b.classList.toggle('cursor-not-allowed', disabled);
-            }
+    function updateCsrfToken(newHash) {
+        if (!newHash) return;
+        document.querySelectorAll('input[name="<?= csrf_token() ?>"]').forEach(el => {
+            el.value = newHash;
         });
     }
 
+    function unlockRunButton() {
+        const btn = document.getElementById('btn-run-night-audit');
+        const ico = document.getElementById('btn-run-night-audit-icon');
+        const lbl = document.getElementById('btn-run-night-audit-label');
+        if (btn) {
+            btn.disabled = false;
+            btn.className = 'w-full py-3 rounded-xl pms-gradient text-white shadow-lg hover:opacity-95 font-black text-xs flex items-center justify-center gap-2 transition-all';
+        }
+        if (ico) ico.className = 'cil-media-play';
+        if (lbl) lbl.textContent = runBtnText;
+    }
+
+    function setButtonsDisabled(disabled) {
+        ['btn-run-night-audit', 'btn-precheck-only', 'btn-pre-audit-backup'].forEach(id => {
+            const b = document.getElementById(id);
+            if (!b) return;
+            if (id === 'btn-run-night-audit' && !disabled && !hasPreBackup) {
+                b.disabled = true;
+                return;
+            }
+            b.disabled = disabled;
+            b.classList.toggle('opacity-60', disabled);
+            b.classList.toggle('cursor-not-allowed', disabled);
+        });
+    }
+
+    window.naRunBackupNow = async function() {
+        if (naRunning) return;
+        naRunning = true;
+        setButtonsDisabled(true);
+
+        const lbl = document.getElementById('btn-pre-audit-backup-label');
+        const prevLabel = lbl ? lbl.textContent : '';
+        if (lbl) lbl.textContent = isId ? 'Sedang mem-backup database...' : 'Backing up database...';
+
+        setStepState(6, 'running', isId ? 'Mem-backup...' : 'Backing up...', isId ? 'Membuat snapshot SQL seluruh tabel database...' : 'Creating full SQL backup snapshot...');
+
+        try {
+            const form = document.getElementById('form-run-night-audit');
+            const fd   = new FormData();
+            const csrf = form ? form.querySelector('input[name="<?= csrf_token() ?>"]') : null;
+            if (csrf) fd.append(csrf.name, csrf.value);
+
+            const res = await fetch(backupUrl, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd,
+            });
+            const dat = await res.json();
+            if (dat.csrf_hash) updateCsrfToken(dat.csrf_hash);
+
+            if (dat.status !== 'success' || !dat.backup) {
+                setStepState(6, 'error', isId ? 'Gagal' : 'Failed', dat.message || 'Backup error');
+                pmsAlert(isId ? 'Backup Gagal' : 'Backup Failed', dat.message || 'Error', 'error');
+                if (lbl) lbl.textContent = prevLabel;
+                return;
+            }
+
+            const bk = dat.backup;
+            hasPreBackup = true;
+
+            const box   = document.getElementById('na-backup-box');
+            const title = document.getElementById('na-backup-title');
+            const icon  = document.getElementById('na-backup-icon');
+            const pill  = document.getElementById('na-backup-pill');
+            const meta  = document.getElementById('na-backup-meta');
+            const bBtn  = document.getElementById('btn-pre-audit-backup');
+
+            if (box) box.className = 'p-3.5 rounded-xl border bg-emerald-50/70 border-emerald-300 space-y-2.5';
+            if (title) title.className = 'font-black text-[11px] uppercase tracking-wide flex items-center gap-1.5 text-emerald-800';
+            if (icon) icon.className = 'cil-shield-alt text-emerald-600';
+            if (pill) {
+                pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white';
+                pill.textContent = isId ? 'SIAP' : 'READY';
+            }
+            if (meta) {
+                meta.className = 'text-[11px] text-emerald-900 leading-snug';
+                meta.innerHTML = `<div class="font-mono font-bold break-all">${bk.filename}</div>
+                    <div class="text-[10px] text-emerald-700 mt-0.5">${bk.size_kb} KB &bull; ${bk.created_at} &bull; <a href="${bk.download_url}" class="underline font-bold hover:text-emerald-950">${isId ? 'Unduh SQL' : 'Download SQL'}</a></div>`;
+            }
+            if (bBtn) bBtn.className = 'w-full py-2.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-black text-xs flex items-center justify-center gap-1.5 transition-all';
+            if (lbl) lbl.textContent = isId ? 'Buat Backup Ulang (Terbaru)' : 'Create Fresh Backup';
+
+            unlockRunButton();
+            setStepState(6, 'done', `Backup OK (${bk.size_kb} KB)`, isId
+                ? `Backup tersimpan: ${bk.filename} (${bk.size_kb} KB, ${bk.tables} tabel). Siap menjalankan Running System.`
+                : `Backup saved: ${bk.filename} (${bk.size_kb} KB, ${bk.tables} tables). Ready to run audit.`);
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: isId ? 'Backup Database Berhasil!' : 'Database Backup Completed!',
+                    text: bk.filename + ' (' + bk.size_kb + ' KB)',
+                    showConfirmButton: false,
+                    timer: 3000,
+                });
+            }
+        } catch (err) {
+            setStepState(6, 'error', 'Error', err.message || 'Network error');
+            pmsAlert('Error', err.message || 'Network error', 'error');
+            if (lbl) lbl.textContent = prevLabel;
+        } finally {
+            naRunning = false;
+            setButtonsDisabled(false);
+        }
+    };
+
     async function runPreAuditChecks(confirmWarnings) {
         const stepLabels = {
-            1: isId ? 'Langkah 1/8: Memeriksa tanggal bisnis & proteksi double-run...' : 'Step 1/8: Checking business date & double-run lock...',
-            2: isId ? 'Langkah 2/8: Memeriksa Pending Arrivals & Due-Outs...' : 'Step 2/8: Checking Pending Arrivals & Due-Outs...',
-            3: isId ? 'Langkah 3/8: Memvalidasi kamar In-House & tarif malam ini...' : 'Step 3/8: Validating In-House rooms & nightly rates...',
-            4: isId ? 'Langkah 4/8: Mengaudit seluruh transaksi Room, F&B, Other & Payment...' : 'Step 4/8: Auditing Room, F&B, Other & Payment transactions...',
-            5: isId ? 'Langkah 5/8: Memverifikasi keseimbangan Jurnal Sementara (DR = CR)...' : 'Step 5/8: Verifying DRAFT journal trial balance (DR = CR)...',
+            1: isId ? 'Langkah 1/9: Memeriksa tanggal bisnis & proteksi double-run...' : 'Step 1/9: Checking business date & double-run lock...',
+            2: isId ? 'Langkah 2/9: Memeriksa Pending Arrivals & Due-Outs...' : 'Step 2/9: Checking Pending Arrivals & Due-Outs...',
+            3: isId ? 'Langkah 3/9: Memvalidasi kamar In-House & tarif malam ini...' : 'Step 3/9: Validating In-House rooms & nightly rates...',
+            4: isId ? 'Langkah 4/9: Mengaudit seluruh transaksi Room, F&B, Other & Payment...' : 'Step 4/9: Auditing Room, F&B, Other & Payment transactions...',
+            5: isId ? 'Langkah 5/9: Memverifikasi keseimbangan Jurnal Sementara (DR = CR)...' : 'Step 5/9: Verifying DRAFT journal trial balance (DR = CR)...',
+            6: isId ? 'Langkah 6/9: Memverifikasi file Backup Database Pra-Running System...' : 'Step 6/9: Verifying Pre-Running System Database Backup...',
         };
 
-        for (let step = 1; step <= 5; step++) {
+        for (let step = 1; step <= 6; step++) {
             setStepState(step, 'running', isId ? 'Memeriksa...' : 'Checking...', null);
             setProgress(((step - 0.5) / totalSteps) * 100, stepLabels[step], step - 1, 'running');
 
@@ -802,18 +962,18 @@ $naStepDefs = [
             const checkRes = await runPreAuditChecks(confirmWarn);
             stopTimer();
             if (checkRes.ok) {
-                setProgress(63, isId ? 'Seluruh 5 pengecekan pra-audit LULUS. Siap menjalankan Night Audit.' : 'All 5 pre-audit checks PASSED. Ready to execute Night Audit.', 5, 'idle');
+                setProgress(67, isId ? 'Seluruh 6 pengecekan pra-audit (termasuk Backup Data) LULUS. Siap menjalankan Night Audit.' : 'All 6 pre-audit checks (including Data Backup) PASSED. Ready to execute Night Audit.', 6, 'idle');
                 const pill = document.getElementById('na-status-pill');
                 if (pill) {
                     pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-white';
-                    pill.textContent = isId ? 'Pra-Audit OK (5/5)' : 'Pre-Check OK (5/5)';
+                    pill.textContent = isId ? 'Pra-Audit OK (6/6)' : 'Pre-Check OK (6/6)';
                 }
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         toast: true,
                         position: 'top-end',
                         icon: 'success',
-                        title: isId ? '5/5 Pengecekan Pra-Audit Lulus!' : '5/5 Pre-Audit Checks Passed!',
+                        title: isId ? '6/6 Pengecekan Pra-Audit & Backup Lulus!' : '6/6 Pre-Audit & Backup Checks Passed!',
                         showConfirmButton: false,
                         timer: 2600,
                     });
@@ -835,6 +995,14 @@ $naStepDefs = [
 
     window.naSubmitRunAudit = function(form) {
         if (naRunning) return;
+        if (!hasPreBackup) {
+            pmsAlert(
+                isId ? 'Backup Data Wajib Dilakukan' : 'Database Backup Required',
+                isId ? 'Anda harus menekan tombol "Backup Data Sekarang" terlebih dahulu sebelum menjalankan Running System (Night Audit).' : 'Please click "Backup Database Now" first before executing Running System (Night Audit).',
+                'warning'
+            );
+            return;
+        }
         const chk = document.getElementById('chk-confirm-warnings');
         if (chk && !chk.checked) {
             pmsAlert(
@@ -893,24 +1061,25 @@ $naStepDefs = [
                 return;
             }
 
-            // Step 6: Execute atomic server-side Night Audit commit (Room Charges + Sweep + Tax/Service Extract + Breakdown Split + GL POSTED + HK OD + Date Rollover)
-            setStepState(6, 'running', isId ? 'Memposting GL...' : 'Posting GL...', null);
-            setProgress(70, isId ? 'Langkah 6/8: Posting Room Charge, ekstrak Tax/Service, pecah Breakdown USALI & finalisasi GL...' : 'Step 6/8: Posting room charges, extracting Tax/Service, splitting breakdowns & finalizing GL...', 5, 'running');
+            // Step 7: Execute atomic server-side Night Audit commit (Room Charges + Sweep + Tax/Service Extract + Breakdown Split + GL POSTED + HK OD + Date Rollover)
+            setStepState(7, 'running', isId ? 'Memposting GL...' : 'Posting GL...', null);
+            setProgress(72, isId ? 'Langkah 7/9: Posting Room Charge, ekstrak Tax/Service, pecah Breakdown USALI & finalisasi GL...' : 'Step 7/9: Posting room charges, extracting Tax/Service, splitting breakdowns & finalizing GL...', 6, 'running');
 
             const fd  = new FormData(form);
-            const t6  = Date.now();
+            const t7  = Date.now();
             const res = await fetch(runAuditUrl, {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 body: fd,
             });
             const dat = await res.json();
-            if (Date.now() - t6 < 450) await sleep(450 - (Date.now() - t6));
+            if (dat.csrf_hash) updateCsrfToken(dat.csrf_hash);
+            if (Date.now() - t7 < 450) await sleep(450 - (Date.now() - t7));
 
             if (dat.status !== 'success') {
                 stopTimer();
-                setStepState(6, 'error', isId ? 'Dibatalkan' : 'Aborted', dat.message || 'Error');
-                setProgress(63, dat.message || 'Night Audit failed', 5, 'error');
+                setStepState(7, 'error', isId ? 'Dibatalkan' : 'Aborted', dat.message || 'Error');
+                setProgress(67, dat.message || 'Night Audit failed', 6, 'error');
                 pmsAlert(isId ? 'Night Audit Dibatalkan' : 'Night Audit Aborted', dat.message || 'Error', 'error');
                 naRunning = false;
                 setButtonsDisabled(false);
@@ -919,39 +1088,39 @@ $naStepDefs = [
 
             const s = dat.summary || {};
 
-            // Step 6 Done
+            // Step 7 Done
             setStepState(
-                6,
+                7,
                 'done',
                 (s.posted_count || 0) + (isId ? ' Baris GL' : ' GL Lines'),
                 isId
                     ? `${s.rooms_charged || 0} kamar diposting • ${s.swept_journals || 0} jurnal sweep • ${s.tax_extracted_count || 0} ekstrak Tax/Svc • ${s.split_count || 0} pecah paket → ${s.posted_count || 0} baris POSTED (${fmtRp(s.total_debit)}).`
                     : `${s.rooms_charged || 0} room(s) charged • ${s.swept_journals || 0} swept • ${s.tax_extracted_count || 0} tax extracted • ${s.split_count || 0} splits → ${s.posted_count || 0} POSTED (${fmtRp(s.total_debit)}).`
             );
-            setProgress(78, isId ? 'Langkah 7/8: Memperbarui status Housekeeping (OC/OR → OD) & menyimpan Log Audit...' : 'Step 7/8: Updating Housekeeping statuses (OC/OR → OD) & saving Audit Log...', 6, 'running');
+            setProgress(80, isId ? 'Langkah 8/9: Memperbarui status Housekeeping (OC/OR → OD) & menyimpan Log Audit...' : 'Step 8/9: Updating Housekeeping statuses (OC/OR → OD) & saving Audit Log...', 7, 'running');
 
-            // Step 7 Animate & Complete
-            setStepState(7, 'running', isId ? 'Update HK...' : 'Updating HK...', null);
+            // Step 8 Animate & Complete
+            setStepState(8, 'running', isId ? 'Update HK...' : 'Updating HK...', null);
             await sleep(480);
             setStepState(
-                7,
+                8,
                 'done',
                 (s.hk_updated_rooms || 0) + ' → OD • ' + Number(s.occupancy_rate || 0).toFixed(1) + '%',
                 isId
                     ? `${s.hk_updated_rooms || 0} kamar diperbarui ke Occupied Dirty (OD). Snapshot occupancy: ${s.occupied_rooms || 0}/${s.total_rooms || 0} (${Number(s.occupancy_rate || 0).toFixed(2)}%).`
                     : `${s.hk_updated_rooms || 0} room(s) updated to Occupied Dirty (OD). Occupancy snapshot: ${s.occupied_rooms || 0}/${s.total_rooms || 0} (${Number(s.occupancy_rate || 0).toFixed(2)}%).`
             );
-            setProgress(90, isId ? 'Langkah 8/8: Memajukan Tanggal Bisnis Hotel (+1 hari) & sinkronisasi status bar...' : 'Step 8/8: Rolling Business Date forward (+1 day) & syncing status bar...', 7, 'running');
+            setProgress(91, isId ? 'Langkah 9/9: Memajukan Tanggal Bisnis Hotel (+1 hari) & sinkronisasi status bar...' : 'Step 9/9: Rolling Business Date forward (+1 day) & syncing status bar...', 8, 'running');
 
-            // Step 8 Animate & Complete + Live Footer Update
-            setStepState(8, 'running', isId ? 'Ganti Tanggal...' : 'Rolling Date...', null);
+            // Step 9 Animate & Complete + Live Footer Update
+            setStepState(9, 'running', isId ? 'Ganti Tanggal...' : 'Rolling Date...', null);
             await sleep(480);
             if (s.next_date_footer) {
                 const footBdate = document.getElementById('pms-footer-bdate');
                 if (footBdate) footBdate.textContent = s.next_date_footer;
             }
             setStepState(
-                8,
+                9,
                 'done',
                 (s.next_date_label || s.next_date || ''),
                 isId
@@ -960,7 +1129,7 @@ $naStepDefs = [
             );
 
             stopTimer();
-            setProgress(100, isId ? 'Seluruh 8 langkah Night Audit selesai dengan sukses!' : 'All 8 Night Audit steps completed successfully!', 8, 'success');
+            setProgress(100, isId ? 'Seluruh 9 langkah Night Audit selesai dengan sukses!' : 'All 9 Night Audit steps completed successfully!', 9, 'success');
 
             // Reveal completion bar with live links
             const compBar = document.getElementById('na-complete-bar');
@@ -977,6 +1146,7 @@ $naStepDefs = [
                 const htmlSummary = `
                     <div class="text-left text-xs space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3 mt-2">
                         <div class="flex justify-between"><span class="text-slate-500">${isId ? 'Tanggal Bisnis Baru' : 'New Business Date'}</span><strong class="font-mono text-emerald-700">${s.audit_date_label || ''} → ${s.next_date_label || ''}</strong></div>
+                        <div class="flex justify-between"><span class="text-slate-500">${isId ? 'Backup Pra-Audit' : 'Pre-Audit Backup'}</span><strong class="font-mono text-sky-700">${s.backup_file || '-'}</strong></div>
                         <div class="flex justify-between"><span class="text-slate-500">${isId ? 'Kamar Diposting' : 'Rooms Charged'}</span><strong class="font-mono">${s.rooms_charged || 0} (${fmtRp(s.room_revenue)})</strong></div>
                         <div class="flex justify-between"><span class="text-slate-500">${isId ? 'Jurnal Final (POSTED)' : 'Finalized GL Lines'}</span><strong class="font-mono">${s.posted_count || 0} (${fmtRp(s.total_debit)})</strong></div>
                         <div class="flex justify-between"><span class="text-slate-500">${isId ? 'Housekeeping → OD' : 'Housekeeping → OD'}</span><strong class="font-mono">${s.hk_updated_rooms || 0} ${isId ? 'kamar' : 'rooms'} • Occ ${Number(s.occupancy_rate || 0).toFixed(1)}%</strong></div>

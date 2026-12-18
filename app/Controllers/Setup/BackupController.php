@@ -7,54 +7,125 @@ use App\Controllers\BaseController;
 class BackupController extends BaseController
 {
     /**
+     * Reusable helper: Generate a full database dump in raw SQL inside WRITEPATH/backups/.
+     *
+     * @return array{ok:bool,filename?:string,path?:string,size?:int,size_kb?:float,tables?:int,created_at?:string,error?:string}
+     */
+    public static function createSqlBackup(string $prefix = 'backup_manual'): array
+    {
+        @ini_set('memory_limit', '256M');
+        @set_time_limit(300); // 5 minutes max
+
+        try {
+            $db     = \Config\Database::connect();
+            $tables = $db->listTables();
+            $sql    = "-- OnePMS Database Backup\n";
+            $sql   .= "-- Prefix: {$prefix}\n";
+            $sql   .= "-- Generated: " . date('Y-m-d H:i:s') . "\n\n";
+            $sql   .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
+
+            $tableCount = 0;
+            foreach ($tables as $table) {
+                $query = $db->query("SHOW CREATE TABLE " . $db->escapeIdentifiers($table));
+                $row   = $query->getRowArray();
+                if (! $row || ! isset($row['Create Table'])) {
+                    continue;
+                }
+
+                $tableCount++;
+                $sql .= "DROP TABLE IF EXISTS " . $db->escapeIdentifiers($table) . ";\n";
+                $sql .= $row['Create Table'] . ";\n\n";
+
+                $rows = $db->table($table)->get()->getResultArray();
+                if (count($rows) > 0) {
+                    $sql .= "INSERT INTO " . $db->escapeIdentifiers($table) . " VALUES \n";
+                    $values = [];
+                    foreach ($rows as $r) {
+                        $vals = array_map(static function ($val) use ($db) {
+                            return $val === null ? 'NULL' : $db->escape($val);
+                        }, array_values($r));
+                        $values[] = "(" . implode(', ', $vals) . ")";
+                    }
+                    $sql .= implode(",\n", $values) . ";\n\n";
+                }
+            }
+
+            $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
+
+            $backupDir = WRITEPATH . 'backups';
+            if (! is_dir($backupDir)) {
+                mkdir($backupDir, 0775, true);
+            }
+
+            $safePrefix = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $prefix) ?: 'backup';
+            $filename   = $safePrefix . '_' . date('Ymd_His') . '.sql';
+            $fullPath   = $backupDir . DIRECTORY_SEPARATOR . $filename;
+
+            $written = file_put_contents($fullPath, $sql);
+            if ($written === false || $written <= 0 || ! is_file($fullPath)) {
+                return ['ok' => false, 'error' => 'Gagal menulis file backup ke disk.'];
+            }
+
+            $size = (int) filesize($fullPath);
+            return [
+                'ok'         => true,
+                'filename'   => $filename,
+                'path'       => $fullPath,
+                'size'       => $size,
+                'size_kb'    => round($size / 1024, 1),
+                'tables'     => $tableCount,
+                'created_at' => date('Y-m-d H:i:s', (int) filemtime($fullPath)),
+            ];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Find the latest valid pre-audit backup file for the given hotel business date (YYYY-MM-DD).
+     */
+    public static function findPreAuditBackup(string $businessDate): ?array
+    {
+        $safeDate  = preg_replace('/[^0-9\-]/', '', $businessDate);
+        $backupDir = WRITEPATH . 'backups';
+        if ($safeDate === '' || ! is_dir($backupDir)) {
+            return null;
+        }
+
+        $pattern = $backupDir . DIRECTORY_SEPARATOR . 'backup_pre_audit_' . $safeDate . '_*.sql';
+        $files   = glob($pattern) ?: [];
+        if (empty($files)) {
+            return null;
+        }
+
+        usort($files, static fn (string $a, string $b) => filemtime($b) <=> filemtime($a));
+        foreach ($files as $path) {
+            if (is_file($path) && filesize($path) > 0) {
+                $size = (int) filesize($path);
+                return [
+                    'filename'   => basename($path),
+                    'path'       => $path,
+                    'size'       => $size,
+                    'size_kb'    => round($size / 1024, 1),
+                    'created_at' => date('Y-m-d H:i:s', (int) filemtime($path)),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Generate a full database dump in raw SQL.
      */
     public function generate()
     {
-        ini_set('memory_limit', '256M');
-        set_time_limit(300); // 5 minutes max
-        
-        $db = \Config\Database::connect();
-        $tables = $db->listTables();
-        $sql = "-- OnePMS Database Backup\n";
-        $sql .= "-- Generated: " . date('Y-m-d H:i:s') . "\n\n";
-        
-        // Disable foreign key checks for restore
-        $sql .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
-        
-        foreach ($tables as $table) {
-            $query = $db->query("SHOW CREATE TABLE " . $db->escapeIdentifiers($table));
-            $row = $query->getRowArray();
-            
-            $sql .= "DROP TABLE IF EXISTS " . $db->escapeIdentifiers($table) . ";\n";
-            $sql .= $row['Create Table'] . ";\n\n";
-            
-            $rows = $db->table($table)->get()->getResultArray();
-            if (count($rows) > 0) {
-                // Batch inserts for better performance and smaller size
-                $sql .= "INSERT INTO " . $db->escapeIdentifiers($table) . " VALUES \n";
-                $values = [];
-                foreach ($rows as $r) {
-                    $vals = array_map(function($val) use ($db) {
-                        return $val === null ? 'NULL' : $db->escape($val);
-                    }, array_values($r));
-                    $values[] = "(" . implode(', ', $vals) . ")";
-                }
-                $sql .= implode(",\n", $values) . ";\n\n";
-            }
+        $result = self::createSqlBackup('backup_manual');
+        if (empty($result['ok'])) {
+            return redirect()->to('setup/system?tab=backup')->with('error', 'Gagal membuat backup: ' . ($result['error'] ?? 'Unknown error'));
         }
-        
-        $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
-        
-        $backupDir = WRITEPATH . 'backups';
-        if (!is_dir($backupDir)) {
-            mkdir($backupDir, 0777, true);
-        }
-        
-        $filename = 'backup_manual_' . date('Ymd_His') . '.sql';
-        file_put_contents($backupDir . '/' . $filename, $sql);
-        
-        return redirect()->to('setup/system?tab=backup')->with('success', 'Database backup berhasil dibuat.');
+
+        return redirect()->to('setup/system?tab=backup')->with('success', 'Database backup berhasil dibuat (' . $result['filename'] . ').');
     }
 
     /**

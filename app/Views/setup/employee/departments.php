@@ -9,6 +9,14 @@
            class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
             <i class="cil-clock"></i> <?= ld('App.shift_short') ?>
         </a>
+        <a href="<?= base_url('hrd/departments') ?>"
+           class="bg-white border border-slate-200 text-teal-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-teal-50 flex items-center gap-1.5">
+            <i class="fa-solid fa-id-badge"></i> Jabatan HRD
+        </a>
+        <a href="<?= base_url('hrd/employee-list') ?>"
+           class="bg-white border border-slate-200 text-indigo-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-indigo-50 flex items-center gap-1.5">
+            <i class="fa-solid fa-users"></i> Karyawan
+        </a>
         <button type="button" onclick="openDeptModal()"
                 class="bg-pms-primary text-white px-4 py-2 rounded-xl shadow-sm font-bold text-xs hover:opacity-90 flex items-center gap-1.5">
             <i class="cil-plus"></i> <?= ld('App.add_department') ?>

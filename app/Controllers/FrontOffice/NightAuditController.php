@@ -3,6 +3,7 @@
 namespace App\Controllers\FrontOffice;
 
 use App\Controllers\BaseController;
+use App\Controllers\Setup\BackupController;
 use App\Models\FolioModel;
 use App\Models\JournalEntryModel;
 use App\Models\NightAuditLogModel;
@@ -174,6 +175,7 @@ class NightAuditController extends BaseController
         }
 
         $alreadyAudited = (new NightAuditLogModel())->where('business_date', $businessDate)->first();
+        $preAuditBackup = BackupController::findPreAuditBackup($businessDate);
 
         return view('front_office/night_audit/checklist', array_merge($this->viewData, [
             'title'               => ld('App.na_checklist_title'),
@@ -188,6 +190,7 @@ class NightAuditController extends BaseController
             'inhouse_room_count'  => count($postingItems),
             'unposted_count'      => $unpostedCount,
             'already_audited'     => $alreadyAudited,
+            'pre_audit_backup'    => $preAuditBackup,
         ]));
     }
 

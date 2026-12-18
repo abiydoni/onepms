@@ -310,13 +310,37 @@ class DashboardController extends BaseController
         $foTotal = (int) $db->table('pms_reservations')->where('deleted_at', null)->countAllResults();
         $foCi    = (int) $db->table('pms_reservations')->where('deleted_at', null)->whereIn('status', ['Checked-In', 'Checked-Out'])->countAllResults();
 
+        $salesTotal = $db->tableExists('pms_sales_leads')
+            ? (int) $db->table('pms_sales_leads')->where('deleted_at', null)->countAllResults() : 0;
+        $salesWon   = $db->tableExists('pms_sales_leads')
+            ? (int) $db->table('pms_sales_leads')->where('deleted_at', null)->where('stage', 'WON')->countAllResults() : 0;
+
+        $engTotal = $db->tableExists('pms_eng_work_orders')
+            ? (int) $db->table('pms_eng_work_orders')->where('deleted_at', null)->countAllResults() : 0;
+        $engDone  = $db->tableExists('pms_eng_work_orders')
+            ? (int) $db->table('pms_eng_work_orders')->where('deleted_at', null)->where('status', 'COMPLETED')->countAllResults() : 0;
+
+        $hrTotal = $db->tableExists('pms_hr_employees')
+            ? (int) $db->table('pms_hr_employees')->where('deleted_at', null)->where('employment_status', 'ACTIVE')->countAllResults() : 0;
+        $hrPresent = $db->tableExists('pms_hr_attendances')
+            ? (int) $db->table('pms_hr_attendances')->where('attendance_date', $businessDate)->whereIn('status', ['PRESENT', 'LATE'])->countAllResults() : 0;
+
+        $acctTotal = $db->tableExists('pms_journal_entries')
+            ? (int) $db->table('pms_journal_entries')->where('status !=', 'VOIDED')->countAllResults() : 0;
+        $acctPosted = $db->tableExists('pms_journal_entries')
+            ? (int) $db->table('pms_journal_entries')->where('status', 'POSTED')->countAllResults() : 0;
+
         return view('dashboard/department_score', array_merge($this->viewData, [
             'businessDate' => $businessDate,
             'departments'  => $departments,
             'metrics'      => [
-                'hk'  => ['total' => $hkTotal, 'done' => $hkDone],
-                'fnb' => ['total' => $fnbTotal, 'done' => $fnbPaid],
-                'fo'  => ['total' => $foTotal, 'done' => $foCi],
+                'hk'    => ['total' => $hkTotal, 'done' => $hkDone],
+                'fnb'   => ['total' => $fnbTotal, 'done' => $fnbPaid],
+                'fo'    => ['total' => $foTotal, 'done' => $foCi],
+                'sales' => ['total' => $salesTotal, 'done' => $salesWon],
+                'eng'   => ['total' => $engTotal, 'done' => $engDone],
+                'hrd'   => ['total' => $hrTotal, 'done' => $hrPresent],
+                'acct'  => ['total' => $acctTotal, 'done' => $acctPosted],
             ],
         ]));
     }
@@ -396,10 +420,23 @@ class DashboardController extends BaseController
              LIMIT 20"
         )->getResultArray();
 
+        $banquetBookings = $db->tableExists('pms_sales_banquet_bookings')
+            ? $db->table('pms_sales_banquet_bookings b')
+                ->select('b.*, v.name AS venue_name, beo.beo_no, beo.id AS beo_id')
+                ->join('pms_venues v', 'v.id = b.venue_id', 'left')
+                ->join('pms_sales_beos beo', 'beo.banquet_booking_id = b.id AND beo.deleted_at IS NULL', 'left')
+                ->where('b.deleted_at', null)
+                ->whereNotIn('b.status', ['CANCELLED'])
+                ->orderBy('b.event_date', 'ASC')
+                ->limit(20)
+                ->get()->getResultArray()
+            : [];
+
         return view('dashboard/meeting_schedule', array_merge($this->viewData, [
-            'businessDate'  => $businessDate,
-            'venues'        => $venues,
-            'groupBookings' => $groupBookings,
+            'businessDate'    => $businessDate,
+            'venues'          => $venues,
+            'groupBookings'   => $groupBookings,
+            'banquetBookings' => $banquetBookings,
         ]));
     }
 }

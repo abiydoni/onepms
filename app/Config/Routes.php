@@ -364,6 +364,8 @@ $routes->group('fnb', function ($routes) {
 $routes->group('accounting', function ($routes) {
     $routes->get('audit', 'Accounting\AuditController::index');
     $routes->get('audit/check-step', 'Accounting\AuditController::checkStep');
+    $routes->post('audit/backup', 'Accounting\AuditController::backupBeforeAudit');
+    $routes->get('audit/backup-download', 'Accounting\AuditController::downloadPreAuditBackup');
     $routes->post('audit/run', 'Accounting\AuditController::run');
     $routes->post('audit/reset-sandbox', 'Accounting\AuditController::resetSandbox');
     $routes->get('income-audit', 'Accounting\IncomeAuditController::index');
@@ -558,25 +560,246 @@ $routes->group('reports', function ($routes) {
     $routes->get('segment-production',                 'Reports\ReportController::segmentProduction');
 });
 
-// --- Generated Placeholders ---
-$routes->get('accounting/store-list', 'AccountingController::storeList');
-$routes->get('accounting/requisition', 'AccountingController::requisition');
-$routes->get('accounting/stock-opname', 'AccountingController::stockOpname');
-$routes->get('accounting/invoice-list', 'AccountingController::invoiceList');
-$routes->get('accounting/outstanding', 'AccountingController::outstanding');
-$routes->get('accounting/ar-payment', 'AccountingController::arPayment');
-$routes->get('accounting/purchase-invoice', 'AccountingController::purchaseInvoice');
-$routes->get('accounting/vendor-list', 'AccountingController::vendorList');
-$routes->get('accounting/payment-voucher', 'AccountingController::paymentVoucher');
-$routes->get('accounting/journal-entry', 'AccountingController::journalEntry');
-$routes->get('accounting/journal-list', 'Accounting\JournalController::index');
-$routes->post('accounting/journal-list/sync', 'Accounting\JournalController::syncMissing');
-$routes->get('accounting/journal-approve', 'AccountingController::journalApprove');
-$routes->get('accounting/general-ledger', 'AccountingController::generalLedger');
-$routes->get('accounting/trial-balance', 'AccountingController::trialBalance');
-$routes->get('accounting/income-statement', 'AccountingController::incomeStatement');
-$routes->get('accounting/balance-sheet', 'AccountingController::balanceSheet');
-$routes->get('accounting/cash-flow', 'AccountingController::cashFlow');
+// ---------------------------------------------------------------
+// HRD (Human Resources)
+// ---------------------------------------------------------------
+$routes->group('hrd', function ($routes) {
+    $routes->get('employee-list', 'Hrd\EmployeeController::index');
+    $routes->post('employee-list/store', 'Hrd\EmployeeController::store');
+    $routes->post('employee-list/delete/(:num)', 'Hrd\EmployeeController::delete/$1');
+
+    $routes->get('departments', 'Hrd\EmployeeController::departments');
+    $routes->post('departments/store', 'Hrd\EmployeeController::storePosition');
+    $routes->post('departments/delete/(:num)', 'Hrd\EmployeeController::deletePosition/$1');
+
+    $routes->get('contracts', 'Hrd\EmployeeController::contracts');
+    $routes->post('contracts/store', 'Hrd\EmployeeController::storeContract');
+
+    $routes->get('daily-attendance', 'Hrd\AttendanceController::daily');
+    $routes->post('daily-attendance/store', 'Hrd\AttendanceController::storeAttendance');
+
+    $routes->get('shift-roster', 'Hrd\AttendanceController::roster');
+    $routes->post('shift-roster/store', 'Hrd\AttendanceController::storeRoster');
+
+    $routes->get('overtime', 'Hrd\AttendanceController::overtime');
+    $routes->post('overtime/store', 'Hrd\AttendanceController::storeOvertime');
+    $routes->post('overtime/update/(:num)', 'Hrd\AttendanceController::updateOvertime/$1');
+
+    $routes->get('salary-structure', 'Hrd\PayrollController::salaryStructure');
+    $routes->post('salary-structure/update/(:num)', 'Hrd\PayrollController::updateSalary/$1');
+
+    $routes->get('service-charge', 'Hrd\PayrollController::serviceCharge');
+    $routes->post('service-charge/store', 'Hrd\PayrollController::storeServiceCharge');
+
+    $routes->get('payroll-run', 'Hrd\PayrollController::payrollRun');
+    $routes->post('payroll-run/store', 'Hrd\PayrollController::generatePayroll');
+    $routes->post('payroll-run/update/(:num)', 'Hrd\PayrollController::postPayrollJournal/$1');
+
+    $routes->get('payslips', 'Hrd\PayrollController::payslips');
+    $routes->get('payslips/print/(:num)', 'Hrd\PayrollController::printPayslip/$1');
+
+    $routes->get('leave-requests', 'Hrd\LeaveController::requests');
+    $routes->post('leave-requests/store', 'Hrd\LeaveController::storeRequest');
+    $routes->post('leave-requests/update/(:num)', 'Hrd\LeaveController::updateRequest/$1');
+
+    $routes->get('leave-balances', 'Hrd\LeaveController::balances');
+
+    $routes->get('holidays', 'Hrd\LeaveController::holidays');
+    $routes->post('holidays/store', 'Hrd\LeaveController::storeHoliday');
+    $routes->post('holidays/delete/(:num)', 'Hrd\LeaveController::deleteHoliday/$1');
+});
+
+// ---------------------------------------------------------------
+// Accounting (Warehouse, Inventory, Purchasing, AR, AP, Cashier, GL & Financial Reports)
+// ---------------------------------------------------------------
+$routes->group('accounting', function ($routes) {
+    // Warehouse & Inventory
+    $routes->get('store-list', 'Accounting\StoreInventoryController::storeList');
+    $routes->post('store-list/store', 'Accounting\StoreInventoryController::storeStore');
+
+    $routes->get('item-master', 'Accounting\StoreInventoryController::itemMaster');
+    $routes->post('item-master/store', 'Accounting\StoreInventoryController::storeItem');
+
+    $routes->get('requisition', 'Accounting\StoreInventoryController::requisition');
+    $routes->post('requisition/store', 'Accounting\StoreInventoryController::storeRequisition');
+    $routes->post('requisition/update/(:num)', 'Accounting\StoreInventoryController::issueRequisition/$1');
+
+    $routes->get('stock-opname', 'Accounting\StoreInventoryController::stockOpname');
+    $routes->post('stock-opname/store', 'Accounting\StoreInventoryController::storeOpname');
+
+    $routes->get('stock-card', 'Accounting\StoreInventoryController::stockCard');
+
+    $routes->get('stock-transfer', 'Accounting\StoreInventoryController::stockTransfer');
+    $routes->post('stock-transfer/store', 'Accounting\StoreInventoryController::storeTransfer');
+
+    $routes->get('receiving', 'Accounting\StoreInventoryController::receiving');
+    $routes->post('receiving/store', 'Accounting\StoreInventoryController::storeReceiving');
+
+    // Purchasing
+    $routes->get('purchase-request', 'Accounting\PurchasingController::purchaseRequest');
+    $routes->post('purchase-request/store', 'Accounting\PurchasingController::storePr');
+
+    $routes->get('purchase-order', 'Accounting\PurchasingController::purchaseOrder');
+    $routes->post('purchase-order/store', 'Accounting\PurchasingController::storePo');
+
+    $routes->get('po-approval', 'Accounting\PurchasingController::poApproval');
+    $routes->post('po-approval/update/(:num)', 'Accounting\PurchasingController::approvePo/$1');
+
+    // Accounts Receivable (AR)
+    $routes->get('invoice-list', 'Accounting\ArController::invoiceList');
+    $routes->post('invoice-list/store', 'Accounting\ArController::storeInvoice');
+    $routes->get('outstanding', 'Accounting\ArController::outstanding');
+    $routes->get('ar-payment', 'Accounting\ArController::arPayment');
+    $routes->post('ar-payment/store', 'Accounting\ArController::storePayment');
+    $routes->get('ar-aging', 'Accounting\ArController::arAging');
+
+    // Accounts Payable (AP)
+    $routes->get('vendor-list', 'Accounting\ApController::vendorList');
+    $routes->post('vendor-list/store', 'Accounting\ApController::storeVendor');
+    $routes->get('purchase-invoice', 'Accounting\ApController::purchaseInvoice');
+    $routes->post('purchase-invoice/store', 'Accounting\ApController::storeBill');
+    $routes->get('payment-voucher', 'Accounting\ApController::paymentVoucher');
+    $routes->post('payment-voucher/store', 'Accounting\ApController::storeVoucher');
+    $routes->get('ap-aging', 'Accounting\ApController::apAging');
+
+    // General Cashier & Income Audit
+    $routes->get('daily-remittance', 'Accounting\CashierAuditController::dailyRemittance');
+    $routes->post('daily-remittance/store', 'Accounting\CashierAuditController::storeRemittance');
+    $routes->get('petty-cash', 'Accounting\CashierAuditController::pettyCash');
+    $routes->post('petty-cash/store', 'Accounting\CashierAuditController::storePettyCash');
+    $routes->get('bank-reconciliation', 'Accounting\CashierAuditController::bankReconciliation');
+    $routes->post('bank-reconciliation/store', 'Accounting\CashierAuditController::storeRecon');
+    $routes->get('daily-revenue', 'Accounting\CashierAuditController::dailyRevenue');
+    $routes->get('rebate-allowance', 'Accounting\CashierAuditController::rebateAllowance');
+
+    // Journals, General Ledger & Financial Reports
+    $routes->get('journal-entry', 'Accounting\LedgerReportController::journalEntry');
+    $routes->post('journal-entry/store', 'Accounting\LedgerReportController::storeJournal');
+    $routes->get('journal-list', 'Accounting\JournalController::index');
+    $routes->post('journal-list/sync', 'Accounting\JournalController::syncMissing');
+    $routes->get('journal-approve', 'Accounting\LedgerReportController::journalApprove');
+    $routes->post('journal-approve/update/(:num)', 'Accounting\LedgerReportController::approveJournal/$1');
+    $routes->post('journal-approve/bulk-update', 'Accounting\LedgerReportController::approveAllDrafts');
+
+    $routes->get('general-ledger', 'Accounting\LedgerReportController::generalLedger');
+    $routes->get('trial-balance', 'Accounting\LedgerReportController::trialBalance');
+    $routes->get('income-statement', 'Accounting\LedgerReportController::incomeStatement');
+    $routes->get('balance-sheet', 'Accounting\LedgerReportController::balanceSheet');
+    $routes->get('cash-flow', 'Accounting\LedgerReportController::cashFlow');
+});
+
+// ---------------------------------------------------------------
+// Sales & Marketing
+// ---------------------------------------------------------------
+$routes->group('sales', function ($routes) {
+    // Prospek & Pipeline
+    $routes->get('lead-list', 'Sales\LeadController::index');
+    $routes->post('lead-list/store', 'Sales\LeadController::store');
+    $routes->post('lead-list/update/(:num)', 'Sales\LeadController::update/$1');
+    $routes->post('lead-list/delete/(:num)', 'Sales\LeadController::delete/$1');
+    $routes->post('lead-list/convert/(:num)', 'Sales\LeadController::convertToCompany/$1');
+
+    $routes->get('pipeline', 'Sales\LeadController::pipeline');
+    $routes->post('pipeline/update/(:num)', 'Sales\LeadController::moveStage/$1');
+
+    $routes->get('activity', 'Sales\LeadController::activity');
+    $routes->post('activity/store', 'Sales\LeadController::storeActivity');
+    $routes->post('activity/update/(:num)', 'Sales\LeadController::completeActivity/$1');
+    $routes->post('activity/delete/(:num)', 'Sales\LeadController::deleteActivity/$1');
+
+    // Pelanggan (terhubung ke pms_fo_companies & pms_guests)
+    $routes->get('corporate-accounts', 'Sales\CustomerController::corporateAccounts');
+    $routes->post('corporate-accounts/store', 'Sales\CustomerController::storeAccount');
+    $routes->post('corporate-accounts/update/(:num)', 'Sales\CustomerController::updateAccount/$1');
+
+    $routes->get('travel-agents', 'Sales\CustomerController::travelAgents');
+    $routes->post('travel-agents/store', 'Sales\CustomerController::storeAccount');
+    $routes->post('travel-agents/update/(:num)', 'Sales\CustomerController::updateAccount/$1');
+
+    $routes->get('vip-members', 'Sales\CustomerController::vipMembers');
+    $routes->post('vip-members/update/(:num)', 'Sales\CustomerController::updateVip/$1');
+
+    // Kontrak & Promo (terhubung ke pms_fo_companies, pms_room_types, pms_rate_plans, pms_promos)
+    $routes->get('corporate-rates', 'Sales\ContractController::corporateRates');
+    $routes->post('corporate-rates/store', 'Sales\ContractController::storeRate');
+    $routes->post('corporate-rates/update/(:num)', 'Sales\ContractController::updateRate/$1');
+    $routes->post('corporate-rates/delete/(:num)', 'Sales\ContractController::deleteRate/$1');
+
+    $routes->get('allotment', 'Sales\ContractController::allotment');
+    $routes->post('allotment/store', 'Sales\ContractController::storeAllotment');
+    $routes->post('allotment/update/(:num)', 'Sales\ContractController::updateAllotment/$1');
+    $routes->post('allotment/delete/(:num)', 'Sales\ContractController::deleteAllotment/$1');
+
+    $routes->get('promos', 'Sales\ContractController::promos');
+    $routes->post('promos/store', 'Sales\ContractController::storePromo');
+    $routes->post('promos/toggle/(:num)', 'Sales\ContractController::togglePromo/$1');
+    $routes->post('promos/delete/(:num)', 'Sales\ContractController::deletePromo/$1');
+
+    // Event, Banquet & BEO (terhubung ke pms_venues, pms_banquet_packages, Dashboard & Engineering)
+    $routes->get('banquet-booking', 'Sales\EventController::banquetBooking');
+    $routes->post('banquet-booking/store', 'Sales\EventController::storeBooking');
+    $routes->post('banquet-booking/update/(:num)', 'Sales\EventController::updateBooking/$1');
+    $routes->post('banquet-booking/delete/(:num)', 'Sales\EventController::deleteBooking/$1');
+
+    $routes->get('beo-list', 'Sales\EventController::beoList');
+    $routes->post('beo-list/store', 'Sales\EventController::storeBeo');
+    $routes->post('beo-list/create-wo/(:num)', 'Sales\EventController::createEngineeringWo/$1');
+    $routes->get('beo-list/print/(:num)', 'Sales\EventController::printBeo/$1');
+
+    $routes->get('function-calendar', 'Sales\EventController::functionCalendar');
+});
+
+// ---------------------------------------------------------------
+// Engineering & Maintenance
+// ---------------------------------------------------------------
+$routes->group('engineering', function ($routes) {
+    // Work Orders (terhubung ke pms_rooms, pms_room_blocks, pms_hk_tasks, pms_sales_beos, pms_eng_assets)
+    $routes->get('wo-list', 'Engineering\WorkOrderController::index');
+    $routes->post('wo-list/update/(:num)', 'Engineering\WorkOrderController::updateStatus/$1');
+
+    $routes->get('wo-create', 'Engineering\WorkOrderController::create');
+    $routes->post('wo-create/store', 'Engineering\WorkOrderController::store');
+
+    $routes->get('wo-history', 'Engineering\WorkOrderController::history');
+
+    // Preventive Maintenance, Room Maintenance (OOO/OOI) & Checklist
+    $routes->get('pm-schedule', 'Engineering\MaintenanceController::pmSchedule');
+    $routes->post('pm-schedule/store', 'Engineering\MaintenanceController::storePm');
+    $routes->post('pm-schedule/generate/(:num)', 'Engineering\MaintenanceController::generateWoFromPm/$1');
+    $routes->post('pm-schedule/delete/(:num)', 'Engineering\MaintenanceController::deletePm/$1');
+
+    $routes->get('room-maintenance', 'Engineering\MaintenanceController::roomMaintenance');
+    $routes->post('room-maintenance/store', 'Engineering\MaintenanceController::blockRoom');
+    $routes->post('room-maintenance/release/(:num)', 'Engineering\MaintenanceController::releaseRoom/$1');
+
+    $routes->get('equipment-checklist', 'Engineering\MaintenanceController::equipmentChecklist');
+    $routes->post('equipment-checklist/store', 'Engineering\MaintenanceController::storeChecklist');
+
+    // Energy Logs
+    $routes->get('electricity-log', 'Engineering\EnergyController::electricity');
+    $routes->post('electricity-log/store', 'Engineering\EnergyController::store');
+    $routes->post('electricity-log/delete/(:num)', 'Engineering\EnergyController::delete/$1');
+
+    $routes->get('water-log', 'Engineering\EnergyController::water');
+    $routes->post('water-log/store', 'Engineering\EnergyController::store');
+    $routes->post('water-log/delete/(:num)', 'Engineering\EnergyController::delete/$1');
+
+    $routes->get('gas-fuel-log', 'Engineering\EnergyController::gasFuel');
+    $routes->post('gas-fuel-log/store', 'Engineering\EnergyController::store');
+    $routes->post('gas-fuel-log/delete/(:num)', 'Engineering\EnergyController::delete/$1');
+
+    // Assets & Spareparts
+    $routes->get('asset-register', 'Engineering\AssetController::register');
+    $routes->post('asset-register/store', 'Engineering\AssetController::storeAsset');
+    $routes->post('asset-register/delete/(:num)', 'Engineering\AssetController::deleteAsset/$1');
+
+    $routes->get('sparepart-stock', 'Engineering\AssetController::spareparts');
+    $routes->post('sparepart-stock/store', 'Engineering\AssetController::storeSparepart');
+    $routes->post('sparepart-stock/update/(:num)', 'Engineering\AssetController::stockMovement/$1');
+
+    $routes->get('asset-warranty', 'Engineering\AssetController::warranty');
+    $routes->post('asset-warranty/update/(:num)', 'Engineering\AssetController::updateCondition/$1');
+});
 
 // --- Dynamic Fallback for Registered Hotel PMS Menu Items ---
 foreach (['dashboard', 'front-office', 'housekeeping', 'fnb', 'sales', 'engineering', 'hrd', 'accounting', 'reports', 'setup', 'info'] as $prefix) {

@@ -5,7 +5,15 @@
 <?= $this->section('header') ?><i class="cil-house mr-2"></i><?= ld('App.hk_status_title') ?><?= $this->endSection() ?>
 
 <?= $this->section('header_actions') ?>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="<?= base_url('engineering/wo-create?source=HOUSEKEEPING') ?>"
+           class="bg-white border border-amber-300 text-amber-800 px-3 py-2 rounded-xl font-bold text-xs hover:bg-amber-50 flex items-center gap-1.5">
+            <i class="fa-solid fa-wrench"></i> Lapor Engineering (WO)
+        </a>
+        <a href="<?= base_url('engineering/room-maintenance') ?>"
+           class="bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
+            <i class="fa-solid fa-screwdriver-wrench"></i> Perawatan Kamar
+        </a>
         <a href="<?= base_url('housekeeping/ooo-ooi') ?>"
            class="bg-white border border-rose-200 text-rose-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-rose-50 flex items-center gap-1.5">
             <i class="cil-ban"></i> <?= ld('App.hk_ooo_ooi_title') ?> (<?= (int) ($stats['ooo'] + $stats['ooi']) ?>)

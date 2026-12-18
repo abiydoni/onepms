@@ -4,6 +4,7 @@ namespace App\Controllers\Accounting;
 
 use App\Controllers\BaseController;
 use App\Controllers\FrontOffice\NightAuditController;
+use App\Controllers\Setup\BackupController;
 use App\Models\COAModel;
 use App\Models\FolioModel;
 use App\Models\JournalEntryModel;
@@ -91,6 +92,8 @@ class AuditController extends BaseController
                 : "{$cnt} Pending Arrival(s) (check-in ≤ {$auditDate}) have not Checked-In or been marked No-Show.";
         }
 
+        $preAuditBackup = BackupController::findPreAuditBackup($auditDate);
+
         return view('accounting/audit/index', array_merge($this->viewData, [
             'title'          => ld('App.na_run_title'),
             'auditDate'      => $auditDate,
@@ -106,7 +109,71 @@ class AuditController extends BaseController
             'preAudit'       => $preAudit,
             'hardBlockers'   => $hardBlockers,
             'softWarnings'   => $softWarnings,
+            'preAuditBackup' => $preAuditBackup,
         ]));
+    }
+
+    /**
+     * POST /accounting/audit/backup — Wajib dijalankan sebelum Running System (Night Audit).
+     */
+    public function backupBeforeAudit()
+    {
+        $setting   = $this->getPropertySetting();
+        $auditDate = ! empty($setting['business_date']) ? (string) $setting['business_date'] : date('Y-m-d');
+        $isId      = service('request')->getLocale() === 'id';
+
+        $result = BackupController::createSqlBackup('backup_pre_audit_' . $auditDate);
+        if (empty($result['ok'])) {
+            $errMsg = ($isId ? 'Gagal membuat backup database pra-audit: ' : 'Failed to create pre-audit database backup: ') . ($result['error'] ?? 'Unknown error');
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'status'    => 'error',
+                    'message'   => $errMsg,
+                    'csrf_hash' => csrf_hash(),
+                ]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
+
+        $msg = $isId
+            ? "Backup data pra-Running System berhasil dibuat: {$result['filename']} ({$result['size_kb']} KB, {$result['tables']} tabel)."
+            : "Pre-audit database backup created: {$result['filename']} ({$result['size_kb']} KB, {$result['tables']} tables).";
+
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'status'    => 'success',
+                'message'   => $msg,
+                'csrf_hash' => csrf_hash(),
+                'backup'    => [
+                    'filename'     => $result['filename'],
+                    'size'         => $result['size'],
+                    'size_kb'      => $result['size_kb'],
+                    'tables'       => $result['tables'],
+                    'created_at'   => $result['created_at'],
+                    'download_url' => base_url('accounting/audit/backup-download?file=' . urlencode($result['filename'])),
+                ],
+            ]);
+        }
+
+        return redirect()->to('accounting/audit')->with('success', $msg);
+    }
+
+    /**
+     * GET /accounting/audit/backup-download?file=... — Unduh file backup pra-audit.
+     */
+    public function downloadPreAuditBackup()
+    {
+        $file = basename((string) ($this->request->getGet('file') ?? ''));
+        if ($file === '' || ! str_starts_with($file, 'backup_pre_audit_') || ! str_ends_with($file, '.sql')) {
+            return redirect()->to('accounting/audit')->with('error', 'Nama file backup tidak valid.');
+        }
+
+        $path = WRITEPATH . 'backups' . DIRECTORY_SEPARATOR . $file;
+        if (! is_file($path)) {
+            return redirect()->to('accounting/audit')->with('error', 'File backup tidak ditemukan.');
+        }
+
+        return $this->response->download($path, null)->setFileName($file);
     }
 
     /**
@@ -280,6 +347,28 @@ class AuditController extends BaseController
                         : "All pending DRAFT journals are balanced (DR = CR = Rp {$drFmt}). Ready for GL posting.",
                 ]);
 
+            case 6:
+                // Step 6: Mandatory Pre-Audit Database Backup Verification
+                $preBackup = BackupController::findPreAuditBackup($auditDate);
+                if (! $preBackup) {
+                    return $this->response->setJSON([
+                        'status' => 'error',
+                        'step'   => 6,
+                        'badge'  => $isId ? 'Belum Backup' : 'No Backup',
+                        'detail' => $isId
+                            ? "Belum ada file Backup Database untuk tanggal bisnis {$auditDate}. Wajib klik 'Backup Data Sekarang' sebelum Running System."
+                            : "No pre-audit Database Backup found for business date {$auditDate}. Click 'Backup Data Now' before running system.",
+                    ]);
+                }
+                return $this->response->setJSON([
+                    'status' => 'pass',
+                    'step'   => 6,
+                    'badge'  => "Backup OK ({$preBackup['size_kb']} KB)",
+                    'detail' => $isId
+                        ? "File backup terverifikasi: {$preBackup['filename']} ({$preBackup['size_kb']} KB • {$preBackup['created_at']})."
+                        : "Backup verified: {$preBackup['filename']} ({$preBackup['size_kb']} KB • {$preBackup['created_at']}).",
+                ]);
+
             default:
                 return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'message' => 'Invalid step']);
         }
@@ -336,6 +425,18 @@ class AuditController extends BaseController
                 : 'There are still Pending Arrivals / Due-Outs. Please resolve them or check the confirmation box to proceed.';
             if ($this->request->isAJAX()) {
                 return $this->response->setJSON(['status' => 'error', 'message' => $errMsg]);
+            }
+            return redirect()->to('accounting/audit')->with('error', $errMsg);
+        }
+
+        // Guard 3: Mandatory Pre-Audit Database Backup before Running System
+        $preAuditBackup = BackupController::findPreAuditBackup($auditDate);
+        if (! $preAuditBackup) {
+            $errMsg = $isId
+                ? "Running System (Night Audit) dibatalkan: Anda wajib melakukan Backup Data terlebih dahulu untuk tanggal bisnis {$auditDate}."
+                : "Running System (Night Audit) blocked: You must create a Database Backup first for business date {$auditDate}.";
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['status' => 'error', 'message' => $errMsg, 'csrf_hash' => csrf_hash()]);
             }
             return redirect()->to('accounting/audit')->with('error', $errMsg);
         }
@@ -527,6 +628,9 @@ class AuditController extends BaseController
                     'report_url'           => base_url('front-office/night-audit-report?audit_date=' . $auditDate),
                     'drr_url'              => base_url('reports/daily-flash?date=' . $auditDate . '&mode=posted'),
                     'room_stat_url'        => base_url('reports/room-statistics?date=' . $auditDate . '&mode=posted'),
+                    'backup_file'          => $preAuditBackup['filename'],
+                    'backup_size_kb'       => $preAuditBackup['size_kb'],
+                    'backup_download_url'  => base_url('accounting/audit/backup-download?file=' . urlencode($preAuditBackup['filename'])),
                 ],
             ]);
         }

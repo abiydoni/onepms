@@ -2,7 +2,7 @@
 deployment:
   tasks:
     - export DEPLOYPATH=/home2/appsbeem/onepms.appsbee.my.id
-    - /bin/mkdir -p $DEPLOYPATH/writable/cache $DEPLOYPATH/writable/logs $DEPLOYPATH/writable/session $DEPLOYPATH/writable/uploads $DEPLOYPATH/writable/debugbar
+    - /bin/mkdir -p $DEPLOYPATH/writable/cache $DEPLOYPATH/writable/logs $DEPLOYPATH/writable/session $DEPLOYPATH/writable/uploads $DEPLOYPATH/writable/debugbar $DEPLOYPATH/writable/backups
     - /bin/cp -Rf app public composer.json composer.lock preload.php spark $DEPLOYPATH/
     - /bin/chmod -R 775 $DEPLOYPATH/writable
     - "export PATH=/opt/cpanel/ea-php82/root/usr/bin:/opt/cpanel/composer/bin:/usr/local/bin:$PATH; if command -v composer >/dev/null 2>&1; then cd $DEPLOYPATH && composer install --no-dev --optimize-autoloader --no-interaction; fi"
