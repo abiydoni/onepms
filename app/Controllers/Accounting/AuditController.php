@@ -639,8 +639,107 @@ class AuditController extends BaseController
     }
 
     /**
+     * Tables seeded by app/Database/Seeds/*.php + CI4 core/device tables that MUST NOT be cleared
+     * when running the "Wipe All Except Seeds" reset mode.
+     */
+    public static function getSeededProtectedTables(): array
+    {
+        $protected = [
+            // CodeIgniter & Zero-Trust active session device protection
+            'migrations',
+            'pms_registered_devices',
+            // Seeded Master & Configuration tables (OnePmsSeeder & UsaliCoaSeeder)
+            'pms_bank_accounts',
+            'pms_banquet_packages',
+            'pms_bed_types',
+            'pms_branches',
+            'pms_coa',
+            'pms_coa_groups',
+            'pms_companies',
+            'pms_departments',
+            'pms_extra_charges',
+            'pms_floors_wings',
+            'pms_fnb_categories',
+            'pms_fnb_ingredients',
+            'pms_fnb_menus',
+            'pms_fnb_outlets',
+            'pms_fnb_recipes',
+            'pms_fnb_tables',
+            'pms_guest_types',
+            'pms_hk_inspection_criteria',
+            'pms_hk_inventory_items',
+            'pms_hk_linen_items',
+            'pms_hk_master_options',
+            'pms_invoice_templates',
+            'pms_ip_whitelist',
+            'pms_menu_items',
+            'pms_modules',
+            'pms_package_breakdowns',
+            'pms_payment_types',
+            'pms_permissions',
+            'pms_property_settings',
+            'pms_rate_plans',
+            'pms_rebate_reasons',
+            'pms_role_permissions',
+            'pms_roles',
+            'pms_room_features',
+            'pms_room_rate_room_types',
+            'pms_room_rates',
+            'pms_room_statuses',
+            'pms_room_type_features',
+            'pms_room_types',
+            'pms_rooms',
+            'pms_security_settings',
+            'pms_sub_menus',
+            'pms_tax_services',
+            'pms_transaction_types',
+            'pms_user_roles',
+            'pms_users',
+            'pms_venues',
+            'pms_work_shifts',
+        ];
+
+        // Dynamically include any newly added Seeder target tables in app/Database/Seeds/*.php
+        $nonSeedReadOnlyChecks = ['pms_journal_entries', 'pms_folios'];
+        $seedFiles = glob(APPPATH . 'Database/Seeds/*.php') ?: [];
+        foreach ($seedFiles as $sf) {
+            $code = @file_get_contents($sf);
+            if ($code && preg_match_all("/->table\(\s*'([^']+)'\s*\)/", $code, $m)) {
+                foreach ($m[1] as $tbl) {
+                    if (! in_array($tbl, $nonSeedReadOnlyChecks, true)) {
+                        $protected[] = $tbl;
+                    }
+                }
+            }
+        }
+
+        $protected = array_values(array_unique($protected));
+        sort($protected);
+        return $protected;
+    }
+
+    /**
+     * Preview how many tables are protected (Seeds) vs cleared in wipe_non_seeded mode.
+     */
+    public static function getNonSeededResetPreview(): array
+    {
+        $db        = \Config\Database::connect();
+        $allTables = $db->listTables();
+        $protected = self::getSeededProtectedTables();
+        $toClear   = array_values(array_diff($allTables, $protected));
+        sort($toClear);
+
+        return [
+            'total_tables'    => count($allTables),
+            'protected_count' => count(array_intersect($allTables, $protected)),
+            'clear_count'     => count($toClear),
+            'clear_tables'    => $toClear,
+        ];
+    }
+
+    /**
      * Sandbox / Testing Utility (SuperAdmin only):
-     * Clears transactional & journal tables (preserving all master data) and backdates hotel business_date.
+     * Clears transactional & journal tables (preserving all master/seed data) and backdates hotel business_date.
      */
     public function resetSandbox()
     {
@@ -677,24 +776,31 @@ class AuditController extends BaseController
 
         $db = \Config\Database::connect();
 
-        // Always cleared: journals, payments, folios, night audit logs
-        $tablesToClear = [
-            'pms_journal_entries',
-            'pms_payments',
-            'pms_folios',
-            'pms_night_audit_logs',
-        ];
+        // Determine target tables to clear based on reset_mode
+        if ($resetMode === 'wipe_non_seeded') {
+            $allTables     = $db->listTables();
+            $protected     = self::getSeededProtectedTables();
+            $tablesToClear = array_values(array_diff($allTables, $protected));
+        } else {
+            // Always cleared: journals, payments, folios, night audit logs
+            $tablesToClear = [
+                'pms_journal_entries',
+                'pms_payments',
+                'pms_folios',
+                'pms_night_audit_logs',
+            ];
 
-        if ($resetMode === 'full') {
-            $tablesToClear = array_merge($tablesToClear, [
-                'pms_reservation_daily_rates',
-                'pms_reservation_addons',
-                'pms_reservation_rooms',
-                'pms_reservations',
-                'pms_room_blocks',
-                'pms_room_status_logs',
-                'pms_hk_tasks',
-            ]);
+            if ($resetMode === 'full') {
+                $tablesToClear = array_merge($tablesToClear, [
+                    'pms_reservation_daily_rates',
+                    'pms_reservation_addons',
+                    'pms_reservation_rooms',
+                    'pms_reservations',
+                    'pms_room_blocks',
+                    'pms_room_status_logs',
+                    'pms_hk_tasks',
+                ]);
+            }
         }
 
         $deletedCounts = [];
@@ -716,7 +822,7 @@ class AuditController extends BaseController
             $vrRow = $db->table('pms_room_statuses')->where('code', 'VR')->get()->getRowArray();
             $vrId  = $vrRow ? (int) $vrRow['id'] : null;
 
-            if ($resetMode === 'full') {
+            if ($resetMode === 'full' || $resetMode === 'wipe_non_seeded') {
                 if ($vrId) {
                     $roomsReset = (int) $db->table('pms_rooms')->where('deleted_at', null)->countAllResults();
                     $db->table('pms_rooms')->where('deleted_at', null)->update(['status_id' => $vrId]);
@@ -772,20 +878,30 @@ class AuditController extends BaseController
             return redirect()->to($returnUrl)->with('error', ($isId ? 'Gagal reset data uji coba: ' : 'Testing reset failed: ') . $e->getMessage());
         }
 
-        $jeDel   = (int) ($deletedCounts['pms_journal_entries'] ?? 0);
-        $folDel  = (int) ($deletedCounts['pms_folios'] ?? 0);
-        $payDel  = (int) ($deletedCounts['pms_payments'] ?? 0);
-        $naDel   = (int) ($deletedCounts['pms_night_audit_logs'] ?? 0);
-        $resDel  = (int) ($deletedCounts['pms_reservations'] ?? 0);
         $dateLbl = date('d M Y', strtotime($backdate));
 
-        $msg = $isId
-            ? "Reset Uji Coba selesai! Dibersihkan: {$jeDel} jurnal, {$folDel} folio, {$payDel} payment, {$naDel} log audit"
-                . ($resetMode === 'full' ? ", {$resDel} reservasi, & {$roomsReset} kamar → VR" : ($revertReservations ? " & reservasi dikembalikan ke Reserved" : ''))
-                . ". Tanggal Bisnis di-backdate ke {$dateLbl}."
-            : "Testing Reset completed! Cleared: {$jeDel} journals, {$folDel} folios, {$payDel} payments, {$naDel} audit logs"
-                . ($resetMode === 'full' ? ", {$resDel} reservations, & {$roomsReset} rooms → VR" : ($revertReservations ? " & reservations reverted to Reserved" : ''))
-                . ". Business Date backdated to {$dateLbl}.";
+        if ($resetMode === 'wipe_non_seeded') {
+            $clearedTableCount = count($deletedCounts);
+            $totalRowsDeleted  = array_sum($deletedCounts);
+            $protectedCount    = count(self::getSeededProtectedTables());
+            $msg = $isId
+                ? "Reset Semua Tabel Non-Seed selesai! {$clearedTableCount} tabel dibersihkan ({$totalRowsDeleted} baris dihapus), {$roomsReset} kamar → VR, {$protectedCount} tabel Seeds/Sistem tetap aman. Tanggal Bisnis di-backdate ke {$dateLbl}."
+                : "Wipe Non-Seeded Tables completed! Cleared {$clearedTableCount} tables ({$totalRowsDeleted} rows deleted), {$roomsReset} rooms → VR, {$protectedCount} Seed/System tables preserved. Business Date backdated to {$dateLbl}.";
+        } else {
+            $jeDel   = (int) ($deletedCounts['pms_journal_entries'] ?? 0);
+            $folDel  = (int) ($deletedCounts['pms_folios'] ?? 0);
+            $payDel  = (int) ($deletedCounts['pms_payments'] ?? 0);
+            $naDel   = (int) ($deletedCounts['pms_night_audit_logs'] ?? 0);
+            $resDel  = (int) ($deletedCounts['pms_reservations'] ?? 0);
+
+            $msg = $isId
+                ? "Reset Uji Coba selesai! Dibersihkan: {$jeDel} jurnal, {$folDel} folio, {$payDel} payment, {$naDel} log audit"
+                    . ($resetMode === 'full' ? ", {$resDel} reservasi, & {$roomsReset} kamar → VR" : ($revertReservations ? " & reservasi dikembalikan ke Reserved" : ''))
+                    . ". Tanggal Bisnis di-backdate ke {$dateLbl}."
+                : "Testing Reset completed! Cleared: {$jeDel} journals, {$folDel} folios, {$payDel} payments, {$naDel} audit logs"
+                    . ($resetMode === 'full' ? ", {$resDel} reservations, & {$roomsReset} rooms → VR" : ($revertReservations ? " & reservations reverted to Reserved" : ''))
+                    . ". Business Date backdated to {$dateLbl}.";
+        }
 
         return redirect()->to($returnUrl)->with('success', $msg);
     }

@@ -288,7 +288,8 @@
                 <div class="flex items-center justify-between mb-4 pt-4 border-t border-slate-200">
                     <h3 class="text-sm font-bold text-slate-700"><?= esc(ld('App.audit_system_error_logs')) ?></h3>
                     <div class="flex gap-2">
-                        <form method="post" action="<?= base_url('setup/system/logs/clear') ?>" onsubmit="return confirm('<?= ld('App.clear_logs_confirm') ?>')">
+                        <form method="post" action="<?= base_url('setup/system/logs/clear') ?>"
+                              onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.clear_logs'), 'js') ?>', text: '<?= esc(ld('App.clear_logs_confirm'), 'js') ?>', danger: true })">
                             <?= csrf_field() ?>
                             <button type="submit" class="bg-rose-50 text-rose-600 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-rose-100 transition-colors flex items-center gap-2">
                                 <i class="cil-trash"></i> <?= ld('App.clear_logs') ?>
@@ -410,13 +411,15 @@
                                     <div class="flex gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                                         <a href="<?= base_url('setup/system/backup/download?file=' . urlencode($bk['file'])) ?>" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg inline-flex" title="Download"><i class="cil-cloud-download text-sm"></i></a>
                                         
-                                        <form method="post" action="<?= base_url('setup/system/backup/restore') ?>" class="inline" onsubmit="return confirm('<?= ld('App.restore_confirm') ?>')">
+                                        <form method="post" action="<?= base_url('setup/system/backup/restore') ?>" class="inline"
+                                              onsubmit="return pmsConfirmSubmit(this, { title: 'Restore Database', text: '<?= esc(ld('App.restore_confirm'), 'js') ?>', icon: 'warning', confirmColor: '#d97706', confirmText: 'Restore' })">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="file" value="<?= esc($bk['file']) ?>">
                                             <button type="submit" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg inline-flex" title="Restore"><i class="cil-action-undo text-sm"></i></button>
                                         </form>
                                         
-                                        <form method="post" action="<?= base_url('setup/system/backup/delete') ?>" class="inline" onsubmit="return confirm('<?= ld('App.delete_backup_confirm') ?>')">
+                                        <form method="post" action="<?= base_url('setup/system/backup/delete') ?>" class="inline"
+                                              onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.delete'), 'js') ?>', text: '<?= esc(ld('App.delete_backup_confirm'), 'js') ?>', danger: true })">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="file" value="<?= esc($bk['file']) ?>">
                                             <button type="submit" class="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg inline-flex" title="<?= ld('App.delete') ?>"><i class="cil-trash text-sm"></i></button>
@@ -435,17 +438,20 @@
                 <?php
                 $sbIsId    = service('request')->getLocale() === 'id';
                 $sbBizDate = ! empty($active_business_date) ? (string) $active_business_date : date('Y-m-d');
+                $migStat   = $migration_status ?? ['total' => 0, 'applied_count' => 0, 'pending_count' => 0, 'pending' => [], 'error' => null];
+                $seedPrev  = $seed_reset_summary ?? ['protected_count' => 50, 'clear_count' => 0];
+                $hasPendingMig = (int) ($migStat['pending_count'] ?? 0) > 0;
                 ?>
-                <!-- Sandbox Testing Reset & Backdate Card -->
+                <!-- Database Migration + Sandbox Testing Reset & Backdate Card -->
                 <div class="mt-6 rounded-2xl border-2 border-rose-200 bg-rose-50/40 overflow-hidden">
                     <div class="px-5 py-3.5 bg-rose-600 text-white flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-widest text-rose-200">
-                                <?= $sbIsId ? 'Utilitas Uji Coba (SuperAdmin)' : 'Testing Sandbox Utility (SuperAdmin)' ?>
+                                <?= $sbIsId ? 'Utilitas Database & Uji Coba (SuperAdmin)' : 'Database & Testing Utility (SuperAdmin)' ?>
                             </div>
                             <h3 class="text-sm font-black mt-0.5 flex items-center gap-1.5">
                                 <i class="cil-reload"></i>
-                                <?= $sbIsId ? 'Bersihkan Semua Transaksi, Jurnal & Backdate Tanggal Bisnis' : 'Clear All Transactions, Journals & Backdate Business Date' ?>
+                                <?= $sbIsId ? 'Migrate Database, Reset Tabel & Backdate Tanggal Bisnis' : 'Database Migrate, Table Reset & Backdate Business Date' ?>
                             </h3>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-white/15 font-mono text-[11px] font-bold">
@@ -453,7 +459,54 @@
                         </span>
                     </div>
 
-                    <form method="post" action="<?= base_url('accounting/audit/reset-sandbox') ?>" class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <!-- Section 1: Database Migration (1-Click php spark migrate) -->
+                    <div class="px-5 py-4 bg-white border-b border-rose-200 flex flex-wrap items-center justify-between gap-4 text-xs">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+                                    <i class="cil-layers text-indigo-600"></i>
+                                    <?= $sbIsId ? 'Migrasi Struktur Database (Migrate)' : 'Database Schema Migration' ?>
+                                </span>
+                                <?php if ($hasPendingMig): ?>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
+                                        <?= (int) $migStat['pending_count'] ?> <?= $sbIsId ? 'Migrasi Belum Dijalankan' : 'Pending Migration(s)' ?>
+                                    </span>
+                                <?php else: ?>
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">
+                                        Up-to-Date (<?= (int) ($migStat['applied_count'] ?? 0) ?>/<?= (int) ($migStat['total'] ?? 0) ?>)
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <p class="text-[11px] text-slate-500">
+                                <?php if ($hasPendingMig): ?>
+                                    <?= $sbIsId ? 'File migrasi baru siap dijalankan:' : 'Pending migration files:' ?>
+                                    <span class="font-mono text-amber-700 font-semibold">
+                                        <?= esc(implode(', ', array_column($migStat['pending'] ?? [], 'name'))) ?>
+                                    </span>
+                                <?php elseif (! empty($migStat['error'])): ?>
+                                    <span class="text-rose-600"><?= esc($migStat['error']) ?></span>
+                                <?php else: ?>
+                                    <?= $sbIsId
+                                        ? 'Semua file migrasi database sudah diterapkan di server ini. Klik tombol di kanan jika Anda baru meng-upload migrasi baru.'
+                                        : 'All database migrations are applied. Click the button on the right after uploading new migration files.' ?>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <form method="post" action="<?= base_url('setup/system/database/migrate') ?>"
+                              onsubmit="return pmsConfirmSubmit(this, { title: '<?= $sbIsId ? 'Jalankan Migrate Database?' : 'Run Database Migrations?' ?>', text: '<?= $sbIsId ? 'Semua file migrasi baru akan dijalankan untuk membuat/memperbarui tabel. Data lama tidak akan terhapus.' : 'All pending migrations will be applied to create/update tables. Existing data will not be deleted.' ?>', icon: 'question', confirmColor: '#4f46e5', confirmText: '<?= $sbIsId ? 'Ya, Migrate Sekarang' : 'Yes, Run Migrate' ?>' })">
+                            <?= csrf_field() ?>
+                            <button type="submit"
+                                    class="px-4 py-2 rounded-xl <?= $hasPendingMig ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-900 text-white' ?> font-black text-xs inline-flex items-center gap-1.5 transition-colors">
+                                <i class="cil-data-transfer-up"></i>
+                                <?= $sbIsId ? 'Jalankan Migrate Database' : 'Run Database Migrate' ?>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Section 2: Reset Data & Backdate -->
+                    <form method="post" action="<?= base_url('accounting/audit/reset-sandbox') ?>"
+                          onsubmit="return (function(f){ const c=(f.querySelector('input[name=confirm_text]')?.value||'').trim().toUpperCase(); if(c!=='RESET'){ pmsAlert('<?= $sbIsId ? 'Konfirmasi Gagal' : 'Confirmation Required' ?>','<?= $sbIsId ? 'Harap ketik kata RESET terlebih dahulu pada kotak konfirmasi.' : 'Please type RESET in the confirmation box first.' ?>','warning'); return false; } const m=f.querySelector('input[name=reset_mode]:checked')?.value||'full'; const msg=m==='wipe_non_seeded'?'<?= $sbIsId ? 'SEMUA isi tabel non-seed akan dikosongkan dan tanggal bisnis di-backdate. Tabel Seeds & Perangkat Terdaftar tetap aman. Lanjutkan?' : 'ALL non-seeded tables will be emptied and business date backdated. Seeded tables & Registered Devices stay safe. Continue?' ?>':'<?= $sbIsId ? 'Data transaksi terpilih akan dihapus dan tanggal bisnis di-backdate. Yakin melanjutkan?' : 'Selected transactional data will be cleared and business date backdated. Continue?' ?>'; return pmsConfirmSubmit(f,{title:'<?= $sbIsId ? 'Konfirmasi Reset & Backdate' : 'Confirm Reset & Backdate' ?>',text:msg,danger:true,confirmText:'<?= $sbIsId ? 'Ya, Jalankan Reset' : 'Yes, Execute Reset' ?>'}); })(this)"
+                          class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         <?= csrf_field() ?>
                         <input type="hidden" name="return_url" value="setup/system?tab=backup">
 
@@ -482,10 +535,10 @@
 
                             <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
                                 <i class="cil-shield-alt text-emerald-600 mr-1"></i>
-                                <strong><?= $sbIsId ? 'Data Master 100% Aman:' : 'Master Data 100% Safe:' ?></strong>
+                                <strong><?= $sbIsId ? 'Tabel Seeds 100% Aman (' . (int) $seedPrev['protected_count'] . ' tabel):' : 'Seeded Tables 100% Safe (' . (int) $seedPrev['protected_count'] . ' tables):' ?></strong>
                                 <?= $sbIsId
-                                    ? 'COA, Room Rate, Breakdown, Kamar, Pajak/Service, DRR Setup, Tamu, Company, dan User tetap utuh.'
-                                    : 'COA, Room Rates, Breakdowns, Rooms, Tax/Service, DRR Setup, Guests, Companies & Users stay untouched.' ?>
+                                    ? 'Menu, Role, Permission, User, Perangkat Terdaftar, Property Settings, COA USALI, Room Types, Rooms, Room Rates, Pajak/Service, F&B Menu/Resep, HK Master, Department, dan Shift tetap utuh.'
+                                    : 'Menus, Roles, Permissions, Users, Registered Devices, Property Settings, USALI COA, Room Types, Rooms, Rates, Tax/Service, F&B Menus/Recipes, HK Masters, Departments & Shifts stay untouched.' ?>
                             </div>
                         </div>
 
@@ -507,6 +560,22 @@
                             <label id="sys-sb-revert" class="hidden flex items-center gap-2 pl-6 text-[11px] font-semibold text-slate-700 cursor-pointer">
                                 <input type="checkbox" name="revert_reservations" value="1" class="rounded border-slate-300">
                                 <span><?= $sbIsId ? 'Kembalikan reservasi ke Reserved & kamar ke VR' : 'Revert reservations to Reserved & rooms to VR' ?></span>
+                            </label>
+                            <label class="flex items-start gap-2 p-2.5 rounded-xl border-2 border-red-300 bg-red-50/50 cursor-pointer">
+                                <input type="radio" name="reset_mode" value="wipe_non_seeded"
+                                       onchange="document.getElementById('sys-sb-revert').classList.add('hidden')" class="mt-0.5 text-red-700">
+                                <div>
+                                    <div class="font-black text-red-800">
+                                        <?= $sbIsId
+                                            ? 'Hapus SEMUA Isi Tabel Kecuali Data Seeds (' . (int) $seedPrev['clear_count'] . ' tabel)'
+                                            : 'Wipe ALL Tables Except Seeded Data (' . (int) $seedPrev['clear_count'] . ' tables)' ?>
+                                    </div>
+                                    <div class="text-[10.5px] text-red-700 mt-0.5">
+                                        <?= $sbIsId
+                                            ? 'Mengosongkan seluruh tabel transaksi & operasional (FO, F&B, HK, Sales, Engineering, HRD, Accounting, Guest, Logs) — hanya menyisakan tabel bawaan Seeds & Perangkat Terdaftar.'
+                                            : 'Empties all transactional & module tables (FO, F&B, HK, Sales, Engineering, HRD, Accounting, Guests, Logs) — keeping only Seeded tables & Registered Devices.' ?>
+                                    </div>
+                                </div>
                             </label>
 
                             <div class="flex flex-wrap items-center gap-2 pt-1">

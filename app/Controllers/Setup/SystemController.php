@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Setup;
 
+use App\Controllers\Accounting\AuditController;
 use App\Controllers\BaseController;
 
 use App\Models\PmsModuleModel;
@@ -76,8 +77,10 @@ class SystemController extends BaseController
                 'user_id' => $actUserId,
             ];
         } elseif ($tab === 'backup') {
-            $data['backups'] = $this->getBackups();
-            $data['storage_used'] = array_reduce($data['backups'], fn($c, $i) => $c + $i['raw_size'], 0);
+            $data['backups']            = $this->getBackups();
+            $data['storage_used']       = array_reduce($data['backups'], fn($c, $i) => $c + $i['raw_size'], 0);
+            $data['migration_status']   = $this->getMigrationStatus();
+            $data['seed_reset_summary'] = AuditController::getNonSeededResetPreview();
         }
 
         return view('setup/system/index', $data);
@@ -230,5 +233,100 @@ class SystemController extends BaseController
         usort($backups, fn($a, $b) => strtotime($b['date']) - strtotime($a['date']));
         
         return $backups;
+    }
+
+    /**
+     * Inspect pending vs applied CodeIgniter 4 migrations.
+     */
+    protected function getMigrationStatus(): array
+    {
+        try {
+            $migrate = \Config\Services::migrations();
+            $migrate->setNamespace('App');
+            $all     = $migrate->findMigrations();
+            $history = $migrate->getHistory('default');
+
+            $appliedVersions = [];
+            $appliedClasses  = [];
+            foreach ($history as $h) {
+                $ver = is_object($h) ? ($h->version ?? '') : ($h['version'] ?? '');
+                $cls = is_object($h) ? ($h->class ?? '') : ($h['class'] ?? '');
+                if ($ver !== '') {
+                    $appliedVersions[(string) $ver] = true;
+                }
+                if ($cls !== '') {
+                    $appliedClasses[(string) $cls] = true;
+                }
+            }
+
+            $pending = [];
+            foreach ($all as $uid => $mig) {
+                $migVersion = (string) ($mig->version ?? '');
+                $migClass   = (string) ($mig->class ?? '');
+                $isApplied  = ($migVersion !== '' && isset($appliedVersions[$migVersion]))
+                    || ($migClass !== '' && isset($appliedClasses[$migClass]));
+                if (! $isApplied) {
+                    $pending[] = [
+                        'version' => $migVersion ?: (string) $uid,
+                        'name'    => basename((string) ($mig->path ?? $uid)),
+                    ];
+                }
+            }
+
+            return [
+                'total'         => count($all),
+                'applied_count' => count($all) - count($pending),
+                'pending_count' => count($pending),
+                'pending'       => $pending,
+                'error'         => null,
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'total'         => 0,
+                'applied_count' => 0,
+                'pending_count' => 0,
+                'pending'       => [],
+                'error'         => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * POST /setup/system/database/migrate (SuperAdmin only)
+     * Execute all pending CodeIgniter 4 migrations from the Settings UI.
+     */
+    public function runMigrations()
+    {
+        $isId = service('request')->getLocale() === 'id';
+
+        if (empty($this->viewData['is_superadmin'])) {
+            return redirect()->to('setup/system?tab=backup')->with('error', $isId
+                ? 'Hanya Super Administrator yang dapat menjalankan Migrate Database.'
+                : 'Only Super Administrators can run Database Migrations.');
+        }
+
+        try {
+            $before  = $this->getMigrationStatus();
+            $migrate = \Config\Services::migrations();
+            $migrate->setNamespace(null);
+            $migrate->latest();
+            $after   = $this->getMigrationStatus();
+
+            $ranCount = max(0, (int) $before['pending_count'] - (int) $after['pending_count']);
+            if ($ranCount > 0) {
+                $names = implode(', ', array_column($before['pending'], 'name'));
+                $msg   = $isId
+                    ? "Migrate Database berhasil! {$ranCount} migrasi baru dijalankan ({$names})."
+                    : "Database Migration succeeded! {$ranCount} new migration(s) applied ({$names}).";
+            } else {
+                $msg = $isId
+                    ? 'Database sudah up-to-date. Tidak ada file migrasi baru yang perlu dijalankan.'
+                    : 'Database is already up-to-date. No pending migrations to run.';
+            }
+
+            return redirect()->to('setup/system?tab=backup')->with('success', $msg);
+        } catch (\Throwable $e) {
+            return redirect()->to('setup/system?tab=backup')->with('error', ($isId ? 'Gagal menjalankan Migrate Database: ' : 'Database Migration failed: ') . $e->getMessage());
+        }
     }
 }

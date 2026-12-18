@@ -116,11 +116,12 @@ $routes->group('setup/system', function ($routes) {
     // Logs
     $routes->post('logs/clear', 'Setup\LogController::clear');
 
-    // Backup
-    $routes->post('backup/generate', 'Setup\BackupController::generate');
-    $routes->get('backup/download',  'Setup\BackupController::download');
-    $routes->post('backup/restore',  'Setup\BackupController::restore');
-    $routes->post('backup/delete',   'Setup\BackupController::delete');
+    // Backup & Database Maintenance
+    $routes->post('backup/generate',  'Setup\BackupController::generate');
+    $routes->get('backup/download',   'Setup\BackupController::download');
+    $routes->post('backup/restore',   'Setup\BackupController::restore');
+    $routes->post('backup/delete',    'Setup\BackupController::delete');
+    $routes->post('database/migrate', 'Setup\SystemController::runMigrations');
 });
 
 // Setup → Security, Device Whitelist, IP Whitelist & 2FA

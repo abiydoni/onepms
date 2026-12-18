@@ -1206,7 +1206,9 @@ $naStepDefs = [
             </button>
         </div>
 
-        <form method="post" action="<?= base_url('accounting/audit/reset-sandbox') ?>" class="p-5 space-y-4">
+        <form method="post" action="<?= base_url('accounting/audit/reset-sandbox') ?>"
+              onsubmit="return (function(f){ const c=(f.querySelector('input[name=confirm_text]')?.value||'').trim().toUpperCase(); if(c!=='RESET'){ pmsAlert('<?= $isId ? 'Konfirmasi Gagal' : 'Confirmation Required' ?>','<?= $isId ? 'Harap ketik kata RESET terlebih dahulu pada kotak konfirmasi.' : 'Please type RESET in the confirmation box first.' ?>','warning'); return false; } const m=f.querySelector('input[name=reset_mode]:checked')?.value||'full'; const msg=m==='wipe_non_seeded'?'<?= $isId ? 'SEMUA isi tabel non-seed akan dikosongkan dan tanggal bisnis di-backdate. Tabel Seeds & Perangkat Terdaftar tetap aman. Lanjutkan?' : 'ALL non-seeded tables will be emptied and business date backdated. Seeded tables & Registered Devices stay safe. Continue?' ?>':'<?= $isId ? 'Data transaksi terpilih akan dihapus dan tanggal bisnis di-backdate. Yakin melanjutkan?' : 'Selected transactional data will be cleared and business date backdated. Continue?' ?>'; return pmsConfirmSubmit(f,{title:'<?= $isId ? 'Konfirmasi Reset & Backdate' : 'Confirm Reset & Backdate' ?>',text:msg,danger:true,confirmText:'<?= $isId ? 'Ya, Jalankan Reset' : 'Yes, Execute Reset' ?>'}); })(this)"
+              class="p-5 space-y-4">
             <?= csrf_field() ?>
             <input type="hidden" name="return_url" value="accounting/audit">
 
@@ -1270,6 +1272,20 @@ $naStepDefs = [
                 <label id="sb-revert-wrap" class="hidden flex items-center gap-2 pl-7 pt-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
                     <input type="checkbox" name="revert_reservations" value="1" class="rounded border-slate-300 text-pms-primary">
                     <span><?= $isId ? 'Kembalikan status reservasi Checked-In/Checked-Out ke Reserved & kamar ke VR' : 'Also revert Checked-In/Checked-Out reservations to Reserved & rooms to VR' ?></span>
+                </label>
+
+                <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-red-300 bg-red-50/50 cursor-pointer hover:bg-red-50">
+                    <input type="radio" name="reset_mode" value="wipe_non_seeded"
+                           onchange="document.getElementById('sb-revert-wrap').classList.add('hidden')"
+                           class="mt-0.5 text-red-700 focus:ring-red-600">
+                    <div>
+                        <div class="font-black text-red-800"><?= $isId ? 'Hapus SEMUA Isi Tabel Kecuali Data Seeds (Reset Penuh Semua Modul)' : 'Wipe ALL Tables Except Seeded Data (Full Modules Reset)' ?></div>
+                        <div class="text-[11px] text-red-700 mt-0.5">
+                            <?= $isId
+                                ? 'Mengosongkan seluruh tabel transaksi & operasional (FO, F&B, HK, Sales, Engineering, HRD, Accounting, Guest, Logs) & reset kamar ke VR, sambil mempertahankan semua tabel bawaan Seeds.'
+                                : 'Empties all transactional & module tables (FO, F&B, HK, Sales, Engineering, HRD, Accounting, Guests, Logs) & resets rooms to VR while keeping all Seeded tables.' ?>
+                        </div>
+                    </div>
                 </label>
             </div>
 

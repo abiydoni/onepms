@@ -498,7 +498,7 @@ class OnePmsSeeder extends Seeder
             ['username' => 'admin',        'email' => 'admin@onepms.com',   'full_name' => 'Administrator',     'role_key' => 'superadmin'],
             ['username' => 'receptionist', 'email' => 'fo@onepms.com',      'full_name' => 'Siti Receptionist', 'role_key' => 'front_desk'],
             ['username' => 'accountant',   'email' => 'acc@onepms.com',     'full_name' => 'Budi Accountant',   'role_key' => 'accountant'],
-            ['username' => 'manager',      'email' => 'manager@onepms.com', 'full_name' => 'Agus Manager',      'role_key' => 'manager'],
+            ['username' => 'fajar',        'email' => 'fajar@onepms.com',   'full_name' => 'Fajar Fahrodin',    'role_key' => 'superadmin'],
         ];
 
         foreach ($users as $u) {
