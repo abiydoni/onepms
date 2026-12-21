@@ -1915,4 +1915,589 @@ class ReportController extends BaseController
 
         return ['FOTH', 'TRA - Others Transient', 'TRANSIENT'];
     }
+
+    // =========================================================================
+    // 5. 7 DAYS FORECAST (reports/seven-days-forecast)
+    // =========================================================================
+
+    public function sevenDaysForecast(): string
+    {
+        $todayDate = $this->resolveBusinessDate(null);
+        $rawStart  = trim((string) ($this->request->getGet('start_date') ?? ''));
+        $startDate = $rawStart !== '' ? $this->resolveBusinessDate($rawStart) : $todayDate;
+
+        $days = (int) ($this->request->getGet('days') ?? 7);
+        if (! in_array($days, [7, 14, 30], true)) {
+            $days = 7;
+        }
+        $endDate = date('Y-m-d', strtotime($startDate . ' +' . ($days - 1) . ' days'));
+
+        $dates = [];
+        for ($i = 0; $i < $days; $i++) {
+            $dates[] = date('Y-m-d', strtotime($startDate . ' +' . $i . ' days'));
+        }
+
+        $db = \Config\Database::connect();
+
+        $roomTypes = $db->table('pms_room_types')
+            ->select('id, code, name, base_price')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->orderBy('sort_order', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $rooms = $db->table('pms_rooms')
+            ->select('id, room_type_id')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->get()
+            ->getResultArray();
+
+        $totalRooms = count($rooms);
+        $roomTypeById = [];
+        $roomsByType  = [];
+        foreach ($roomTypes as $rt) {
+            $rtId = (int) $rt['id'];
+            $roomsByType[$rtId] = 0;
+        }
+        foreach ($rooms as $rm) {
+            $rmId = (int) $rm['id'];
+            $rtId = (int) $rm['room_type_id'];
+            $roomTypeById[$rmId] = $rtId;
+            $roomsByType[$rtId]  = ($roomsByType[$rtId] ?? 0) + 1;
+        }
+
+        // Active OOO / OOI blocks overlapping window
+        $blocks = $db->table('pms_room_blocks')
+            ->select('room_id, block_type, start_date, end_date')
+            ->where('deleted_at', null)
+            ->where('status !=', 'Cancelled')
+            ->where('start_date <=', $endDate)
+            ->where('end_date >=', $startDate)
+            ->get()
+            ->getResultArray();
+
+        // Active Reservations / In-House / Expected Arrivals & Departures overlapping window
+        $resRooms = $db->table('pms_reservation_rooms rr')
+            ->select('rr.id AS rr_id, rr.reservation_id, rr.room_id, rr.room_type_id, rr.adults, rr.children, rr.price_per_night, rr.status AS rr_status, r.check_in_date, r.check_out_date, r.status AS res_status, r.is_group')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id', 'inner')
+            ->where('r.deleted_at', null)
+            ->where('rr.deleted_at', null)
+            ->whereIn('r.status', ['Reserved', 'Checked-In'])
+            ->whereIn('rr.status', ['Reserved', 'Checked-In', 'Occupied'])
+            ->where('r.check_in_date <=', $endDate)
+            ->where('r.check_out_date >=', $startDate)
+            ->get()
+            ->getResultArray();
+
+        // Daily rate overrides if present
+        $dailyRateMap = [];
+        if (! empty($resRooms)) {
+            $rrIds = array_map(static fn($x) => (int) $x['rr_id'], $resRooms);
+            $drRows = $db->table('pms_reservation_daily_rates')
+                ->select('reservation_room_id, stay_date, price_per_night')
+                ->whereIn('reservation_room_id', $rrIds)
+                ->where('stay_date >=', $startDate)
+                ->where('stay_date <=', $endDate)
+                ->get()
+                ->getResultArray();
+            foreach ($drRows as $dr) {
+                $dailyRateMap[(int) $dr['reservation_room_id'] . '|' . (string) $dr['stay_date']] = (float) $dr['price_per_night'];
+            }
+        }
+
+        $forecastRows = [];
+        $summary = [
+            'total_room_nights_avail' => 0,
+            'total_salable_nights'    => 0,
+            'total_sold_nights'       => 0,
+            'total_arrivals'          => 0,
+            'total_departures'        => 0,
+            'total_revenue'           => 0.0,
+            'total_ooo'               => 0,
+            'total_ooi'               => 0,
+        ];
+
+        foreach ($dates as $d) {
+            $oooTotal = 0;
+            $ooiTotal = 0;
+            $oooByType = [];
+            $ooiByType = [];
+
+            foreach ($blocks as $b) {
+                if ((string) $b['start_date'] <= $d && (string) $b['end_date'] >= $d) {
+                    $rtId = $roomTypeById[(int) $b['room_id']] ?? 0;
+                    if ($b['block_type'] === 'OOO') {
+                        $oooTotal++;
+                        if ($rtId > 0) {
+                            $oooByType[$rtId] = ($oooByType[$rtId] ?? 0) + 1;
+                        }
+                    } else {
+                        $ooiTotal++;
+                        if ($rtId > 0) {
+                            $ooiByType[$rtId] = ($ooiByType[$rtId] ?? 0) + 1;
+                        }
+                    }
+                }
+            }
+
+            $salable = max(0, $totalRooms - $oooTotal - $ooiTotal);
+
+            $stayover   = 0;
+            $arrivals   = 0;
+            $arrPax     = 0;
+            $departures = 0;
+            $depPax     = 0;
+            $sold       = 0;
+            $checkedIn  = 0;
+            $reserved   = 0;
+            $fit        = 0;
+            $group      = 0;
+            $pax        = 0;
+            $revenue    = 0.0;
+            $soldByType = [];
+
+            foreach ($resRooms as $rr) {
+                $ci = (string) $rr['check_in_date'];
+                $co = (string) $rr['check_out_date'];
+                $rtId = (int) ($rr['room_type_id'] ?: ($roomTypeById[(int) ($rr['room_id'] ?? 0)] ?? 0));
+                $rowPax = max(1, (int) ($rr['adults'] ?? 1)) + max(0, (int) ($rr['children'] ?? 0));
+
+                if ($ci === $d) {
+                    $arrivals++;
+                    $arrPax += $rowPax;
+                }
+                if ($co === $d) {
+                    $departures++;
+                    $depPax += $rowPax;
+                }
+
+                // Occupied night: check_in_date <= d < check_out_date
+                if ($ci <= $d && $co > $d) {
+                    $sold++;
+                    $pax += $rowPax;
+                    if ($ci < $d) {
+                        $stayover++;
+                    }
+                    if ($rr['res_status'] === 'Checked-In' || in_array($rr['rr_status'], ['Checked-In', 'Occupied'], true)) {
+                        $checkedIn++;
+                    } else {
+                        $reserved++;
+                    }
+                    if (! empty($rr['is_group'])) {
+                        $group++;
+                    } else {
+                        $fit++;
+                    }
+
+                    $rateKey = (int) $rr['rr_id'] . '|' . $d;
+                    $nightly = $dailyRateMap[$rateKey] ?? (float) ($rr['price_per_night'] ?? 0);
+                    $revenue += $nightly;
+
+                    if ($rtId > 0) {
+                        $soldByType[$rtId] = ($soldByType[$rtId] ?? 0) + 1;
+                    }
+                }
+            }
+
+            $available = max(0, $salable - $sold);
+            $occPct    = $salable > 0 ? round(($sold / $salable) * 100, 1) : 0.0;
+            $adr       = $sold > 0 ? ($revenue / $sold) : 0.0;
+            $revpar    = $salable > 0 ? ($revenue / $salable) : 0.0;
+
+            $byType = [];
+            foreach ($roomTypes as $rt) {
+                $rtId   = (int) $rt['id'];
+                $rtTot  = $roomsByType[$rtId] ?? 0;
+                $rtSal  = max(0, $rtTot - ($oooByType[$rtId] ?? 0) - ($ooiByType[$rtId] ?? 0));
+                $rtSold = $soldByType[$rtId] ?? 0;
+                $byType[$rtId] = [
+                    'total'     => $rtTot,
+                    'salable'   => $rtSal,
+                    'sold'      => $rtSold,
+                    'available' => max(0, $rtSal - $rtSold),
+                ];
+            }
+
+            $forecastRows[] = [
+                'date'              => $d,
+                'day_name'          => date('D', strtotime($d)),
+                'is_weekend'        => in_array((int) date('N', strtotime($d)), [6, 7], true),
+                'is_today'          => ($d === $todayDate),
+                'total_rooms'       => $totalRooms,
+                'ooo_rooms'         => $oooTotal,
+                'ooi_rooms'         => $ooiTotal,
+                'salable_rooms'     => $salable,
+                'stayover_rooms'    => $stayover,
+                'arrivals_rooms'    => $arrivals,
+                'arrivals_pax'      => $arrPax,
+                'departures_rooms'  => $departures,
+                'departures_pax'    => $depPax,
+                'sold_rooms'        => $sold,
+                'checked_in_rooms'  => $checkedIn,
+                'reserved_rooms'    => $reserved,
+                'fit_rooms'         => $fit,
+                'group_rooms'       => $group,
+                'available_rooms'   => $available,
+                'occ_pct'           => $occPct,
+                'projected_revenue' => $revenue,
+                'adr'               => $adr,
+                'revpar'            => $revpar,
+                'inhouse_pax'       => $pax,
+                'by_type'           => $byType,
+            ];
+
+            $summary['total_room_nights_avail'] += $available;
+            $summary['total_salable_nights']    += $salable;
+            $summary['total_sold_nights']       += $sold;
+            $summary['total_arrivals']          += $arrivals;
+            $summary['total_departures']        += $departures;
+            $summary['total_revenue']           += $revenue;
+            $summary['total_ooo']               += $oooTotal;
+            $summary['total_ooi']               += $ooiTotal;
+        }
+
+        $summary['avg_occ_pct'] = $summary['total_salable_nights'] > 0
+            ? round(($summary['total_sold_nights'] / $summary['total_salable_nights']) * 100, 1)
+            : 0.0;
+        $summary['avg_adr'] = $summary['total_sold_nights'] > 0
+            ? ($summary['total_revenue'] / $summary['total_sold_nights'])
+            : 0.0;
+        $summary['avg_revpar'] = $summary['total_salable_nights'] > 0
+            ? ($summary['total_revenue'] / $summary['total_salable_nights'])
+            : 0.0;
+
+        return view('reports/seven_days_forecast', array_merge($this->viewData, [
+            'title'         => $days . ' Days Forecast',
+            'today_date'    => $todayDate,
+            'start_date'    => $startDate,
+            'end_date'      => $endDate,
+            'days'          => $days,
+            'prev_start'    => date('Y-m-d', strtotime($startDate . ' -' . $days . ' days')),
+            'next_start'    => date('Y-m-d', strtotime($startDate . ' +' . $days . ' days')),
+            'room_types'    => $roomTypes,
+            'rooms_by_type' => $roomsByType,
+            'forecast_rows' => $forecastRows,
+            'summary'       => $summary,
+        ]));
+    }
+
+    // =========================================================================
+    // 6. COMPETITOR ANALYSIS / COMPSET (reports/competitor-analysis)
+    // =========================================================================
+
+    public function competitorAnalysis(): string
+    {
+        $todayDate  = $this->resolveBusinessDate(null);
+        $rawDate    = trim((string) ($this->request->getGet('date') ?? ''));
+        $surveyDate = $rawDate !== '' ? $this->resolveBusinessDate($rawDate) : $todayDate;
+
+        $db = \Config\Database::connect();
+
+        // 1. Our Hotel Name & Live Metrics on $surveyDate
+        $hotelRow = $db->table('pms_property_settings')
+            ->select('hotel_name')
+            ->orderBy('id', 'ASC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+        $hotelName = ! empty($hotelRow['hotel_name']) ? (string) $hotelRow['hotel_name'] : 'Our Hotel (OnePMS)';
+
+        $ourTotalRooms = $db->table('pms_rooms')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->countAllResults();
+
+        $blockedToday = $db->table('pms_room_blocks')
+            ->where('deleted_at', null)
+            ->where('status !=', 'Cancelled')
+            ->where('start_date <=', $surveyDate)
+            ->where('end_date >=', $surveyDate)
+            ->countAllResults();
+
+        $ourSalable = max(0, $ourTotalRooms - $blockedToday);
+
+        $ourResRooms = $db->table('pms_reservation_rooms rr')
+            ->select('rr.id AS rr_id, rr.price_per_night')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id', 'inner')
+            ->where('r.deleted_at', null)
+            ->where('rr.deleted_at', null)
+            ->whereIn('r.status', ['Reserved', 'Checked-In', 'Checked-Out'])
+            ->whereIn('rr.status', ['Reserved', 'Checked-In', 'Occupied', 'Checked-Out'])
+            ->where('r.check_in_date <=', $surveyDate)
+            ->where('r.check_out_date >', $surveyDate)
+            ->get()
+            ->getResultArray();
+
+        $ourSold = count($ourResRooms);
+        $ourRevenue = 0.0;
+        if ($ourSold > 0) {
+            $rrIds = array_map(static fn($x) => (int) $x['rr_id'], $ourResRooms);
+            $drMap = [];
+            foreach ($db->table('pms_reservation_daily_rates')
+                ->select('reservation_room_id, price_per_night')
+                ->whereIn('reservation_room_id', $rrIds)
+                ->where('stay_date', $surveyDate)
+                ->get()->getResultArray() as $dr) {
+                $drMap[(int) $dr['reservation_room_id']] = (float) $dr['price_per_night'];
+            }
+            foreach ($ourResRooms as $rr) {
+                $ourRevenue += $drMap[(int) $rr['rr_id']] ?? (float) ($rr['price_per_night'] ?? 0);
+            }
+        }
+
+        // Our average published BAR rate from active room types
+        $avgBaseRow = $db->table('pms_room_types')
+            ->selectAvg('base_price', 'avg_base')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->get()
+            ->getRowArray();
+        $ourBarRate = (float) ($avgBaseRow['avg_base'] ?? 0);
+
+        $ourOccPct = $ourSalable > 0 ? round(($ourSold / $ourSalable) * 100, 1) : 0.0;
+        $ourAdr    = $ourSold > 0 ? ($ourRevenue / $ourSold) : $ourBarRate;
+        $ourRevpar = $ourSalable > 0 ? ($ourRevenue / $ourSalable) : 0.0;
+
+        // 2. Competitor Master List
+        $competitors = $db->table('pms_competitors')
+            ->where('deleted_at', null)
+            ->orderBy('is_active', 'DESC')
+            ->orderBy('sort_order', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        // 3. Competitor Rates on $surveyDate
+        $ratesToday = [];
+        foreach ($db->table('pms_competitor_rates')
+            ->where('survey_date', $surveyDate)
+            ->get()->getResultArray() as $r) {
+            $ratesToday[(int) $r['competitor_id']] = $r;
+        }
+
+        // 4. 7-Day Trend starting from $surveyDate
+        $trendDates = [];
+        for ($i = 0; $i < 7; $i++) {
+            $trendDates[] = date('Y-m-d', strtotime($surveyDate . ' +' . $i . ' days'));
+        }
+        $trendEnd = end($trendDates);
+
+        $trendRates = [];
+        foreach ($db->table('pms_competitor_rates')
+            ->where('survey_date >=', $surveyDate)
+            ->where('survey_date <=', $trendEnd)
+            ->get()->getResultArray() as $tr) {
+            $trendRates[(int) $tr['competitor_id']][(string) $tr['survey_date']] = $tr;
+        }
+
+        // Build CompSet rows & compute CompSet Averages + MPI / ARI / RGI
+        $compRows = [];
+        $sumOcc = 0.0;
+        $cntOcc = 0;
+        $sumBar = 0.0;
+        $cntBar = 0;
+        $sumAdr = 0.0;
+        $cntAdr = 0;
+        $sumRevpar = 0.0;
+        $cntRevpar = 0;
+
+        foreach ($competitors as $c) {
+            $cId = (int) $c['id'];
+            $rt  = $ratesToday[$cId] ?? null;
+
+            $occ    = $rt ? (float) $rt['occ_pct'] : 0.0;
+            $bar    = $rt ? (float) $rt['published_rate'] : 0.0;
+            $ota    = $rt ? (float) $rt['ota_rate'] : 0.0;
+            $corp   = $rt ? (float) $rt['corp_rate'] : 0.0;
+            $adr    = $rt ? ((float) $rt['adr'] > 0 ? (float) $rt['adr'] : $bar) : 0.0;
+            $revpar = $rt ? ((float) $rt['revpar'] > 0 ? (float) $rt['revpar'] : ($adr * ($occ / 100))) : 0.0;
+
+            if (! empty($c['is_active']) && $rt) {
+                if ($occ > 0) {
+                    $sumOcc += $occ;
+                    $cntOcc++;
+                }
+                if ($bar > 0) {
+                    $sumBar += $bar;
+                    $cntBar++;
+                }
+                if ($adr > 0) {
+                    $sumAdr += $adr;
+                    $cntAdr++;
+                }
+                if ($revpar > 0) {
+                    $sumRevpar += $revpar;
+                    $cntRevpar++;
+                }
+            }
+
+            $compRows[] = [
+                'competitor'     => $c,
+                'has_rate'       => $rt !== null,
+                'occ_pct'        => $occ,
+                'rooms_sold'     => $rt ? (int) $rt['rooms_sold'] : (int) round(((int) $c['total_rooms']) * ($occ / 100)),
+                'published_rate' => $bar,
+                'ota_rate'       => $ota,
+                'corp_rate'      => $corp,
+                'adr'            => $adr,
+                'revpar'         => $revpar,
+                'source'         => $rt['source'] ?? '-',
+                'notes'          => $rt['notes'] ?? '',
+                'rate_gap'       => $bar > 0 ? ($ourBarRate - $bar) : 0.0,
+            ];
+        }
+
+        $csOcc    = $cntOcc > 0 ? round($sumOcc / $cntOcc, 1) : 0.0;
+        $csBar    = $cntBar > 0 ? ($sumBar / $cntBar) : 0.0;
+        $csAdr    = $cntAdr > 0 ? ($sumAdr / $cntAdr) : 0.0;
+        $csRevpar = $cntRevpar > 0 ? ($sumRevpar / $cntRevpar) : 0.0;
+
+        $mpi = $csOcc > 0 ? round(($ourOccPct / $csOcc) * 100, 1) : 0.0;
+        $ari = $csAdr > 0 ? round(($ourAdr / $csAdr) * 100, 1) : 0.0;
+        $rgi = $csRevpar > 0 ? round(($ourRevpar / $csRevpar) * 100, 1) : 0.0;
+
+        return view('reports/competitor_analysis', array_merge($this->viewData, [
+            'title'        => 'Competitor Analysis',
+            'today_date'   => $todayDate,
+            'survey_date'  => $surveyDate,
+            'prev_date'    => date('Y-m-d', strtotime($surveyDate . ' -1 day')),
+            'next_date'    => date('Y-m-d', strtotime($surveyDate . ' +1 day')),
+            'hotel_name'   => $hotelName,
+            'our_metrics'  => [
+                'total_rooms' => $ourTotalRooms,
+                'salable'     => $ourSalable,
+                'sold'        => $ourSold,
+                'occ_pct'     => $ourOccPct,
+                'bar_rate'    => $ourBarRate,
+                'adr'         => $ourAdr,
+                'revpar'      => $ourRevpar,
+            ],
+            'compset_avg'  => [
+                'occ_pct'  => $csOcc,
+                'bar_rate' => $csBar,
+                'adr'      => $csAdr,
+                'revpar'   => $csRevpar,
+                'mpi'      => $mpi,
+                'ari'      => $ari,
+                'rgi'      => $rgi,
+            ],
+            'comp_rows'    => $compRows,
+            'competitors'  => $competitors,
+            'trend_dates'  => $trendDates,
+            'trend_rates'  => $trendRates,
+        ]));
+    }
+
+    public function saveCompetitor()
+    {
+        $db   = \Config\Database::connect();
+        $now  = date('Y-m-d H:i:s');
+        $id   = (int) ($this->request->getPost('id') ?? 0);
+        $name = trim((string) ($this->request->getPost('name') ?? ''));
+
+        if ($name === '') {
+            return redirect()->back()->with('error', 'Nama hotel kompetitor wajib diisi.');
+        }
+
+        $data = [
+            'name'        => $name,
+            'star_rating' => max(1, min(5, (int) ($this->request->getPost('star_rating') ?? 3))),
+            'total_rooms' => max(1, (int) ($this->request->getPost('total_rooms') ?? 50)),
+            'distance_km' => max(0, (float) ($this->request->getPost('distance_km') ?? 1.0)),
+            'location'    => trim((string) ($this->request->getPost('location') ?? '')),
+            'category'    => trim((string) ($this->request->getPost('category') ?? 'Direct')) ?: 'Direct',
+            'notes'       => trim((string) ($this->request->getPost('notes') ?? '')),
+            'is_active'   => $this->request->getPost('is_active') !== null ? (int) $this->request->getPost('is_active') : 1,
+            'updated_at'  => $now,
+        ];
+
+        if ($id > 0) {
+            $db->table('pms_competitors')->where('id', $id)->update($data);
+            $msg = 'Data kompetitor berhasil diperbarui.';
+        } else {
+            $data['created_at'] = $now;
+            $db->table('pms_competitors')->insert($data);
+            $msg = 'Kompetitor baru berhasil ditambahkan.';
+        }
+
+        $surveyDate = trim((string) ($this->request->getPost('survey_date') ?? ''));
+        $redir = 'reports/competitor-analysis' . ($surveyDate !== '' ? '?date=' . urlencode($surveyDate) : '');
+
+        return redirect()->to(base_url($redir))->with('success', $msg);
+    }
+
+    public function deleteCompetitor(int $id)
+    {
+        $db = \Config\Database::connect();
+        $db->table('pms_competitors')->where('id', $id)->update([
+            'deleted_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return redirect()->back()->with('success', 'Kompetitor dihapus.');
+    }
+
+    public function saveCompetitorRate()
+    {
+        $db           = \Config\Database::connect();
+        $now          = date('Y-m-d H:i:s');
+        $competitorId = (int) ($this->request->getPost('competitor_id') ?? 0);
+        $surveyDate   = trim((string) ($this->request->getPost('survey_date') ?? ''));
+        $surveyDate   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $surveyDate) ? $surveyDate : $this->resolveBusinessDate(null);
+
+        $comp = $db->table('pms_competitors')
+            ->where('id', $competitorId)
+            ->where('deleted_at', null)
+            ->get()
+            ->getRowArray();
+
+        if (! $comp) {
+            return redirect()->back()->with('error', 'Kompetitor tidak ditemukan.');
+        }
+
+        $occPct   = max(0, min(100, (float) ($this->request->getPost('occ_pct') ?? 0)));
+        $pubRate  = max(0, (float) ($this->request->getPost('published_rate') ?? 0));
+        $otaRate  = max(0, (float) ($this->request->getPost('ota_rate') ?? 0));
+        $corpRate = max(0, (float) ($this->request->getPost('corp_rate') ?? 0));
+        $adr      = max(0, (float) ($this->request->getPost('adr') ?? 0));
+        if ($adr <= 0 && $pubRate > 0) {
+            $adr = $pubRate;
+        }
+        $roomsSold = (int) round(((int) ($comp['total_rooms'] ?? 0)) * ($occPct / 100));
+        $revpar    = round($adr * ($occPct / 100), 2);
+
+        $payload = [
+            'competitor_id'  => $competitorId,
+            'survey_date'    => $surveyDate,
+            'occ_pct'        => $occPct,
+            'rooms_sold'     => $roomsSold,
+            'published_rate' => $pubRate,
+            'ota_rate'       => $otaRate,
+            'corp_rate'      => $corpRate,
+            'adr'            => $adr,
+            'revpar'         => $revpar,
+            'source'         => trim((string) ($this->request->getPost('source') ?? 'OTA Check')) ?: 'OTA Check',
+            'notes'          => trim((string) ($this->request->getPost('notes') ?? '')),
+            'created_by'     => (int) (session('pms_user_id') ?? 0) ?: null,
+            'updated_at'     => $now,
+        ];
+
+        $existing = $db->table('pms_competitor_rates')
+            ->where('competitor_id', $competitorId)
+            ->where('survey_date', $surveyDate)
+            ->get()
+            ->getRowArray();
+
+        if ($existing) {
+            $db->table('pms_competitor_rates')->where('id', (int) $existing['id'])->update($payload);
+        } else {
+            $payload['created_at'] = $now;
+            $db->table('pms_competitor_rates')->insert($payload);
+        }
+
+        return redirect()->to(base_url('reports/competitor-analysis?date=' . urlencode($surveyDate)))
+            ->with('success', 'Data rate & okupansi ' . $comp['name'] . ' berhasil disimpan.');
+    }
 }

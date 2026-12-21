@@ -30,6 +30,40 @@ abstract class BaseController extends Controller
         $this->viewData['authorized_routes']    = $authRoutes;
         $this->viewData['is_superadmin']        = $isSuper;
         $this->viewData['active_business_date'] = $this->getBusinessDate();
+        $this->viewData['chat_unread_total']    = $this->getChatUnreadTotal();
+    }
+
+    /**
+     * Hitung total pesan chat tim yang belum dibaca oleh user aktif (untuk SSR badge).
+     */
+    protected function getChatUnreadTotal(): int
+    {
+        $userId = (int) ($this->session->get('pms_user_id') ?? 0);
+        if ($userId <= 0) {
+            return 0;
+        }
+        try {
+            $db = \Config\Database::connect();
+            if (!$db->tableExists('pms_chat_messages') || !$db->tableExists('pms_chat_participants')) {
+                return 0;
+            }
+            $row = $db->query(
+                "SELECT COUNT(*) AS cnt
+                 FROM pms_chat_messages m
+                 JOIN pms_chat_participants cp
+                   ON cp.conversation_id = m.conversation_id
+                  AND cp.user_id = ?
+                  AND cp.deleted_at IS NULL
+                 WHERE m.deleted_at IS NULL
+                   AND m.sender_id != ?
+                   AND m.id > COALESCE(cp.last_read_message_id, 0)",
+                [$userId, $userId]
+            )->getRowArray();
+
+            return (int) ($row['cnt'] ?? 0);
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     /**

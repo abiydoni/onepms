@@ -63,6 +63,18 @@
                 </a>
             </div>
 
+            <!-- Team Chat Shortcut (Telegram-style with live unread badge) -->
+            <?php $chatUnread = (int) ($chat_unread_total ?? 0); ?>
+            <a href="<?= base_url('chat') ?>"
+               id="pms-header-chat-btn"
+               title="<?= $currentLocale == 'id' ? 'Pesan & Chat Tim' : 'Team Chat' ?>"
+               class="relative w-7 h-7 rounded-full bg-sky-50 hover:bg-[#3390ec] text-[#3390ec] hover:text-white flex items-center justify-center transition-colors flex-shrink-0">
+                <i class="fa-solid fa-paper-plane text-[11px]"></i>
+                <span id="pms-header-chat-badge"
+                      data-chat-unread-badge="1"
+                      class="<?= $chatUnread > 0 ? 'inline-flex' : 'hidden' ?> absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black items-center justify-center shadow"><?= $chatUnread > 99 ? '99+' : $chatUnread ?></span>
+            </a>
+
             <!-- User & Logout -->
             <div class="flex items-center gap-2 pl-2.5 border-l border-slate-200">
                 <div class="text-right hidden xl:block max-w-[110px]">
@@ -110,8 +122,12 @@
                     data-label="<?= esc($sub['label']) ?>"
                     data-color="<?= esc($subColor) ?>"
                     class="submenu-icon flex-shrink-0 group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/70 hover:bg-white <?= $btnActive ?>">
-                <div class="icon-box w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors <?= $boxClasses ?>">
+                <div class="icon-box relative w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors <?= $boxClasses ?>">
                     <?= pms_render_icon($sub['icon'], 'w-4 h-4', 'text-sm') ?>
+                    <?php if ($sub['key'] === 'internal_chat'): ?>
+                    <span data-chat-unread-badge="1"
+                          class="<?= $chatUnread > 0 ? 'inline-flex' : 'hidden' ?> absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black items-center justify-center shadow"><?= $chatUnread > 99 ? '99+' : $chatUnread ?></span>
+                    <?php endif; ?>
                 </div>
                 <span class="label-text text-xs font-semibold whitespace-nowrap <?= $lblClasses ?>"><?= esc($sub['label']) ?></span>
             </button>

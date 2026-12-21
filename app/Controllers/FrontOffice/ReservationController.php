@@ -1030,4 +1030,249 @@ class ReservationController extends BaseController
 
         return redirect()->to($redirectUrl)->with($ok ? 'success' : 'error', $message);
     }
+
+    /**
+     * GET /front-office/room-inventory
+     * Matriks ketersediaan kamar per tipe kamar & tape chart kamar per tanggal.
+     */
+    public function roomInventory()
+    {
+        $todayDate = $this->getBusinessDate();
+        $rawStart  = trim((string) ($this->request->getGet('start_date') ?? ''));
+        $startDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawStart) ? $rawStart : $todayDate;
+
+        $days = (int) ($this->request->getGet('days') ?? 14);
+        if (! in_array($days, [7, 14, 30], true)) {
+            $days = 14;
+        }
+        $endDate      = date('Y-m-d', strtotime($startDate . ' +' . ($days - 1) . ' days'));
+        $filterTypeId = (int) ($this->request->getGet('room_type_id') ?? 0);
+
+        $dates = [];
+        for ($i = 0; $i < $days; $i++) {
+            $dates[] = date('Y-m-d', strtotime($startDate . ' +' . $i . ' days'));
+        }
+
+        $db = \Config\Database::connect();
+
+        $allRoomTypes = $db->table('pms_room_types')
+            ->select('id, code, name, base_price')
+            ->where('deleted_at', null)
+            ->where('is_active', 1)
+            ->orderBy('sort_order', 'ASC')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $roomTypes = $filterTypeId > 0
+            ? array_values(array_filter($allRoomTypes, static fn($rt) => (int) $rt['id'] === $filterTypeId))
+            : $allRoomTypes;
+
+        $rooms = $db->table('pms_rooms r')
+            ->select('r.id, r.room_number, r.room_type_id, r.floor, rs.code AS hk_code, rs.name AS hk_name, rs.color AS hk_color')
+            ->join('pms_room_statuses rs', 'rs.id = r.status_id', 'left')
+            ->where('r.deleted_at', null)
+            ->where('r.is_active', 1)
+            ->orderBy('r.room_number', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $roomTypeMap = [];
+        $roomsByType = [];
+        foreach ($allRoomTypes as $rt) {
+            $roomsByType[(int) $rt['id']] = [];
+        }
+        foreach ($rooms as $rm) {
+            $rmId = (int) $rm['id'];
+            $rtId = (int) $rm['room_type_id'];
+            $roomTypeMap[$rmId] = $rtId;
+            $roomsByType[$rtId][] = $rm;
+        }
+
+        $blocks = $db->table('pms_room_blocks b')
+            ->select('b.room_id, b.block_type, b.start_date, b.end_date, b.reason, rm.room_number, rm.room_type_id')
+            ->join('pms_rooms rm', 'rm.id = b.room_id', 'left')
+            ->where('b.deleted_at', null)
+            ->where('b.status !=', 'Cancelled')
+            ->where('b.start_date <=', $endDate)
+            ->where('b.end_date >=', $startDate)
+            ->get()
+            ->getResultArray();
+
+        $resRooms = $db->table('pms_reservation_rooms rr')
+            ->select('rr.id AS rr_id, rr.reservation_id, rr.room_id, rr.room_type_id, rr.guest_names, rr.status AS rr_status, r.booking_code, r.check_in_date, r.check_out_date, r.status AS res_status, r.is_group, r.group_name, g.first_name, g.last_name, rm.room_number')
+            ->join('pms_reservations r', 'r.id = rr.reservation_id', 'inner')
+            ->join('pms_guests g', 'g.id = r.guest_id', 'left')
+            ->join('pms_rooms rm', 'rm.id = rr.room_id', 'left')
+            ->where('r.deleted_at', null)
+            ->where('rr.deleted_at', null)
+            ->whereIn('r.status', ['Reserved', 'Checked-In'])
+            ->whereIn('rr.status', ['Reserved', 'Checked-In', 'Occupied'])
+            ->where('r.check_in_date <=', $endDate)
+            ->where('r.check_out_date >', $startDate)
+            ->get()
+            ->getResultArray();
+
+        $matrix      = [];
+        $dailyTotals = [];
+        $cellDetails = [];
+
+        foreach ($dates as $d) {
+            $dailyTotals[$d] = [
+                'total'     => 0,
+                'ooo'       => 0,
+                'ooi'       => 0,
+                'salable'   => 0,
+                'sold'      => 0,
+                'available' => 0,
+                'occ_pct'   => 0.0,
+            ];
+        }
+
+        foreach ($roomTypes as $rt) {
+            $rtId     = (int) $rt['id'];
+            $rtRooms  = $roomsByType[$rtId] ?? [];
+            $totCount = count($rtRooms);
+            $matrix[$rtId] = [];
+
+            foreach ($dates as $d) {
+                $oooCount = 0;
+                $ooiCount = 0;
+                $blockedList = [];
+
+                foreach ($blocks as $b) {
+                    $bRtId = (int) ($b['room_type_id'] ?: ($roomTypeMap[(int) $b['room_id']] ?? 0));
+                    if ($bRtId === $rtId && (string) $b['start_date'] <= $d && (string) $b['end_date'] >= $d) {
+                        if ($b['block_type'] === 'OOO') {
+                            $oooCount++;
+                        } else {
+                            $ooiCount++;
+                        }
+                        $blockedList[] = [
+                            'room_number' => (string) ($b['room_number'] ?? '-'),
+                            'block_type'  => (string) $b['block_type'],
+                            'reason'      => (string) ($b['reason'] ?? ''),
+                        ];
+                    }
+                }
+
+                $soldCount = 0;
+                $occupiedList = [];
+                $assignedRoomIds = [];
+
+                foreach ($resRooms as $rr) {
+                    $rrRtId = (int) ($rr['room_type_id'] ?: ($roomTypeMap[(int) ($rr['room_id'] ?? 0)] ?? 0));
+                    if ($rrRtId === $rtId && (string) $rr['check_in_date'] <= $d && (string) $rr['check_out_date'] > $d) {
+                        $soldCount++;
+                        $guestLabel = trim((string) ($rr['guest_names'] ?: trim(($rr['first_name'] ?? '') . ' ' . ($rr['last_name'] ?? ''))));
+                        if (! empty($rr['room_id'])) {
+                            $assignedRoomIds[(int) $rr['room_id']] = true;
+                        }
+                        $occupiedList[] = [
+                            'booking_code' => (string) $rr['booking_code'],
+                            'room_number'  => (string) ($rr['room_number'] ?: 'Unassigned'),
+                            'guest_name'   => $guestLabel !== '' ? $guestLabel : '-',
+                            'status'       => (string) $rr['res_status'],
+                            'check_in'     => (string) $rr['check_in_date'],
+                            'check_out'    => (string) $rr['check_out_date'],
+                            'is_group'     => ! empty($rr['is_group']),
+                        ];
+                    }
+                }
+
+                $salable   = max(0, $totCount - $oooCount - $ooiCount);
+                $available = $salable - $soldCount;
+                $occPct    = $salable > 0 ? round(($soldCount / $salable) * 100, 1) : 0.0;
+
+                $matrix[$rtId][$d] = [
+                    'total'     => $totCount,
+                    'ooo'       => $oooCount,
+                    'ooi'       => $ooiCount,
+                    'salable'   => $salable,
+                    'sold'      => $soldCount,
+                    'available' => $available,
+                    'occ_pct'   => $occPct,
+                ];
+
+                $cellDetails[$rtId . '|' . $d] = [
+                    'room_type' => (string) $rt['name'],
+                    'date'      => $d,
+                    'total'     => $totCount,
+                    'salable'   => $salable,
+                    'sold'      => $soldCount,
+                    'available' => $available,
+                    'occupied'  => $occupiedList,
+                    'blocked'   => $blockedList,
+                ];
+
+                $dailyTotals[$d]['total']     += $totCount;
+                $dailyTotals[$d]['ooo']       += $oooCount;
+                $dailyTotals[$d]['ooi']       += $ooiCount;
+                $dailyTotals[$d]['salable']   += $salable;
+                $dailyTotals[$d]['sold']      += $soldCount;
+                $dailyTotals[$d]['available'] += $available;
+            }
+        }
+
+        foreach ($dates as $d) {
+            $sal = $dailyTotals[$d]['salable'];
+            $dailyTotals[$d]['occ_pct'] = $sal > 0 ? round(($dailyTotals[$d]['sold'] / $sal) * 100, 1) : 0.0;
+        }
+
+        // Room-by-Room Tape Chart data
+        $roomOccupancyMap = [];
+        foreach ($resRooms as $rr) {
+            $rmId = (int) ($rr['room_id'] ?? 0);
+            if ($rmId <= 0) {
+                continue;
+            }
+            $guestLabel = trim((string) ($rr['guest_names'] ?: trim(($rr['first_name'] ?? '') . ' ' . ($rr['last_name'] ?? ''))));
+            foreach ($dates as $d) {
+                if ((string) $rr['check_in_date'] <= $d && (string) $rr['check_out_date'] > $d) {
+                    $roomOccupancyMap[$rmId][$d] = [
+                        'type'         => ($rr['res_status'] === 'Checked-In' || in_array($rr['rr_status'], ['Checked-In', 'Occupied'], true)) ? 'INHOUSE' : 'RESERVED',
+                        'booking_code' => (string) $rr['booking_code'],
+                        'guest_name'   => $guestLabel !== '' ? $guestLabel : '-',
+                        'check_in'     => (string) $rr['check_in_date'],
+                        'check_out'    => (string) $rr['check_out_date'],
+                    ];
+                }
+            }
+        }
+
+        foreach ($blocks as $b) {
+            $rmId = (int) ($b['room_id'] ?? 0);
+            if ($rmId <= 0) {
+                continue;
+            }
+            foreach ($dates as $d) {
+                if ((string) $b['start_date'] <= $d && (string) $b['end_date'] >= $d && ! isset($roomOccupancyMap[$rmId][$d])) {
+                    $roomOccupancyMap[$rmId][$d] = [
+                        'type'   => (string) $b['block_type'],
+                        'reason' => (string) ($b['reason'] ?? ''),
+                    ];
+                }
+            }
+        }
+
+        return view('front_office/room_inventory', array_merge($this->viewData, [
+            'title'            => 'Room Inventory',
+            'today_date'       => $todayDate,
+            'start_date'       => $startDate,
+            'end_date'         => $endDate,
+            'days'             => $days,
+            'prev_start'       => date('Y-m-d', strtotime($startDate . ' -' . $days . ' days')),
+            'next_start'       => date('Y-m-d', strtotime($startDate . ' +' . $days . ' days')),
+            'dates'            => $dates,
+            'all_room_types'   => $allRoomTypes,
+            'room_types'       => $roomTypes,
+            'rooms_by_type'    => $roomsByType,
+            'filter_type_id'   => $filterTypeId,
+            'matrix'           => $matrix,
+            'daily_totals'     => $dailyTotals,
+            'cell_details'     => $cellDetails,
+            'room_occ_map'     => $roomOccupancyMap,
+            'today_summary'    => $dailyTotals[$startDate] ?? ['total' => 0, 'ooo' => 0, 'ooi' => 0, 'salable' => 0, 'sold' => 0, 'available' => 0, 'occ_pct' => 0],
+        ]));
+    }
 }

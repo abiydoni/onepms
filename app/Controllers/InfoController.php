@@ -567,4 +567,258 @@ class InfoController extends BaseController
 
         return redirect()->back()->with('success', pms_t('Informasi aplikasi & lisensi berhasil diperbarui.', 'Application & license info updated successfully.'));
     }
+
+    // =========================================================================
+    // FEEDBACK, COMPLAINT & FEATURE SUGGESTION TICKETS (pms_info_tickets)
+    // =========================================================================
+    public function tickets()
+    {
+        $db       = \Config\Database::connect();
+        $type     = strtoupper(trim((string) $this->request->getGet('type')));
+        $status   = strtoupper(trim((string) $this->request->getGet('status')));
+        $priority = strtoupper(trim((string) $this->request->getGet('priority')));
+        $q        = trim((string) $this->request->getGet('q'));
+        $mine     = (string) $this->request->getGet('mine') === '1';
+        $userId   = (int) (session('pms_user_id') ?? 0);
+
+        $allTickets = $db->tableExists('pms_info_tickets')
+            ? $db->table('pms_info_tickets')->where('deleted_at', null)
+                ->orderBy('id', 'DESC')->get()->getResultArray()
+            : [];
+
+        $kpi = [
+            'total'       => count($allTickets),
+            'open'        => 0,
+            'in_progress' => 0,
+            'resolved'    => 0,
+            'complaints'  => 0,
+            'suggestions' => 0,
+        ];
+        foreach ($allTickets as $tk) {
+            $st = strtoupper((string) ($tk['status'] ?? 'OPEN'));
+            $tp = strtoupper((string) ($tk['type'] ?? 'SUGGESTION'));
+            if ($st === 'OPEN') {
+                $kpi['open']++;
+            } elseif (in_array($st, ['IN_REVIEW', 'IN_PROGRESS'], true)) {
+                $kpi['in_progress']++;
+            } elseif (in_array($st, ['RESOLVED', 'CLOSED'], true)) {
+                $kpi['resolved']++;
+            }
+            if (in_array($tp, ['COMPLAINT', 'BUG'], true)) {
+                $kpi['complaints']++;
+            } else {
+                $kpi['suggestions']++;
+            }
+        }
+
+        $filtered = array_values(array_filter($allTickets, static function ($tk) use ($type, $status, $priority, $q, $mine, $userId) {
+            if ($type !== '' && $type !== 'ALL') {
+                if ($type === 'COMPLAINT_GROUP') {
+                    if (! in_array(strtoupper((string) $tk['type']), ['COMPLAINT', 'BUG'], true)) return false;
+                } elseif ($type === 'SUGGESTION_GROUP') {
+                    if (! in_array(strtoupper((string) $tk['type']), ['SUGGESTION', 'FEATURE'], true)) return false;
+                } elseif (strtoupper((string) $tk['type']) !== $type) {
+                    return false;
+                }
+            }
+            if ($status !== '' && $status !== 'ALL' && strtoupper((string) $tk['status']) !== $status) {
+                return false;
+            }
+            if ($priority !== '' && $priority !== 'ALL' && strtoupper((string) $tk['priority']) !== $priority) {
+                return false;
+            }
+            if ($mine && $userId > 0 && (int) ($tk['submitted_by'] ?? 0) !== $userId) {
+                return false;
+            }
+            if ($q !== '') {
+                $hay = strtolower(
+                    ($tk['ticket_number'] ?? '') . ' ' . ($tk['subject'] ?? '') . ' '
+                    . ($tk['description'] ?? '') . ' ' . ($tk['category'] ?? '') . ' '
+                    . ($tk['submitted_by_name'] ?? '') . ' ' . ($tk['affected_page'] ?? '')
+                );
+                if (! str_contains($hay, strtolower($q))) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+
+        // Attach comments grouped by ticket_id
+        $commentsByTicket = [];
+        if ($db->tableExists('pms_info_ticket_comments') && ! empty($filtered)) {
+            $ids  = array_map(static fn ($r) => (int) $r['id'], $filtered);
+            $rows = $db->table('pms_info_ticket_comments')
+                ->whereIn('ticket_id', $ids)
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+            foreach ($rows as $c) {
+                $commentsByTicket[(int) $c['ticket_id']][] = $c;
+            }
+        }
+        foreach ($filtered as &$tk) {
+            $tk['comments'] = $commentsByTicket[(int) $tk['id']] ?? [];
+        }
+        unset($tk);
+
+        return view('info/tickets', array_merge($this->viewData, [
+            'title'   => pms_t('Tiket Komplain & Usulan', 'Complaint & Suggestion Tickets'),
+            'tickets' => $filtered,
+            'kpi'     => $kpi,
+            'filters' => [
+                'type'     => $type ?: 'ALL',
+                'status'   => $status ?: 'ALL',
+                'priority' => $priority ?: 'ALL',
+                'q'        => $q,
+                'mine'     => $mine,
+            ],
+        ]));
+    }
+
+    public function storeTicket()
+    {
+        $type     = strtoupper(trim((string) $this->request->getPost('type')));
+        $category = trim((string) $this->request->getPost('category')) ?: 'General';
+        $priority = strtoupper(trim((string) $this->request->getPost('priority')));
+        $subject  = trim((string) $this->request->getPost('subject'));
+        $desc     = trim((string) $this->request->getPost('description'));
+        $page     = trim((string) $this->request->getPost('affected_page')) ?: null;
+
+        if (! in_array($type, ['COMPLAINT', 'BUG', 'SUGGESTION', 'FEATURE'], true)) {
+            $type = 'SUGGESTION';
+        }
+        if (! in_array($priority, ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], true)) {
+            $priority = 'MEDIUM';
+        }
+        if ($subject === '' || $desc === '') {
+            return redirect()->back()->withInput()->with('error', pms_t(
+                'Judul dan deskripsi komplain/usulan wajib diisi.',
+                'Subject and description are required.'
+            ));
+        }
+
+        $db     = \Config\Database::connect();
+        $now    = date('Y-m-d H:i:s');
+        $prefix = 'TKT-' . date('Ym') . '-';
+        $count  = (int) $db->table('pms_info_tickets')
+            ->like('ticket_number', $prefix, 'after')
+            ->countAllResults();
+        $ticketNo = $prefix . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        while ($db->table('pms_info_tickets')->where('ticket_number', $ticketNo)->countAllResults() > 0) {
+            $count++;
+            $ticketNo = $prefix . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        }
+
+        $db->table('pms_info_tickets')->insert([
+            'ticket_number'     => $ticketNo,
+            'type'              => $type,
+            'category'          => $category,
+            'priority'          => $priority,
+            'subject'           => $subject,
+            'description'       => $desc,
+            'affected_page'     => $page,
+            'status'            => 'OPEN',
+            'submitted_by'      => session('pms_user_id') ? (int) session('pms_user_id') : null,
+            'submitted_by_name' => (string) (session('pms_user_name') ?? 'User'),
+            'submitted_by_role' => (string) (session('pms_user_role') ?? ''),
+            'created_at'        => $now,
+            'updated_at'        => $now,
+        ]);
+
+        return redirect()->to('info/tickets')->with('success', pms_t(
+            "Tiket {$ticketNo} berhasil dikirim. Terima kasih atas masukan Anda!",
+            "Ticket {$ticketNo} submitted successfully. Thank you for your feedback!"
+        ));
+    }
+
+    public function commentTicket(int $id)
+    {
+        $db     = \Config\Database::connect();
+        $ticket = $db->table('pms_info_tickets')->where('id', $id)->where('deleted_at', null)->get()->getRowArray();
+        if (! $ticket) {
+            return redirect()->to('info/tickets')->with('error', pms_t('Tiket tidak ditemukan.', 'Ticket not found.'));
+        }
+
+        $msg = trim((string) $this->request->getPost('message'));
+        if ($msg === '') {
+            return redirect()->back()->with('error', pms_t('Pesan balasan tidak boleh kosong.', 'Reply message cannot be empty.'));
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $db->table('pms_info_ticket_comments')->insert([
+            'ticket_id'      => $id,
+            'user_id'        => session('pms_user_id') ? (int) session('pms_user_id') : null,
+            'author_name'    => (string) (session('pms_user_name') ?? 'User'),
+            'author_role'    => (string) (session('pms_user_role') ?? ''),
+            'is_admin_reply' => ! empty($this->viewData['is_superadmin']) ? 1 : 0,
+            'message'        => $msg,
+            'created_at'     => $now,
+        ]);
+
+        $db->table('pms_info_tickets')->where('id', $id)->update(['updated_at' => $now]);
+
+        return redirect()->to('info/tickets?open=' . $id)->with('success', pms_t(
+            'Komentar berhasil ditambahkan.',
+            'Comment posted.'
+        ));
+    }
+
+    public function updateTicketStatus(int $id)
+    {
+        if ($deny = $this->requireSuperAdmin()) return $deny;
+
+        $db     = \Config\Database::connect();
+        $ticket = $db->table('pms_info_tickets')->where('id', $id)->where('deleted_at', null)->get()->getRowArray();
+        if (! $ticket) {
+            return redirect()->to('info/tickets')->with('error', pms_t('Tiket tidak ditemukan.', 'Ticket not found.'));
+        }
+
+        $status   = strtoupper(trim((string) $this->request->getPost('status')));
+        $response = trim((string) $this->request->getPost('admin_response'));
+        if (! in_array($status, ['OPEN', 'IN_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REJECTED'], true)) {
+            $status = 'IN_REVIEW';
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $upd = [
+            'status'         => $status,
+            'admin_response' => $response !== '' ? $response : ($ticket['admin_response'] ?? null),
+            'updated_at'     => $now,
+        ];
+        if (in_array($status, ['RESOLVED', 'CLOSED'], true) && empty($ticket['resolved_at'])) {
+            $upd['resolved_at'] = $now;
+        } elseif (! in_array($status, ['RESOLVED', 'CLOSED'], true)) {
+            $upd['resolved_at'] = null;
+        }
+
+        $db->table('pms_info_tickets')->where('id', $id)->update($upd);
+
+        return redirect()->to('info/tickets?open=' . $id)->with('success', pms_t(
+            'Status tiket berhasil diperbarui.',
+            'Ticket status updated.'
+        ));
+    }
+
+    public function deleteTicket(int $id)
+    {
+        $db     = \Config\Database::connect();
+        $ticket = $db->table('pms_info_tickets')->where('id', $id)->where('deleted_at', null)->get()->getRowArray();
+        if (! $ticket) {
+            return redirect()->to('info/tickets')->with('error', pms_t('Tiket tidak ditemukan.', 'Ticket not found.'));
+        }
+
+        $isSuper  = ! empty($this->viewData['is_superadmin']);
+        $isOwner  = (int) ($ticket['submitted_by'] ?? 0) === (int) (session('pms_user_id') ?? -1);
+        $isOpen   = strtoupper((string) ($ticket['status'] ?? '')) === 'OPEN';
+
+        if (! $isSuper && ! ($isOwner && $isOpen)) {
+            return redirect()->back()->with('error', pms_t(
+                'Hanya SuperAdmin atau pembuat tiket (saat status masih OPEN) yang dapat menghapus tiket.',
+                'Only SuperAdmin or the ticket creator (while status is OPEN) can delete this ticket.'
+            ));
+        }
+
+        $db->table('pms_info_tickets')->where('id', $id)->update(['deleted_at' => date('Y-m-d H:i:s')]);
+
+        return redirect()->to('info/tickets')->with('success', pms_t('Tiket berhasil dihapus.', 'Ticket deleted.'));
+    }
 }

@@ -404,11 +404,63 @@ $footerBizDate = ! empty($active_business_date)
     });
 
     // Initialize
+    let pmsLastChatUnread = <?= (int) ($chat_unread_total ?? 0) ?>;
+
+    function pmsEnsureSidebarChatBadges() {
+        document.querySelectorAll('#sidebar-nav a[href$="/chat"], #sidebar-nav a[href*="/chat?"]').forEach(link => {
+            if (!link.querySelector('[data-chat-unread-badge]')) {
+                const badge = document.createElement('span');
+                badge.setAttribute('data-chat-unread-badge', '1');
+                badge.className = 'hidden ml-auto min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black items-center justify-center shadow-sm flex-shrink-0';
+                badge.textContent = '0';
+                link.appendChild(badge);
+            }
+        });
+    }
+
+    window.tgSyncHeaderUnreadBadge = function(cnt) {
+        const n = Math.max(0, parseInt(cnt || 0, 10) || 0);
+        pmsLastChatUnread = n;
+        pmsEnsureSidebarChatBadges();
+        document.querySelectorAll('[data-chat-unread-badge]').forEach(badge => {
+            if (n > 0) {
+                badge.textContent = n > 99 ? '99+' : String(n);
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
+            } else {
+                badge.textContent = '0';
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+        });
+    };
+
+    async function pmsPollChatUnread() {
+        try {
+            const resp = await fetch('<?= base_url('chat/unread-total') ?>', { cache: 'no-store' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            window.tgSyncHeaderUnreadBadge(data.total_unread || 0);
+        } catch (e) {}
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         if (typeof window.pmsInitSearchSelects === 'function') {
             window.pmsInitSearchSelects(document);
         }
+        window.tgSyncHeaderUnreadBadge(pmsLastChatUnread);
+        pmsPollChatUnread();
+        setInterval(() => {
+            if (!document.hidden && !document.getElementById('tg-app')) {
+                pmsPollChatUnread();
+            }
+        }, 4000);
         console.log('OnePMS Ready');
+    });
+
+    document.addEventListener('pms:pageload', () => {
+        window.tgSyncHeaderUnreadBadge(pmsLastChatUnread);
+        pmsPollChatUnread();
     });
 
     /**

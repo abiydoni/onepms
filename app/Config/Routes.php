@@ -188,6 +188,8 @@ $routes->group('front-office', function ($routes) {
     $routes->post('guest/toggle-blacklist/(:num)','FrontOffice\GuestController::toggleBlacklist/$1');
     $routes->post('guest/delete/(:num)',          'FrontOffice\GuestController::delete/$1');
     $routes->get('reservation', 'FrontOffice\ReservationController::index');
+    $routes->get('room-inventory', 'FrontOffice\ReservationController::roomInventory');
+    $routes->get('seven-days-forecast', 'Reports\ReportController::sevenDaysForecast');
     $routes->get('reservation/create', 'FrontOffice\ReservationController::create');
     $routes->get('reservation/(:num)', 'FrontOffice\ReservationController::show/$1');
     $routes->post('reservation/store', 'FrontOffice\ReservationController::store');
@@ -600,6 +602,11 @@ $routes->group('reports', function ($routes) {
     $routes->post('manager-daily/test-formula',        'Reports\ReportController::testDrrFormulaAjax');
     $routes->get('room-statistics',                    'Reports\ReportController::roomStatistics');
     $routes->get('segment-production',                 'Reports\ReportController::segmentProduction');
+    $routes->get('seven-days-forecast',                'Reports\ReportController::sevenDaysForecast');
+    $routes->get('competitor-analysis',                'Reports\ReportController::competitorAnalysis');
+    $routes->post('competitor-analysis/save-competitor',        'Reports\ReportController::saveCompetitor');
+    $routes->post('competitor-analysis/delete-competitor/(:num)', 'Reports\ReportController::deleteCompetitor/$1');
+    $routes->post('competitor-analysis/save-rate',              'Reports\ReportController::saveCompetitorRate');
 });
 
 // ---------------------------------------------------------------
@@ -873,6 +880,32 @@ $routes->group('info', function ($routes) {
 
     $routes->get('license', 'InfoController::license');
     $routes->post('license/save', 'InfoController::saveLicense');
+
+    $routes->get('tickets', 'InfoController::tickets');
+    $routes->post('tickets/store', 'InfoController::storeTicket');
+    $routes->post('tickets/(:num)/comment', 'InfoController::commentTicket/$1');
+    $routes->post('tickets/(:num)/status', 'InfoController::updateTicketStatus/$1');
+    $routes->post('tickets/(:num)/delete', 'InfoController::deleteTicket/$1');
+});
+
+// ---------------------------------------------------------------
+// Team Chat Application (Telegram-Style Internal Messaging)
+// ---------------------------------------------------------------
+$routes->group('chat', function ($routes) {
+    $routes->get('/', 'ChatController::index');
+    $routes->get('users', 'ChatController::users');
+    $routes->get('conversations', 'ChatController::conversations');
+    $routes->post('direct', 'ChatController::startDirect');
+    $routes->post('group', 'ChatController::createGroup');
+    $routes->post('group/(:num)/members', 'ChatController::updateGroupMembers/$1');
+    $routes->get('messages/(:num)', 'ChatController::messages/$1');
+    $routes->post('send', 'ChatController::send');
+    $routes->post('message/(:num)/edit', 'ChatController::editMessage/$1');
+    $routes->post('message/(:num)/delete', 'ChatController::deleteMessage/$1');
+    $routes->post('message/(:num)/react', 'ChatController::toggleReaction/$1');
+    $routes->post('read/(:num)', 'ChatController::markRead/$1');
+    $routes->get('file/(:num)', 'ChatController::downloadAttachment/$1');
+    $routes->get('unread-total', 'ChatController::unreadTotal');
 });
 
 // --- Dynamic Fallback for Registered Hotel PMS Menu Items ---

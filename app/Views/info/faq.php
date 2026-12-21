@@ -103,6 +103,10 @@ $supportPhone = ($license['support_phone'] ?? '') ?: ($company['phone'] ?? '-');
                 </div>
             </div>
             <div class="pt-2 space-y-2">
+                <a href="<?= base_url('info/tickets') ?>" class="w-full py-2 px-3 rounded-lg bg-pms-primary text-white hover:opacity-90 font-bold flex items-center justify-between">
+                    <span><i class="cil-comment-square mr-1.5"></i><?= esc(pms_t('Kirim Komplain / Usulan Tiket', 'Submit Feedback / Ticket')) ?></span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
                 <a href="<?= base_url('info/system-status') ?>" class="w-full py-2 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold flex items-center justify-between">
                     <span><i class="cil-check-circle mr-1.5"></i><?= esc(pms_t('Cek Kesehatan Sistem', 'Check System Health')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
