@@ -36,6 +36,7 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'pms_auth'      => \App\Filters\PmsAuthFilter::class,
         'localization'  => \App\Filters\Localization::class,
+        'internal_api'  => \App\Filters\InternalApiFilter::class,
     ];
 
     /**

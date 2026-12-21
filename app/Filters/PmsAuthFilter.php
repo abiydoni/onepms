@@ -60,6 +60,11 @@ class PmsAuthFilter implements FilterInterface
             }
         }
 
+        // 0c. Internal SuperAdmin API uses its own X-Internal-Api-Key filter (stateless, no browser session)
+        if (str_starts_with($cleanUri, 'internal/super-admin/')) {
+            return;
+        }
+
         // 1. Halaman publik yang boleh diakses tanpa login
         $excludedRoutes = ['', 'login-as-admin', 'logout', 'home/setLang', 'login/auth', 'login/2fa', 'login/2fa/verify', 'security/device-pending'];
         if (in_array($cleanUri, $excludedRoutes, true) || str_starts_with($cleanUri, 'home/setLang/')) {

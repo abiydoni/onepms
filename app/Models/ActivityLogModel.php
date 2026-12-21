@@ -80,6 +80,19 @@ class ActivityLogModel extends Model
 
             try {
                 $request = service('request');
+                if ($request && method_exists($request, 'getUri')) {
+                    $path = trim(str_replace('index.php', '', $request->getUri()->getPath()), '/');
+                    if ($userId === null && str_starts_with($path, 'internal/super-admin/')) {
+                        $hdrUid  = (int) $request->getHeaderLine('X-SuperAdmin-User-Id');
+                        $hdrName = trim((string) $request->getHeaderLine('X-SuperAdmin-User-Name'));
+                        if ($hdrUid > 0) {
+                            $userId = $hdrUid;
+                        }
+                        if ($hdrName !== '') {
+                            $username = $hdrName;
+                        }
+                    }
+                }
                 if ($request && method_exists($request, 'getIPAddress')) {
                     $ip = substr((string) $request->getIPAddress(), 0, 45);
                     if (method_exists($request, 'getUserAgent')) {

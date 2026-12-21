@@ -13,6 +13,47 @@ $routes->get('login/2fa', 'LoginController::twoFaForm');
 $routes->post('login/2fa/verify', 'LoginController::verifyTwoFa');
 $routes->get('security/device-pending', 'LoginController::devicePending');
 $routes->get('home/setLang/(:segment)', 'Home::setLang/$1');
+$routes->get('health', 'HealthController::index');
+
+// ---------------------------------------------------------------
+// Internal API for Standalone Super Admin Deployment
+// (Protected by InternalApiFilter via X-Internal-Api-Key)
+// ---------------------------------------------------------------
+$routes->group('internal/super-admin', ['filter' => 'internal_api'], function ($routes) {
+    $routes->post('auth/login', 'Internal\SuperAdminApiController::authLogin');
+    $routes->get('counters', 'Internal\SuperAdminApiController::counters');
+    $routes->get('dashboard', 'Internal\SuperAdminApiController::dashboard');
+
+    // Properties / Multi-Tenant Management
+    $routes->get('properties', 'Internal\SuperAdminApiController::propertiesIndex');
+    $routes->post('properties/store', 'Internal\SuperAdminApiController::propertiesStore');
+    $routes->post('properties/update/(:num)', 'Internal\SuperAdminApiController::propertiesUpdate/$1');
+    $routes->post('properties/toggle/(:num)', 'Internal\SuperAdminApiController::propertiesToggle/$1');
+    $routes->post('properties/delete/(:num)', 'Internal\SuperAdminApiController::propertiesDelete/$1');
+
+    // Subscriptions, Plans, Invoices & Payment Gateways
+    $routes->get('subscriptions', 'Internal\SuperAdminApiController::subscriptionsIndex');
+    $routes->post('subscriptions/plan/update/(:num)', 'Internal\SuperAdminApiController::subscriptionsUpdatePlan/$1');
+    $routes->post('subscriptions/invoice/store', 'Internal\SuperAdminApiController::subscriptionsStoreInvoice');
+    $routes->post('subscriptions/invoice/pay/(:num)', 'Internal\SuperAdminApiController::subscriptionsMarkPaid/$1');
+    $routes->post('subscriptions/gateway/save/(:num)', 'Internal\SuperAdminApiController::subscriptionsSaveGateway/$1');
+
+    // Tenant Feature Access
+    $routes->get('access', 'Internal\SuperAdminApiController::accessIndex');
+    $routes->post('access/save', 'Internal\SuperAdminApiController::accessSave');
+
+    // Integrations
+    $routes->get('integrations', 'Internal\SuperAdminApiController::integrationsIndex');
+    $routes->post('integrations/store', 'Internal\SuperAdminApiController::integrationsStore');
+    $routes->post('integrations/sync/(:num)', 'Internal\SuperAdminApiController::integrationsSync/$1');
+    $routes->post('integrations/toggle/(:num)', 'Internal\SuperAdminApiController::integrationsToggle/$1');
+
+    // Security & Backups
+    $routes->get('security', 'Internal\SuperAdminApiController::securityIndex');
+    $routes->post('security/backup/generate', 'Internal\SuperAdminApiController::securityGenerateBackup');
+    $routes->get('security/backup/download', 'Internal\SuperAdminApiController::securityDownloadBackup');
+    $routes->post('security/backup/delete', 'Internal\SuperAdminApiController::securityDeleteBackup');
+});
 
 
 // ---------------------------------------------------------------
