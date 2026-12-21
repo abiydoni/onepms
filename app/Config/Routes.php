@@ -675,7 +675,13 @@ $routes->group('accounting', function ($routes) {
 
     // Journals, General Ledger & Financial Reports
     $routes->get('journal-entry', 'Accounting\LedgerReportController::journalEntry');
-    $routes->post('journal-entry/store', 'Accounting\LedgerReportController::storeJournal');
+    $routes->post('journal-entry/store', 'Accounting\LedgerReportController::storeJournalHeader');
+    $routes->post('journal-entry/update/(:num)', 'Accounting\LedgerReportController::updateJournalHeader/$1');
+    $routes->post('journal-entry/delete/(:num)', 'Accounting\LedgerReportController::deleteJournalHeader/$1');
+    $routes->get('journal-entry/(:num)', 'Accounting\LedgerReportController::showJournal/$1');
+    $routes->post('journal-entry/(:num)/save-lines', 'Accounting\LedgerReportController::saveJournalLines/$1');
+    $routes->post('journal-entry/(:num)/post', 'Accounting\LedgerReportController::postManualJournal/$1');
+    $routes->post('journal-entry/(:num)/void', 'Accounting\LedgerReportController::voidManualJournal/$1');
     $routes->get('journal-list', 'Accounting\JournalController::index');
     $routes->post('journal-list/sync', 'Accounting\JournalController::syncMissing');
     $routes->get('journal-approve', 'Accounting\LedgerReportController::journalApprove');
