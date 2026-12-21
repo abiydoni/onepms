@@ -3,46 +3,92 @@
 <?= $this->section('title') ?><?= esc($title) ?><?= $this->endSection() ?>
 <?= $this->section('header') ?><i class="fa-solid fa-file-signature mr-2 text-blue-600"></i><?= esc($title) ?><?= $this->endSection() ?>
 
+<?= $this->section('header_actions') ?>
+    <button type="button" onclick="pmsOpenModal('modal-hrd-contract')"
+            class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition cursor-pointer">
+        <i class="fa-solid fa-plus"></i> <?= pms_t('Kontrak Baru', 'New Contract') ?>
+    </button>
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
 <div class="space-y-4">
     <?php if (session('success')): ?><div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold"><?= esc(session('success')) ?></div><?php endif; ?>
-
-    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-        <h3 class="text-xs font-bold text-slate-800 uppercase mb-3">Catat Kontrak Kerja Baru</h3>
-        <form method="post" action="<?= base_url('hrd/contracts/store') ?>" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
-            <?= csrf_field() ?>
-            <select name="employee_id" required class="lg:col-span-2 px-3 py-2 rounded-lg border border-slate-300 bg-white">
-                <option value="">-- Pilih Karyawan * --</option>
-                <?php foreach ($employees as $e): ?><option value="<?= (int) $e['id'] ?>">[<?= esc($e['employee_no']) ?>] <?= esc($e['full_name']) ?></option><?php endforeach; ?>
-            </select>
-            <select name="contract_type" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
-                <option value="PKWT">PKWT (Kontrak)</option><option value="PKWTT">PKWTT (Tetap)</option><option value="PROBATION">Probation</option><option value="DAILY_WORKER">Daily Worker</option>
-            </select>
-            <input type="date" name="start_date" value="<?= esc($businessDate) ?>" class="px-3 py-2 rounded-lg border border-slate-300">
-            <input type="date" name="end_date" class="px-3 py-2 rounded-lg border border-slate-300">
-            <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold"><i class="fa-solid fa-plus mr-1"></i>Simpan</button>
-        </form>
-    </div>
+    <?php if (session('error')): ?><div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-semibold"><?= esc(session('error')) ?></div><?php endif; ?>
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                <tr><th class="px-4 py-3">No. Kontrak</th><th class="px-4 py-3">Karyawan &amp; Dept</th><th class="px-4 py-3 text-center">Jenis</th><th class="px-4 py-3">Masa Berlaku</th><th class="px-4 py-3 text-center">Status</th></tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                <?php if (empty($contracts)): ?>
-                    <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada data kontrak kerja.</td></tr>
-                <?php else: foreach ($contracts as $c): ?>
-                    <tr>
-                        <td class="px-4 py-3 font-mono font-bold text-blue-600"><?= esc($c['contract_no']) ?></td>
-                        <td class="px-4 py-3 font-semibold text-slate-900"><?= esc($c['full_name']) ?> <span class="text-[11px] text-slate-400">(<?= esc($c['dept_name'] ?: '-') ?>)</span></td>
-                        <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]"><?= esc($c['contract_type']) ?></span></td>
-                        <td class="px-4 py-3 font-mono text-[11px]"><?= esc($c['start_date']) ?> &rarr; <?= esc($c['end_date'] ?: 'Tetap') ?></td>
-                        <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]"><?= esc($c['status']) ?></span></td>
-                    </tr>
-                <?php endforeach; endif; ?>
-            </tbody>
-        </table>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                    <tr><th class="px-4 py-3"><?= pms_t('No. Kontrak', 'Contract No.') ?></th><th class="px-4 py-3"><?= pms_t('Karyawan & Dept', 'Employee & Dept') ?></th><th class="px-4 py-3 text-center"><?= pms_t('Jenis', 'Type') ?></th><th class="px-4 py-3"><?= pms_t('Masa Berlaku', 'Validity Period') ?></th><th class="px-4 py-3 text-center"><?= pms_t('Status', 'Status') ?></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php if (empty($contracts)): ?>
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400"><?= pms_t('Belum ada data kontrak kerja.', 'No employment contracts recorded yet.') ?></td></tr>
+                    <?php else: foreach ($contracts as $c): ?>
+                        <tr>
+                            <td class="px-4 py-3 font-mono font-bold text-blue-600"><?= esc($c['contract_no']) ?></td>
+                            <td class="px-4 py-3 font-semibold text-slate-900"><?= esc($c['full_name']) ?> <span class="text-[11px] text-slate-400">(<?= esc($c['dept_name'] ?: '-') ?>)</span></td>
+                            <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]"><?= esc($c['contract_type']) ?></span></td>
+                            <td class="px-4 py-3 font-mono text-[11px]"><?= esc($c['start_date']) ?> &rarr; <?= esc($c['end_date'] ?: pms_t('Tetap', 'Permanent')) ?></td>
+                            <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]"><?= esc($c['status']) ?></span></td>
+                        </tr>
+                    <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('extra_content') ?>
+<div id="modal-hrd-contract" class="pms-modal-backdrop fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4" onclick="if(event.target === this) pmsCloseModal('modal-hrd-contract')">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50">
+            <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-file-signature text-blue-600"></i>
+                <?= pms_t('Catat Kontrak Kerja Baru', 'Record New Employment Contract') ?>
+            </h3>
+            <button type="button" onclick="pmsCloseModal('modal-hrd-contract')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="post" action="<?= base_url('hrd/contracts/store') ?>" class="p-5 overflow-y-auto space-y-4 text-xs">
+            <?= csrf_field() ?>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1"><?= pms_t('Karyawan', 'Employee') ?> <span class="text-rose-500">*</span></label>
+                <select name="employee_id" required class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-blue-500 focus:outline-none">
+                    <option value=""><?= pms_t('-- Pilih Karyawan * --', '-- Select Employee * --') ?></option>
+                    <?php foreach ($employees as $e): ?><option value="<?= (int) $e['id'] ?>">[<?= esc($e['employee_no']) ?>] <?= esc($e['full_name']) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1"><?= pms_t('Jenis Kontrak', 'Contract Type') ?></label>
+                <select name="contract_type" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-blue-500 focus:outline-none">
+                    <option value="PKWT"><?= pms_t('PKWT (Kontrak)', 'PKWT (Fixed-Term)') ?></option>
+                    <option value="PKWTT"><?= pms_t('PKWTT (Tetap)', 'PKWTT (Permanent)') ?></option>
+                    <option value="PROBATION"><?= pms_t('Masa Percobaan', 'Probation') ?></option>
+                    <option value="DAILY_WORKER"><?= pms_t('Pekerja Harian', 'Daily Worker') ?></option>
+                </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= pms_t('Tanggal Mulai', 'Start Date') ?></label>
+                    <input type="date" name="start_date" value="<?= esc($businessDate) ?>" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1"><?= pms_t('Tanggal Berakhir', 'End Date') ?> <span class="text-slate-400 font-normal">(<?= pms_t('Opsional', 'Optional') ?>)</span></label>
+                    <input type="date" name="end_date" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none">
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="pmsCloseModal('modal-hrd-contract')" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold transition cursor-pointer">
+                    <?= pms_t('Batal', 'Cancel') ?>
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition cursor-pointer">
+                    <i class="fa-solid fa-plus mr-1"></i><?= pms_t('Simpan', 'Save') ?>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 <?= $this->endSection() ?>

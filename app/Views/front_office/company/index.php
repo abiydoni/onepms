@@ -7,11 +7,11 @@
     <div class="flex flex-wrap items-center gap-2">
         <a href="<?= base_url('sales/corporate-rates') ?>"
            class="bg-white border border-indigo-200 text-indigo-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-indigo-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-file-contract"></i> Kontrak Tarif Sales
+            <i class="fa-solid fa-file-contract"></i> <?= esc(pms_t('Kontrak Tarif Sales', 'Sales Rate Contracts')) ?>
         </a>
         <a href="<?= base_url('sales/allotment') ?>"
            class="bg-white border border-blue-200 text-blue-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-blue-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-cubes-stacked"></i> Allotment
+            <i class="fa-solid fa-cubes-stacked"></i> <?= esc(pms_t('Allotment', 'Allotments')) ?>
         </a>
         <a href="<?= base_url('front-office/reservation/create') ?>"
            class="bg-white border border-slate-200 text-slate-600 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">

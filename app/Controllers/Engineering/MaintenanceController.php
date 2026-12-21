@@ -38,7 +38,7 @@ class MaintenanceController extends BaseController
         $users  = (new PmsUserModel())->where('is_active', 1)->orderBy('full_name', 'ASC')->findAll();
 
         return view('engineering/maintenance/pm_schedule', array_merge($this->viewData, [
-            'title'        => 'Jadwal Preventive Maintenance (PM)',
+            'title'        => pms_t('Jadwal Preventive Maintenance (PM)', 'Preventive Maintenance (PM) Schedule'),
             'schedules'    => $schedules,
             'assets'       => $assets,
             'rooms'        => $rooms,
@@ -53,7 +53,7 @@ class MaintenanceController extends BaseController
     {
         $title = trim((string) $this->request->getPost('title'));
         if ($title === '') {
-            return redirect()->back()->with('error', 'Judul jadwal PM wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Judul jadwal PM wajib diisi.', 'PM schedule title is required.'));
         }
 
         $pmModel    = new EngPmScheduleModel();
@@ -76,7 +76,7 @@ class MaintenanceController extends BaseController
             'status'          => 'ACTIVE',
         ]);
 
-        return redirect()->to('engineering/pm-schedule')->with('success', 'Jadwal Preventive Maintenance berhasil ditambahkan.');
+        return redirect()->to('engineering/pm-schedule')->with('success', pms_t('Jadwal Preventive Maintenance berhasil ditambahkan.', 'Preventive Maintenance schedule has been added.'));
     }
 
     /** POST /engineering/pm-schedule/generate/(:num) — Buat Work Order dari jadwal PM & majukan jadwal berikutnya */
@@ -85,7 +85,7 @@ class MaintenanceController extends BaseController
         $pmModel = new EngPmScheduleModel();
         $pm      = $pmModel->find($id);
         if (! $pm) {
-            return redirect()->to('engineering/pm-schedule')->with('error', 'Jadwal PM tidak ditemukan.');
+            return redirect()->to('engineering/pm-schedule')->with('error', pms_t('Jadwal PM tidak ditemukan.', 'PM schedule not found.'));
         }
 
         $woModel = new EngWorkOrderModel();
@@ -106,7 +106,7 @@ class MaintenanceController extends BaseController
             'assigned_to'      => $pm['assigned_to'],
             'reported_by_name' => 'PM Scheduler (' . $pm['pm_code'] . ')',
             'status'           => 'OPEN',
-            'description'      => $pm['checklist_items'] ?: 'Preventive maintenance rutin sesuai jadwal ' . $pm['pm_code'],
+            'description'      => $pm['checklist_items'] ?: pms_t('Preventive maintenance rutin sesuai jadwal ' . $pm['pm_code'], 'Routine preventive maintenance per schedule ' . $pm['pm_code']),
             'due_date'         => $pm['next_due_date'] ?: $today,
         ], true);
 
@@ -127,14 +127,17 @@ class MaintenanceController extends BaseController
             'last_wo_id'     => $woId,
         ]);
 
-        return redirect()->to('engineering/pm-schedule')->with('success', "Work Order {$woNo} berhasil dibuat dari {$pm['pm_code']}. Jadwal berikutnya: {$nextDue}.");
+        return redirect()->to('engineering/pm-schedule')->with('success', pms_t(
+            "Work Order {$woNo} berhasil dibuat dari {$pm['pm_code']}. Jadwal berikutnya: {$nextDue}.",
+            "Work Order {$woNo} created from {$pm['pm_code']}. Next due date: {$nextDue}."
+        ));
     }
 
     /** POST /engineering/pm-schedule/delete/(:num) */
     public function deletePm(int $id)
     {
         (new EngPmScheduleModel())->delete($id);
-        return redirect()->to('engineering/pm-schedule')->with('success', 'Jadwal PM dihapus.');
+        return redirect()->to('engineering/pm-schedule')->with('success', pms_t('Jadwal PM dihapus.', 'PM schedule deleted.'));
     }
 
     /** GET /engineering/room-maintenance — Terintegrasi langsung dengan pms_rooms, pms_room_blocks, & Housekeeping */
@@ -173,7 +176,7 @@ class MaintenanceController extends BaseController
             ->get()->getResultArray();
 
         return view('engineering/maintenance/room_maintenance', array_merge($this->viewData, [
-            'title'        => 'Perawatan Kamar (OOO / OOI)',
+            'title'        => pms_t('Perawatan Kamar (OOO / OOI)', 'Room Maintenance (OOO / OOI)'),
             'blockedRooms' => $blockedRooms,
             'roomWos'      => $roomWos,
             'rooms'        => $rooms,
@@ -186,7 +189,7 @@ class MaintenanceController extends BaseController
     {
         $roomId    = (int) $this->request->getPost('room_id');
         $blockType = (string) ($this->request->getPost('block_type') ?: 'OOO');
-        $reason    = trim((string) $this->request->getPost('reason')) ?: 'Perawatan Engineering';
+        $reason    = trim((string) $this->request->getPost('reason')) ?: pms_t('Perawatan Engineering', 'Engineering Maintenance');
         $startDate = (string) ($this->request->getPost('start_date') ?: $this->getBusinessDate());
         $endDate   = (string) ($this->request->getPost('end_date') ?: date('Y-m-d', strtotime($startDate . ' +2 days')));
 
@@ -198,7 +201,7 @@ class MaintenanceController extends BaseController
         $room      = $roomModel->find($roomId);
         $statusRow = $statusModel->where('code', $blockType === 'OOI' ? 'OOI' : 'OOO')->first();
         if (! $room || ! $statusRow) {
-            return redirect()->to('engineering/room-maintenance')->with('error', 'Kamar atau status OOO/OOI tidak ditemukan.');
+            return redirect()->to('engineering/room-maintenance')->with('error', pms_t('Kamar atau status OOO/OOI tidak ditemukan.', 'Room or OOO/OOI status not found.'));
         }
 
         $prevId  = (int) $room['status_id'];
@@ -225,7 +228,7 @@ class MaintenanceController extends BaseController
             $woModel = new EngWorkOrderModel();
             $woModel->insert([
                 'wo_no'            => $woModel->generateCode(),
-                'title'            => "Maintenance Kamar {$room['room_number']}: {$reason}",
+                'title'            => pms_t("Maintenance Kamar {$room['room_number']}: {$reason}", "Room {$room['room_number']} Maintenance: {$reason}"),
                 'category'         => 'OTHER',
                 'priority'         => 'HIGH',
                 'source_module'    => 'ENGINEERING',
@@ -239,7 +242,10 @@ class MaintenanceController extends BaseController
             ]);
         }
 
-        return redirect()->to('engineering/room-maintenance')->with('success', "Kamar {$room['room_number']} berhasil di-set {$blockType} (tersinkron ke Front Office & Housekeeping).");
+        return redirect()->to('engineering/room-maintenance')->with('success', pms_t(
+            "Kamar {$room['room_number']} berhasil di-set {$blockType} (tersinkron ke Front Office & Housekeeping).",
+            "Room {$room['room_number']} has been set to {$blockType} (synced to Front Office & Housekeeping)."
+        ));
     }
 
     /** POST /engineering/room-maintenance/release/(:num) */
@@ -253,7 +259,7 @@ class MaintenanceController extends BaseController
 
         $blk = $blockModel->find($blockId);
         if (! $blk) {
-            return redirect()->to('engineering/room-maintenance')->with('error', 'Data block kamar tidak ditemukan.');
+            return redirect()->to('engineering/room-maintenance')->with('error', pms_t('Data block kamar tidak ditemukan.', 'Room block record not found.'));
         }
 
         $room = $roomModel->find((int) $blk['room_id']);
@@ -273,18 +279,21 @@ class MaintenanceController extends BaseController
                 'old_status_id' => $oldId,
                 'new_status_id' => (int) $vd['id'],
                 'changed_by'    => session('pms_user_id') ?: null,
-                'remarks'       => 'Engineering selesai perbaikan — kamar dirilis ke Vacant Dirty (VD)',
+                'remarks'       => pms_t('Engineering selesai perbaikan — kamar dirilis ke Vacant Dirty (VD)', 'Engineering repair completed — room released to Vacant Dirty (VD)'),
             ]);
             $hkTaskModel->insert([
                 'room_id'   => (int) $room['id'],
                 'task_type' => 'General Cleaning',
                 'priority'  => 'High',
                 'status'    => 'Pending',
-                'notes'     => 'Kamar selesai perawatan Engineering dan dirilis dari OOO/OOI.',
+                'notes'     => pms_t('Kamar selesai perawatan Engineering dan dirilis dari OOO/OOI.', 'Room completed Engineering maintenance and released from OOO/OOI.'),
             ]);
         }
 
-        return redirect()->to('engineering/room-maintenance')->with('success', 'Kamar dirilis ke Vacant Dirty (VD) dan tugas pembersihan telah dikirim ke Housekeeping.');
+        return redirect()->to('engineering/room-maintenance')->with('success', pms_t(
+            'Kamar dirilis ke Vacant Dirty (VD) dan tugas pembersihan telah dikirim ke Housekeeping.',
+            'Room released to Vacant Dirty (VD) and a cleaning task has been sent to Housekeeping.'
+        ));
     }
 
     /** GET /engineering/equipment-checklist */
@@ -306,7 +315,7 @@ class MaintenanceController extends BaseController
         $assets = (new EngAssetModel())->orderBy('name', 'ASC')->findAll();
 
         return view('engineering/maintenance/equipment_checklist', array_merge($this->viewData, [
-            'title'  => 'Checklist Peralatan Harian',
+            'title'  => pms_t('Checklist Peralatan Harian', 'Daily Equipment Checklist'),
             'items'  => $items,
             'assets' => $assets,
             'date'   => $date,
@@ -323,7 +332,7 @@ class MaintenanceController extends BaseController
             $equipName = $ast['name'] ?? 'Equipment';
         }
         if ($equipName === '') {
-            return redirect()->back()->with('error', 'Nama peralatan wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama peralatan wajib diisi.', 'Equipment name is required.'));
         }
 
         $status    = (string) ($this->request->getPost('status') ?: 'NORMAL');
@@ -335,7 +344,7 @@ class MaintenanceController extends BaseController
             $woModel = new EngWorkOrderModel();
             $woId    = (int) $woModel->insert([
                 'wo_no'            => $woModel->generateCode(),
-                'title'            => 'Temuan Checklist FAULT: ' . $equipName,
+                'title'            => pms_t('Temuan Checklist FAULT: ', 'Checklist FAULT Finding: ') . $equipName,
                 'category'         => 'APPLIANCE',
                 'priority'         => 'HIGH',
                 'source_module'    => 'ENGINEERING',
@@ -344,7 +353,7 @@ class MaintenanceController extends BaseController
                 'asset_id'         => $assetId !== '' ? (int) $assetId : null,
                 'reported_by_name' => session('pms_user_name') ?: 'Engineer',
                 'status'           => 'OPEN',
-                'description'      => $notes ?: 'Ditemukan kondisi FAULT saat checklist peralatan.',
+                'description'      => $notes ?: pms_t('Ditemukan kondisi FAULT saat checklist peralatan.', 'FAULT condition found during equipment checklist.'),
                 'due_date'         => $checkDate,
             ], true);
         }
@@ -363,6 +372,8 @@ class MaintenanceController extends BaseController
         ]);
 
         return redirect()->to('engineering/equipment-checklist?date=' . urlencode($checkDate))
-            ->with('success', 'Checklist peralatan berhasil dicatat' . ($woId ? ' & Work Order otomatis dibuat.' : '.'));
+            ->with('success', $woId
+                ? pms_t('Checklist peralatan berhasil dicatat & Work Order otomatis dibuat.', 'Equipment checklist recorded & Work Order automatically created.')
+                : pms_t('Checklist peralatan berhasil dicatat.', 'Equipment checklist recorded.'));
     }
 }

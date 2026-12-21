@@ -1,34 +1,34 @@
 <?= $this->extend('layouts/main') ?>
 
-<?= $this->section('title') ?>Kedatangan VIP<?= $this->endSection() ?>
-<?= $this->section('header') ?>Kedatangan Tamu VIP &amp; Member<?= $this->endSection() ?>
+<?= $this->section('title') ?><?= esc(pms_t('Kedatangan VIP', 'VIP Arrivals')) ?><?= $this->endSection() ?>
+<?= $this->section('header') ?><?= esc(pms_t('Kedatangan Tamu VIP & Member', 'VIP & Member Arrivals')) ?><?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
-            <h3 class="text-sm font-bold text-slate-800">Daftar Tamu VIP, Member &amp; Permintaan Khusus</h3>
-            <p class="text-xs text-slate-500">Business Date: <?= esc($businessDate) ?></p>
+            <h3 class="text-sm font-bold text-slate-800"><?= esc(pms_t('Daftar Tamu VIP, Member & Permintaan Khusus', 'VIP Guests, Members & Special Requests')) ?></h3>
+            <p class="text-xs text-slate-500"><?= esc(pms_t('Tanggal Bisnis:', 'Business Date:')) ?> <?= esc($businessDate) ?></p>
         </div>
         <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold border border-amber-200">
-            <i class="fa-solid fa-crown mr-1"></i> <?= count($vipReservations) ?> Tamu
+            <i class="fa-solid fa-crown mr-1"></i> <?= count($vipReservations) ?> <?= esc(pms_t('Tamu', 'Guests')) ?>
         </span>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
             <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
                 <tr>
-                    <th class="px-4 py-3">Kode Booking</th>
-                    <th class="px-4 py-3">Nama Tamu</th>
-                    <th class="px-4 py-3">Tipe / Level</th>
+                    <th class="px-4 py-3"><?= esc(pms_t('Kode Booking', 'Booking Code')) ?></th>
+                    <th class="px-4 py-3"><?= esc(pms_t('Nama Tamu', 'Guest Name')) ?></th>
+                    <th class="px-4 py-3"><?= esc(pms_t('Tipe / Level', 'Type / Level')) ?></th>
                     <th class="px-4 py-3">Check-In / Out</th>
-                    <th class="px-4 py-3">Permintaan Khusus</th>
-                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3"><?= esc(pms_t('Permintaan Khusus', 'Special Requests')) ?></th>
+                    <th class="px-4 py-3"><?= esc(pms_t('Status', 'Status')) ?></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <?php if (empty($vipReservations)): ?>
-                    <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada tamu VIP atau permintaan khusus yang aktif.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400"><?= esc(pms_t('Belum ada tamu VIP atau permintaan khusus yang aktif.', 'No active VIP guests or special requests yet.')) ?></td></tr>
                 <?php else: foreach ($vipReservations as $v): ?>
                     <tr class="hover:bg-slate-50">
                         <td class="px-4 py-3 font-mono font-semibold text-blue-600"><?= esc($v['booking_code']) ?></td>

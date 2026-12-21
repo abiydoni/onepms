@@ -16,7 +16,7 @@ class StoreInventoryController extends BaseController
             ->where('s.deleted_at', null)->orderBy('s.name', 'ASC')->get()->getResultArray();
 
         return view('accounting/store_list', array_merge($this->viewData, [
-            'title'  => 'Daftar Gudang (Store List)',
+            'title'  => pms_t('Daftar Gudang (Store List)', 'Store List'),
             'stores' => $stores,
         ]));
     }
@@ -26,7 +26,7 @@ class StoreInventoryController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->back()->with('error', 'Nama gudang wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama gudang wajib diisi.', 'Store name is required.'));
         }
         $db   = \Config\Database::connect();
         $code = strtoupper(trim((string) $this->request->getPost('code'))) ?: ('STR-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4)));
@@ -43,7 +43,7 @@ class StoreInventoryController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/store-list')->with('success', "Gudang '{$name}' berhasil ditambahkan.");
+        return redirect()->to('accounting/store-list')->with('success', pms_t("Gudang '{$name}' berhasil ditambahkan.", "Store '{$name}' added successfully."));
     }
 
     /** GET /accounting/item-master */
@@ -60,7 +60,7 @@ class StoreInventoryController extends BaseController
         $coas   = $db->table('pms_coa')->where('deleted_at', null)->where('is_active', 1)->orderBy('code', 'ASC')->get()->getResultArray();
 
         return view('accounting/inventory/item_master', array_merge($this->viewData, [
-            'title'  => 'Master Barang (Item Master)',
+            'title'  => pms_t('Master Barang (Item Master)', 'Item Master'),
             'items'  => $items,
             'stores' => $stores,
             'coas'   => $coas,
@@ -72,7 +72,7 @@ class StoreInventoryController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->back()->with('error', 'Nama barang wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama barang wajib diisi.', 'Item name is required.'));
         }
 
         $db   = \Config\Database::connect();
@@ -96,7 +96,7 @@ class StoreInventoryController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/item-master')->with('success', "Master barang '{$name}' ({$code}) ditambahkan.");
+        return redirect()->to('accounting/item-master')->with('success', pms_t("Master barang '{$name}' ({$code}) ditambahkan.", "Item master '{$name}' ({$code}) added."));
     }
 
     /** GET /accounting/requisition */
@@ -115,7 +115,7 @@ class StoreInventoryController extends BaseController
         $items       = $db->table('pms_acct_items')->where('deleted_at', null)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/requisition', array_merge($this->viewData, [
-            'title'        => 'Permintaan Barang Gudang (Requisition)',
+            'title'        => pms_t('Permintaan Barang Gudang (Requisition)', 'Store Requisition'),
             'reqs'         => $reqs,
             'departments'  => $departments,
             'stores'       => $stores,
@@ -129,7 +129,7 @@ class StoreInventoryController extends BaseController
     {
         $itemId = (int) $this->request->getPost('item_id');
         if ($itemId <= 0) {
-            return redirect()->back()->with('error', 'Barang wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Barang wajib dipilih.', 'Please select an item.'));
         }
 
         $db    = \Config\Database::connect();
@@ -151,7 +151,7 @@ class StoreInventoryController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/requisition')->with('success', "Permintaan barang {$reqNo} berhasil dibuat.");
+        return redirect()->to('accounting/requisition')->with('success', pms_t("Permintaan barang {$reqNo} berhasil dibuat.", "Store requisition {$reqNo} created successfully."));
     }
 
     /** POST /accounting/requisition/update/(:num) — Issue barang & kurangi stok + catat kartu stok */
@@ -160,7 +160,7 @@ class StoreInventoryController extends BaseController
         $db  = \Config\Database::connect();
         $req = $db->table('pms_acct_requisitions')->where('id', $id)->get()->getRowArray();
         if (! $req || $req['status'] !== 'PENDING') {
-            return redirect()->to('accounting/requisition')->with('error', 'Permintaan sudah diproses.');
+            return redirect()->to('accounting/requisition')->with('error', pms_t('Permintaan sudah diproses.', 'Requisition has already been processed.'));
         }
 
         $status = (string) ($this->request->getPost('status') ?: 'ISSUED');
@@ -189,7 +189,7 @@ class StoreInventoryController extends BaseController
             }
         }
 
-        return redirect()->to('accounting/requisition')->with('success', "Status {$req['req_no']} diperbarui ke {$status}.");
+        return redirect()->to('accounting/requisition')->with('success', pms_t("Status {$req['req_no']} diperbarui ke {$status}.", "Status of {$req['req_no']} updated to {$status}."));
     }
 
     /** GET /accounting/stock-opname */
@@ -208,7 +208,7 @@ class StoreInventoryController extends BaseController
             ->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
 
         return view('accounting/stock_opname', array_merge($this->viewData, [
-            'title' => 'Stock Opname Gudang',
+            'title' => pms_t('Stock Opname Gudang', 'Warehouse Stock Opname'),
             'items' => $items,
             'logs'  => $logs,
         ]));
@@ -222,7 +222,7 @@ class StoreInventoryController extends BaseController
         $actual = max(0, (float) $this->request->getPost('actual_stock'));
         $item   = $db->table('pms_acct_items')->where('id', $itemId)->get()->getRowArray();
         if (! $item) {
-            return redirect()->back()->with('error', 'Barang tidak ditemukan.');
+            return redirect()->back()->with('error', pms_t('Barang tidak ditemukan.', 'Item not found.'));
         }
 
         $before = (float) $item['current_stock'];
@@ -238,12 +238,12 @@ class StoreInventoryController extends BaseController
             'stock_after'   => $actual,
             'unit_cost'     => (float) $item['unit_cost'],
             'reference_no'  => 'OPN-' . date('Ymd'),
-            'notes'         => trim((string) $this->request->getPost('notes')) ?: 'Penyesuaian Stock Opname',
+            'notes'         => trim((string) $this->request->getPost('notes')) ?: pms_t('Penyesuaian Stock Opname', 'Stock Opname Adjustment'),
             'created_by'    => session('pms_user_id') ?: null,
             'created_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/stock-opname')->with('success', "Stock opname '{$item['name']}' disimpan (Selisih: " . number_format($diff, 2) . ").");
+        return redirect()->to('accounting/stock-opname')->with('success', pms_t("Stock opname '{$item['name']}' disimpan (Selisih: " . number_format($diff, 2) . ').', "Stock opname for '{$item['name']}' saved (Variance: " . number_format($diff, 2) . ').'));
     }
 
     /** GET /accounting/stock-card */
@@ -265,7 +265,7 @@ class StoreInventoryController extends BaseController
         $items     = $db->table('pms_acct_items')->where('deleted_at', null)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/inventory/stock_card', array_merge($this->viewData, [
-            'title'     => 'Kartu Stok (Stock Card)',
+            'title'     => pms_t('Kartu Stok (Stock Card)', 'Stock Card'),
             'movements' => $movements,
             'items'     => $items,
             'itemId'    => $itemId,
@@ -288,7 +288,7 @@ class StoreInventoryController extends BaseController
         $stores = $db->table('pms_acct_stores')->where('deleted_at', null)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/inventory/stock_transfer', array_merge($this->viewData, [
-            'title'     => 'Transfer / Mutasi Stok',
+            'title'     => pms_t('Transfer / Mutasi Stok', 'Stock Transfer'),
             'transfers' => $transfers,
             'items'     => $items,
             'stores'    => $stores,
@@ -305,7 +305,7 @@ class StoreInventoryController extends BaseController
         $qty    = max(0.01, (float) $this->request->getPost('qty'));
         $item   = $db->table('pms_acct_items')->where('id', $itemId)->get()->getRowArray();
         if (! $item || $toId <= 0) {
-            return redirect()->back()->with('error', 'Barang dan gudang tujuan wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Barang dan gudang tujuan wajib dipilih.', 'Item and destination store are required.'));
         }
 
         $db->table('pms_acct_items')->where('id', $itemId)->update(['store_id' => $toId, 'updated_at' => date('Y-m-d H:i:s')]);
@@ -320,12 +320,12 @@ class StoreInventoryController extends BaseController
             'stock_after'   => (float) $item['current_stock'],
             'unit_cost'     => (float) $item['unit_cost'],
             'reference_no'  => 'TRF-' . date('YmdHis'),
-            'notes'         => trim((string) $this->request->getPost('notes')) ?: 'Transfer antar gudang',
+            'notes'         => trim((string) $this->request->getPost('notes')) ?: pms_t('Transfer antar gudang', 'Inter-store transfer'),
             'created_by'    => session('pms_user_id') ?: null,
             'created_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/stock-transfer')->with('success', "Transfer stok '{$item['name']}' berhasil dicatat.");
+        return redirect()->to('accounting/stock-transfer')->with('success', pms_t("Transfer stok '{$item['name']}' berhasil dicatat.", "Stock transfer for '{$item['name']}' recorded successfully."));
     }
 
     /** GET /accounting/receiving */
@@ -349,7 +349,7 @@ class StoreInventoryController extends BaseController
         $stores = $db->table('pms_acct_stores')->where('deleted_at', null)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/inventory/receiving', array_merge($this->viewData, [
-            'title'        => 'Penerimaan Barang (Receiving)',
+            'title'        => pms_t('Penerimaan Barang (Receiving)', 'Goods Receiving'),
             'receivings'   => $receivings,
             'approvedPos'  => $approvedPos,
             'stores'       => $stores,
@@ -364,7 +364,7 @@ class StoreInventoryController extends BaseController
         $poId = (int) $this->request->getPost('po_id');
         $po   = $db->table('pms_acct_pos')->where('id', $poId)->get()->getRowArray();
         if (! $po) {
-            return redirect()->back()->with('error', 'Purchase Order tidak ditemukan.');
+            return redirect()->back()->with('error', pms_t('Purchase Order tidak ditemukan.', 'Purchase Order not found.'));
         }
 
         $rcvNo   = 'RCV-' . date('Ym') . '-' . str_pad((string) ($db->table('pms_acct_receivings')->countAllResults() + 1), 3, '0', STR_PAD_LEFT);
@@ -432,6 +432,6 @@ class StoreInventoryController extends BaseController
             ]);
         }
 
-        return redirect()->to('accounting/receiving')->with('success', "Penerimaan {$rcvNo} berhasil dicatat & stok diperbarui.");
+        return redirect()->to('accounting/receiving')->with('success', pms_t("Penerimaan {$rcvNo} berhasil dicatat & stok diperbarui.", "Receiving {$rcvNo} recorded & stock updated."));
     }
 }

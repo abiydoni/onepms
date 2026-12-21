@@ -15,7 +15,7 @@ class LedgerReportController extends BaseController
             ->orderBy('code', 'ASC')->get()->getResultArray();
 
         return view('accounting/journal_entry', array_merge($this->viewData, [
-            'title'        => 'Input Jurnal Manual',
+            'title'        => pms_t('Input Jurnal Manual', 'Manual Journal Entry'),
             'coas'         => $coas,
             'businessDate' => $this->getBusinessDate(),
         ]));
@@ -25,7 +25,7 @@ class LedgerReportController extends BaseController
     public function storeJournal()
     {
         $auditDate = (string) ($this->request->getPost('audit_date') ?: $this->getBusinessDate());
-        $memo      = trim((string) $this->request->getPost('description')) ?: 'Jurnal Manual';
+        $memo      = trim((string) $this->request->getPost('description')) ?: pms_t('Jurnal Manual', 'Manual Journal');
         $coaIds    = (array) $this->request->getPost('coa_id');
         $debits    = (array) $this->request->getPost('debit');
         $credits   = (array) $this->request->getPost('credit');
@@ -65,16 +65,22 @@ class LedgerReportController extends BaseController
         }
 
         if (count($lines) < 2) {
-            return redirect()->back()->with('error', 'Minimal 2 baris jurnal (Debit & Kredit) harus diisi.');
+            return redirect()->back()->with('error', pms_t('Minimal 2 baris jurnal (Debit & Kredit) harus diisi.', 'At least 2 journal lines (Debit & Credit) are required.'));
         }
         if (abs($sumDr - $sumCr) > 0.01) {
-            return redirect()->back()->with('error', 'Jurnal tidak seimbang! Total Debit (' . number_format($sumDr, 0) . ') != Total Kredit (' . number_format($sumCr, 0) . ').');
+            return redirect()->back()->with('error', pms_t(
+                'Jurnal tidak seimbang! Total Debit (' . number_format($sumDr, 0) . ') != Total Kredit (' . number_format($sumCr, 0) . ').',
+                'Journal is not balanced! Total Debit (' . number_format($sumDr, 0) . ') != Total Credit (' . number_format($sumCr, 0) . ').'
+            ));
         }
 
         \Config\Database::connect()->table('pms_journal_entries')->insertBatch($lines);
 
         return redirect()->to($status === 'POSTED' ? 'accounting/journal-list' : 'accounting/journal-approve')
-            ->with('success', 'Jurnal manual (' . count($lines) . ' baris) berhasil disimpan dengan status ' . $status . '.');
+            ->with('success', pms_t(
+                'Jurnal manual (' . count($lines) . ' baris) berhasil disimpan dengan status ' . $status . '.',
+                'Manual journal (' . count($lines) . ' lines) saved with status ' . $status . '.'
+            ));
     }
 
     /** GET /accounting/journal-approve */
@@ -89,7 +95,7 @@ class LedgerReportController extends BaseController
             ->limit(120)->get()->getResultArray();
 
         return view('accounting/journal_approve', array_merge($this->viewData, [
-            'title'  => 'Persetujuan Jurnal (Journal Approval)',
+            'title'  => pms_t('Persetujuan Jurnal (Journal Approval)', 'Journal Approval'),
             'drafts' => $drafts,
         ]));
     }
@@ -107,7 +113,7 @@ class LedgerReportController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/journal-approve')->with('success', "Baris jurnal #{$id} diubah ke {$status}.");
+        return redirect()->to('accounting/journal-approve')->with('success', pms_t("Baris jurnal #{$id} diubah ke {$status}.", "Journal line #{$id} updated to {$status}."));
     }
 
     /** POST /accounting/journal-approve/bulk-update — Approve semua DRAFT sekaligus */
@@ -120,7 +126,7 @@ class LedgerReportController extends BaseController
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/journal-approve')->with('success', 'Seluruh jurnal DRAFT berhasil diposting (POSTED).');
+        return redirect()->to('accounting/journal-approve')->with('success', pms_t('Seluruh jurnal DRAFT berhasil diposting (POSTED).', 'All DRAFT journals have been posted (POSTED).'));
     }
 
     /** GET /accounting/general-ledger */
@@ -147,7 +153,7 @@ class LedgerReportController extends BaseController
         $entries = $builder->orderBy('j.audit_date', 'ASC')->orderBy('j.id', 'ASC')->limit(300)->get()->getResultArray();
 
         return view('accounting/general_ledger', array_merge($this->viewData, [
-            'title'   => 'Buku Besar Umum (General Ledger)',
+            'title'   => pms_t('Buku Besar Umum (General Ledger)', 'General Ledger'),
             'coas'    => $coas,
             'entries' => $entries,
             'filters' => ['coa_id' => $coaId, 'from' => $from, 'to' => $to],
@@ -174,7 +180,7 @@ class LedgerReportController extends BaseController
         )->getResultArray();
 
         return view('accounting/trial_balance', array_merge($this->viewData, [
-            'title' => 'Neraca Saldo (Trial Balance)',
+            'title' => pms_t('Neraca Saldo (Trial Balance)', 'Trial Balance'),
             'rows'  => $rows,
             'from'  => $from,
             'to'    => $to,
@@ -219,7 +225,7 @@ class LedgerReportController extends BaseController
         }
 
         return view('accounting/income_statement', array_merge($this->viewData, [
-            'title'     => 'Laporan Laba Rugi (Income Statement)',
+            'title'     => pms_t('Laporan Laba Rugi (Income Statement)', 'Income Statement'),
             'revenues'  => $revenues,
             'expenses'  => $expenses,
             'totRev'    => $totRev,
@@ -279,7 +285,7 @@ class LedgerReportController extends BaseController
         }
 
         return view('accounting/balance_sheet', array_merge($this->viewData, [
-            'title'  => 'Neraca (Balance Sheet)',
+            'title'  => pms_t('Neraca (Balance Sheet)', 'Balance Sheet'),
             'asOf'   => $asOf,
             'assets' => $assets,
             'liab'   => $liab,
@@ -312,7 +318,7 @@ class LedgerReportController extends BaseController
         $outflow = array_sum(array_map(fn($r) => (float) $r['credit'], $rows));
 
         return view('accounting/cash_flow', array_merge($this->viewData, [
-            'title'   => 'Laporan Arus Kas (Cash Flow)',
+            'title'   => pms_t('Laporan Arus Kas (Cash Flow)', 'Cash Flow Statement'),
             'rows'    => $rows,
             'inflow'  => $inflow,
             'outflow' => $outflow,

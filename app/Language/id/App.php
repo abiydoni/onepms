@@ -1921,4 +1921,6 @@ return [
     'sec_msg_policy_saved'         => 'Kebijakan keamanan Zero-Trust berhasil disimpan.',
     'sec_msg_2fa_enabled'          => '2FA TOTP berhasil diaktifkan. Simpan Secret Key ke aplikasi Authenticator Anda.',
     'sec_msg_2fa_disabled'         => '2FA TOTP dinonaktifkan untuk akun Anda.',
+    'global_nett_active_banner'    => 'Mode Global Harga Termasuk Pajak (Nett) aktif — seluruh tarif & komponen paket otomatis sudah termasuk Pajak & Service.',
+    'manage_tax_service'           => 'Kelola Pajak & Service',
 ];

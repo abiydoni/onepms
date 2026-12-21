@@ -1905,4 +1905,6 @@ return [
     'sec_msg_policy_saved'         => 'Zero-Trust security policy saved.',
     'sec_msg_2fa_enabled'          => '2FA TOTP enabled. Save the Secret Key in your Authenticator app.',
     'sec_msg_2fa_disabled'         => '2FA TOTP disabled for your account.',
+    'global_nett_active_banner'    => 'Global Tax-Inclusive (Nett) mode is active — all rates & package breakdowns automatically include Tax & Service.',
+    'manage_tax_service'           => 'Manage Tax & Service',
 ];

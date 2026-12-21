@@ -8,11 +8,11 @@
     <div class="flex flex-wrap items-center gap-2">
         <a href="<?= base_url('engineering/wo-create?source=HOUSEKEEPING') ?>"
            class="bg-white border border-amber-300 text-amber-800 px-3 py-2 rounded-xl font-bold text-xs hover:bg-amber-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-wrench"></i> Lapor Engineering (WO)
+            <i class="fa-solid fa-wrench"></i> <?= esc(pms_t('Lapor Engineering (WO)', 'Report to Engineering (WO)')) ?>
         </a>
         <a href="<?= base_url('engineering/room-maintenance') ?>"
            class="bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-screwdriver-wrench"></i> Perawatan Kamar
+            <i class="fa-solid fa-screwdriver-wrench"></i> <?= esc(pms_t('Perawatan Kamar', 'Room Maintenance')) ?>
         </a>
         <a href="<?= base_url('housekeeping/ooo-ooi') ?>"
            class="bg-white border border-rose-200 text-rose-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-rose-50 flex items-center gap-1.5">

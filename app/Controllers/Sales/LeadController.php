@@ -59,7 +59,7 @@ class LeadController extends BaseController
         }
 
         return view('sales/leads/index', array_merge($this->viewData, [
-            'title'     => 'Daftar Prospek (Leads)',
+            'title'     => pms_t('Daftar Prospek (Leads)', 'Sales Leads List'),
             'leads'     => $leads,
             'companies' => $companies,
             'users'     => $users,
@@ -75,7 +75,7 @@ class LeadController extends BaseController
         $contactName = trim((string) $this->request->getPost('contact_name'));
 
         if ($title === '' || $contactName === '') {
-            return redirect()->back()->withInput()->with('error', 'Judul prospek dan nama kontak wajib diisi.');
+            return redirect()->back()->withInput()->with('error', pms_t('Judul prospek dan nama kontak wajib diisi.', 'Lead title and contact name are required.'));
         }
 
         $foCompanyId = trim((string) $this->request->getPost('fo_company_id'));
@@ -100,7 +100,7 @@ class LeadController extends BaseController
             'notes'               => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('sales/lead-list')->with('success', 'Prospek baru berhasil ditambahkan.');
+        return redirect()->to('sales/lead-list')->with('success', pms_t('Prospek baru berhasil ditambahkan.', 'New lead added successfully.'));
     }
 
     /** POST /sales/lead-list/update/(:num) */
@@ -108,7 +108,7 @@ class LeadController extends BaseController
     {
         $lead = $this->leadModel->find($id);
         if (! $lead) {
-            return redirect()->to('sales/lead-list')->with('error', 'Prospek tidak ditemukan.');
+            return redirect()->to('sales/lead-list')->with('error', pms_t('Prospek tidak ditemukan.', 'Lead not found.'));
         }
 
         $foCompanyId = trim((string) $this->request->getPost('fo_company_id'));
@@ -133,14 +133,14 @@ class LeadController extends BaseController
             'notes'               => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('sales/lead-list')->with('success', 'Data prospek berhasil diperbarui.');
+        return redirect()->to('sales/lead-list')->with('success', pms_t('Data prospek berhasil diperbarui.', 'Lead data updated successfully.'));
     }
 
     /** POST /sales/lead-list/delete/(:num) */
     public function delete(int $id)
     {
         $this->leadModel->delete($id);
-        return redirect()->to('sales/lead-list')->with('success', 'Prospek berhasil dihapus.');
+        return redirect()->to('sales/lead-list')->with('success', pms_t('Prospek berhasil dihapus.', 'Lead deleted successfully.'));
     }
 
     /** POST /sales/lead-list/convert/(:num) — Konversi prospek ke akun Corporate/TA (pms_fo_companies) */
@@ -148,11 +148,11 @@ class LeadController extends BaseController
     {
         $lead = $this->leadModel->find($id);
         if (! $lead) {
-            return redirect()->to('sales/lead-list')->with('error', 'Prospek tidak ditemukan.');
+            return redirect()->to('sales/lead-list')->with('error', pms_t('Prospek tidak ditemukan.', 'Lead not found.'));
         }
 
         if (! empty($lead['fo_company_id'])) {
-            return redirect()->to('sales/lead-list')->with('error', 'Prospek ini sudah terhubung dengan Akun Perusahaan.');
+            return redirect()->to('sales/lead-list')->with('error', pms_t('Prospek ini sudah terhubung dengan Akun Perusahaan.', 'This lead is already linked to a Company Account.'));
         }
 
         $compModel = new FoCompanyModel();
@@ -166,7 +166,7 @@ class LeadController extends BaseController
             'contact_person' => $lead['contact_name'],
             'phone'          => $lead['contact_phone'],
             'email'          => $lead['contact_email'],
-            'notes'          => 'Konversi dari Sales Lead ' . $lead['lead_code'],
+            'notes'          => pms_t('Konversi dari Sales Lead ', 'Converted from Sales Lead ') . $lead['lead_code'],
             'is_active'      => 1,
         ], true);
 
@@ -176,7 +176,7 @@ class LeadController extends BaseController
             'probability'   => 100,
         ]);
 
-        return redirect()->to('sales/corporate-accounts')->with('success', 'Prospek berhasil dikonversi ke Akun Perusahaan (juga tersedia di Front Office).');
+        return redirect()->to('sales/corporate-accounts')->with('success', pms_t('Prospek berhasil dikonversi ke Akun Perusahaan (juga tersedia di Front Office).', 'Lead successfully converted to a Company Account (also available in Front Office).'));
     }
 
     /** GET /sales/pipeline */
@@ -203,7 +203,7 @@ class LeadController extends BaseController
         }
 
         return view('sales/leads/pipeline', array_merge($this->viewData, [
-            'title'   => 'Pipeline Penjualan',
+            'title'   => pms_t('Pipeline Penjualan', 'Sales Pipeline'),
             'stages'  => SalesLeadModel::STAGES,
             'grouped' => $grouped,
             'totals'  => $totals,
@@ -215,7 +215,7 @@ class LeadController extends BaseController
     {
         $stage = strtoupper(trim((string) $this->request->getPost('stage')));
         if (! in_array($stage, SalesLeadModel::STAGES, true)) {
-            return redirect()->to('sales/pipeline')->with('error', 'Stage tidak valid.');
+            return redirect()->to('sales/pipeline')->with('error', pms_t('Stage tidak valid.', 'Invalid stage.'));
         }
 
         $probMap = ['NEW' => 15, 'QUALIFIED' => 35, 'PROPOSAL' => 60, 'NEGOTIATION' => 80, 'WON' => 100, 'LOST' => 0];
@@ -224,7 +224,7 @@ class LeadController extends BaseController
             'probability' => $probMap[$stage] ?? 50,
         ]);
 
-        return redirect()->to('sales/pipeline')->with('success', "Stage prospek dipindahkan ke {$stage}.");
+        return redirect()->to('sales/pipeline')->with('success', pms_t("Stage prospek dipindahkan ke {$stage}.", "Lead stage moved to {$stage}."));
     }
 
     /** GET /sales/activity */
@@ -250,7 +250,7 @@ class LeadController extends BaseController
         $users      = (new PmsUserModel())->where('is_active', 1)->orderBy('full_name', 'ASC')->findAll();
 
         return view('sales/leads/activity', array_merge($this->viewData, [
-            'title'      => 'Aktivitas & Follow Up Sales',
+            'title'      => pms_t('Aktivitas & Follow Up Sales', 'Sales Activities & Follow-Up'),
             'activities' => $activities,
             'leads'      => $leads,
             'companies'  => $companies,
@@ -264,7 +264,7 @@ class LeadController extends BaseController
     {
         $subject = trim((string) $this->request->getPost('subject'));
         if ($subject === '') {
-            return redirect()->back()->with('error', 'Subjek aktivitas wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Subjek aktivitas wajib diisi.', 'Activity subject is required.'));
         }
 
         $leadId     = trim((string) $this->request->getPost('lead_id'));
@@ -285,7 +285,7 @@ class LeadController extends BaseController
             'notes'          => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('sales/activity')->with('success', 'Aktivitas sales berhasil dicatat.');
+        return redirect()->to('sales/activity')->with('success', pms_t('Aktivitas sales berhasil dicatat.', 'Sales activity logged successfully.'));
     }
 
     /** POST /sales/activity/update/(:num) */
@@ -298,13 +298,13 @@ class LeadController extends BaseController
             $data['outcome'] = $outcome;
         }
         $this->activityModel->update($id, $data);
-        return redirect()->to('sales/activity')->with('success', 'Status aktivitas diperbarui.');
+        return redirect()->to('sales/activity')->with('success', pms_t('Status aktivitas diperbarui.', 'Activity status updated.'));
     }
 
     /** POST /sales/activity/delete/(:num) */
     public function deleteActivity(int $id)
     {
         $this->activityModel->delete($id);
-        return redirect()->to('sales/activity')->with('success', 'Aktivitas dihapus.');
+        return redirect()->to('sales/activity')->with('success', pms_t('Aktivitas dihapus.', 'Activity deleted.'));
     }
 }

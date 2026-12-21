@@ -12,14 +12,14 @@ $firstDow    = (int) date('N', strtotime($startDate)); // 1=Mon .. 7=Sun
     <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <form method="get" action="<?= base_url('sales/function-calendar') ?>" class="flex items-center gap-2 text-xs">
             <input type="month" name="month" value="<?= esc($month) ?>" onchange="this.form.submit()" class="px-3 py-1.5 rounded-lg border border-slate-300 font-semibold">
-            <span class="text-slate-500">Total Event Bulan Ini: <strong><?= count($bookings) ?></strong></span>
+            <span class="text-slate-500"><?= esc(pms_t('Total Event Bulan Ini:', 'Total Events This Month:')) ?> <strong><?= count($bookings) ?></strong></span>
         </form>
-        <a href="<?= base_url('sales/banquet-booking') ?>" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Booking Event Baru</a>
+        <a href="<?= base_url('sales/banquet-booking') ?>" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i><?= esc(pms_t('Booking Event Baru', 'New Event Booking')) ?></a>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-center text-[11px] font-bold text-slate-600 uppercase">
-            <?php foreach (['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $d): ?>
+            <?php foreach (pms_is_id() ? ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $d): ?>
                 <div class="py-2.5 border-r border-slate-200 last:border-r-0"><?= $d ?></div>
             <?php endforeach; ?>
         </div>

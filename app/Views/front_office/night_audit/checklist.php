@@ -169,12 +169,12 @@ $hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassi
 
                 <!-- 5. Mandatory Pre-Audit Database Backup -->
                 <tr>
-                    <td class="px-4 py-3.5 font-bold text-slate-800">Backup Database Pra-Running System (Wajib)</td>
+                    <td class="px-4 py-3.5 font-bold text-slate-800"><?= esc(pms_t('Backup Database Pra-Running System (Wajib)', 'Pre-Running System Database Backup (Mandatory)')) ?></td>
                     <td class="px-4 py-3.5 text-center">
                         <?php if (! empty($preAuditBackup)): ?>
-                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">OK (Siap)</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black"><?= esc(pms_t('OK (Siap)', 'OK (Ready)')) ?></span>
                         <?php else: ?>
-                            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">Belum Backup</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black"><?= esc(pms_t('Belum Backup', 'No Backup')) ?></span>
                         <?php endif; ?>
                     </td>
                     <td class="px-4 py-3.5 text-slate-600">
@@ -182,12 +182,12 @@ $hasIssues = ! empty($pending_arrivals) || ! empty($due_outs) || ! empty($unassi
                             <span class="font-mono font-bold text-emerald-700"><?= esc($preAuditBackup['filename']) ?></span>
                             (<?= esc($preAuditBackup['size_kb']) ?> KB &bull; <?= esc($preAuditBackup['created_at']) ?>)
                         <?php else: ?>
-                            Wajib melakukan Backup Database terlebih dahulu sebelum menjalankan Running System / Night Audit.
+                            <?= esc(pms_t('Wajib melakukan Backup Database terlebih dahulu sebelum menjalankan Running System / Night Audit.', 'You must create a Database Backup first before executing Running System / Night Audit.')) ?>
                         <?php endif; ?>
                     </td>
                     <td class="px-4 py-3.5 text-right">
                         <a href="<?= base_url('accounting/audit') ?>" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold text-[11px]">
-                            Backup &amp; Audit &rarr;
+                            <?= esc(pms_t('Backup & Audit', 'Backup & Audit')) ?> &rarr;
                         </a>
                     </td>
                 </tr>

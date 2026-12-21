@@ -27,7 +27,7 @@ class CashierAuditController extends BaseController
         $remittances = $db->table('pms_acct_remittances')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray();
 
         return view('accounting/cashier/daily_remittance', array_merge($this->viewData, [
-            'title'        => 'Setoran Kasir Harian (Daily Remittance)',
+            'title'        => pms_t('Setoran Kasir Harian (Daily Remittance)', 'Daily Cashier Remittance'),
             'date'         => $date,
             'foCollected'  => $foCollected,
             'fnbCollected' => $fnbCollected,
@@ -57,7 +57,7 @@ class CashierAuditController extends BaseController
             'created_at'      => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/daily-remittance')->with('success', "Setoran kasir {$remitNo} berhasil diverifikasi.");
+        return redirect()->to('accounting/daily-remittance')->with('success', pms_t("Setoran kasir {$remitNo} berhasil diverifikasi.", "Cashier remittance {$remitNo} verified successfully."));
     }
 
     /** GET /accounting/petty-cash */
@@ -77,7 +77,7 @@ class CashierAuditController extends BaseController
         $coas = $db->table('pms_coa')->where('deleted_at', null)->where('is_active', 1)->where('category', 'EXPENSE')->orderBy('code', 'ASC')->get()->getResultArray();
 
         return view('accounting/cashier/petty_cash', array_merge($this->viewData, [
-            'title'        => 'Kas Kecil (Petty Cash)',
+            'title'        => pms_t('Kas Kecil (Petty Cash)', 'Petty Cash'),
             'rows'         => $rows,
             'balance'      => $balance,
             'coas'         => $coas,
@@ -92,7 +92,7 @@ class CashierAuditController extends BaseController
         $desc = trim((string) $this->request->getPost('description'));
         $amt  = max(0, (float) $this->request->getPost('amount'));
         if ($desc === '' || $amt <= 0) {
-            return redirect()->back()->with('error', 'Keterangan dan nominal wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Keterangan dan nominal wajib diisi.', 'Description and amount are required.'));
         }
 
         $type  = (string) ($this->request->getPost('trx_type') ?: 'EXPENSE');
@@ -126,7 +126,7 @@ class CashierAuditController extends BaseController
             }
         }
 
-        return redirect()->to('accounting/petty-cash')->with('success', "Transaksi kas kecil {$vNo} dicatat.");
+        return redirect()->to('accounting/petty-cash')->with('success', pms_t("Transaksi kas kecil {$vNo} dicatat.", "Petty cash transaction {$vNo} recorded."));
     }
 
     /** GET /accounting/bank-reconciliation */
@@ -141,7 +141,7 @@ class CashierAuditController extends BaseController
             ->orderBy('r.statement_date', 'DESC')->limit(40)->get()->getResultArray();
 
         return view('accounting/cashier/bank_reconciliation', array_merge($this->viewData, [
-            'title'        => 'Rekonsiliasi Bank',
+            'title'        => pms_t('Rekonsiliasi Bank', 'Bank Reconciliation'),
             'banks'        => $banks,
             'recons'       => $recons,
             'businessDate' => $this->getBusinessDate(),
@@ -153,7 +153,7 @@ class CashierAuditController extends BaseController
     {
         $bankId = (int) $this->request->getPost('bank_account_id');
         if ($bankId <= 0) {
-            return redirect()->back()->with('error', 'Rekening bank wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Rekening bank wajib dipilih.', 'Please select a bank account.'));
         }
 
         $book = (float) $this->request->getPost('book_balance');
@@ -172,7 +172,7 @@ class CashierAuditController extends BaseController
             'created_at'        => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/bank-reconciliation')->with('success', 'Rekonsiliasi bank berhasil disimpan.');
+        return redirect()->to('accounting/bank-reconciliation')->with('success', pms_t('Rekonsiliasi bank berhasil disimpan.', 'Bank reconciliation saved successfully.'));
     }
 
     /** GET /accounting/daily-revenue */
@@ -199,7 +199,7 @@ class CashierAuditController extends BaseController
         )->getResultArray();
 
         return view('accounting/income_audit/daily_revenue', array_merge($this->viewData, [
-            'title'      => 'Ringkasan Revenue Harian',
+            'title'      => pms_t('Ringkasan Revenue Harian', 'Daily Revenue Summary'),
             'date'       => $date,
             'folioTotal' => $folioTotal,
             'fnbTotal'   => $fnbTotal,
@@ -224,7 +224,7 @@ class CashierAuditController extends BaseController
         $totalRebate = array_sum(array_map(fn($x) => (float) $x['rebate_amount'], $rebates));
 
         return view('accounting/income_audit/rebate_allowance', array_merge($this->viewData, [
-            'title'       => 'Rebate & Allowance Audit',
+            'title'       => pms_t('Audit Rebate & Allowance', 'Rebate & Allowance Audit'),
             'rebates'     => $rebates,
             'totalRebate' => $totalRebate,
         ]));

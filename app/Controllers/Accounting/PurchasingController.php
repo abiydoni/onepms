@@ -21,7 +21,7 @@ class PurchasingController extends BaseController
         $vendors     = $db->table('pms_acct_vendors')->where('deleted_at', null)->where('is_active', 1)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/purchasing/pr', array_merge($this->viewData, [
-            'title'        => 'Permintaan Pembelian (PR)',
+            'title'        => pms_t('Permintaan Pembelian (PR)', 'Purchase Request (PR)'),
             'prs'          => $prs,
             'departments'  => $departments,
             'items'        => $items,
@@ -41,7 +41,7 @@ class PurchasingController extends BaseController
             $itemName = $itm['name'] ?? 'Item';
         }
         if ($itemName === '') {
-            return redirect()->back()->with('error', 'Nama barang wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama barang wajib diisi.', 'Item name is required.'));
         }
 
         $qty  = max(0.01, (float) ($this->request->getPost('qty') ?: 1));
@@ -66,7 +66,7 @@ class PurchasingController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/purchase-request')->with('success', "Purchase Request {$prNo} berhasil dibuat.");
+        return redirect()->to('accounting/purchase-request')->with('success', pms_t("Purchase Request {$prNo} berhasil dibuat.", "Purchase Request {$prNo} created successfully."));
     }
 
     /** GET /accounting/purchase-order */
@@ -84,7 +84,7 @@ class PurchasingController extends BaseController
         $items   = $db->table('pms_acct_items')->where('deleted_at', null)->orderBy('name', 'ASC')->get()->getResultArray();
 
         return view('accounting/purchasing/po', array_merge($this->viewData, [
-            'title'        => 'Pesanan Pembelian (PO)',
+            'title'        => pms_t('Pesanan Pembelian (PO)', 'Purchase Order (PO)'),
             'pos'          => $pos,
             'vendors'      => $vendors,
             'openPrs'      => $openPrs,
@@ -110,7 +110,7 @@ class PurchasingController extends BaseController
             }
         }
         if ($vendorId <= 0 || $desc === '') {
-            return redirect()->back()->with('error', 'Vendor dan Deskripsi barang wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Vendor dan Deskripsi barang wajib diisi.', 'Vendor and item description are required.'));
         }
 
         $qty   = max(0.01, (float) ($this->request->getPost('qty') ?: 1));
@@ -138,7 +138,7 @@ class PurchasingController extends BaseController
             $db->table('pms_acct_prs')->where('id', (int) $prId)->update(['status' => 'CONVERTED_PO', 'updated_at' => date('Y-m-d H:i:s')]);
         }
 
-        return redirect()->to('accounting/purchase-order')->with('success', "Purchase Order {$poNo} dibuat (menunggu persetujuan di PO Approval).");
+        return redirect()->to('accounting/purchase-order')->with('success', pms_t("Purchase Order {$poNo} dibuat (menunggu persetujuan di PO Approval).", "Purchase Order {$poNo} created (awaiting approval in PO Approval)."));
     }
 
     /** GET /accounting/po-approval */
@@ -154,7 +154,7 @@ class PurchasingController extends BaseController
             ->get()->getResultArray();
 
         return view('accounting/purchasing/po_approval', array_merge($this->viewData, [
-            'title' => 'Persetujuan Purchase Order (PO Approval)',
+            'title' => pms_t('Persetujuan Purchase Order (PO Approval)', 'Purchase Order Approval'),
             'pos'   => $pos,
         ]));
     }
@@ -170,6 +170,6 @@ class PurchasingController extends BaseController
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/po-approval')->with('success', "Status PO diperbarui ke {$status}.");
+        return redirect()->to('accounting/po-approval')->with('success', pms_t("Status PO diperbarui ke {$status}.", "PO status updated to {$status}."));
     }
 }

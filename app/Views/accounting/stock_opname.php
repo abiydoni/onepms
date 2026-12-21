@@ -8,14 +8,14 @@
     <?php if (session('success')): ?><div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-2.5 text-xs font-semibold"><?= esc(session('success')) ?></div><?php endif; ?>
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-200 font-bold text-xs text-slate-800">Input Stock Opname Fisik</div>
+        <div class="px-4 py-3 border-b border-slate-200 font-bold text-xs text-slate-800"><?= pms_t('Input Stock Opname Fisik', 'Physical Stock Opname Entry') ?></div>
         <table class="w-full text-left text-xs">
             <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                <tr><th class="px-4 py-2.5">Barang</th><th class="px-4 py-2.5">Gudang</th><th class="px-4 py-2.5 text-center">Stok Sistem</th><th class="px-4 py-2.5 text-right">Stok Fisik Aktual</th></tr>
+                <tr><th class="px-4 py-2.5"><?= pms_t('Barang', 'Item') ?></th><th class="px-4 py-2.5"><?= pms_t('Gudang', 'Store') ?></th><th class="px-4 py-2.5 text-center"><?= pms_t('Stok Sistem', 'System Stock') ?></th><th class="px-4 py-2.5 text-right"><?= pms_t('Stok Fisik Aktual', 'Actual Physical Stock') ?></th></tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <?php if (empty($items)): ?>
-                    <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">Belum ada item di Master Barang.</td></tr>
+                    <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400"><?= pms_t('Belum ada item di Master Barang.', 'No items in Item Master yet.') ?></td></tr>
                 <?php else: foreach ($items as $i): ?>
                     <tr>
                         <td class="px-4 py-3 font-bold text-slate-900"><?= esc($i['name']) ?> <span class="font-mono text-slate-400 text-[11px]">(<?= esc($i['item_code']) ?>)</span></td>
@@ -26,8 +26,8 @@
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="item_id" value="<?= (int) $i['id'] ?>">
                                 <input type="number" step="0.01" min="0" name="actual_stock" value="<?= esc($i['current_stock']) ?>" class="w-24 px-2 py-1 rounded border border-slate-300 text-right">
-                                <input type="text" name="notes" placeholder="Catatan" class="w-32 px-2 py-1 rounded border border-slate-300">
-                                <button type="submit" class="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold">Sesuaikan</button>
+                                <input type="text" name="notes" placeholder="<?= esc(pms_t('Catatan', 'Notes')) ?>" class="w-32 px-2 py-1 rounded border border-slate-300">
+                                <button type="submit" class="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold"><?= pms_t('Sesuaikan', 'Adjust') ?></button>
                             </form>
                         </td>
                     </tr>

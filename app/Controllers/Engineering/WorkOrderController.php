@@ -75,7 +75,7 @@ class WorkOrderController extends BaseController
         $users = (new PmsUserModel())->where('is_active', 1)->orderBy('full_name', 'ASC')->findAll();
 
         return view('engineering/work_order/index', array_merge($this->viewData, [
-            'title'      => 'Daftar Work Order',
+            'title'      => pms_t('Daftar Work Order', 'Work Order List'),
             'workOrders' => $workOrders,
             'kpi'        => $kpi,
             'users'      => $users,
@@ -93,7 +93,7 @@ class WorkOrderController extends BaseController
         $users       = (new PmsUserModel())->where('is_active', 1)->orderBy('full_name', 'ASC')->findAll();
 
         return view('engineering/work_order/create', array_merge($this->viewData, [
-            'title'        => 'Buat Work Order Baru',
+            'title'        => pms_t('Buat Work Order Baru', 'Create New Work Order'),
             'rooms'        => $rooms,
             'venues'       => $venues,
             'assets'       => $assets,
@@ -112,7 +112,7 @@ class WorkOrderController extends BaseController
     {
         $title = trim((string) $this->request->getPost('title'));
         if ($title === '') {
-            return redirect()->back()->withInput()->with('error', 'Judul kerusakan / pekerjaan wajib diisi.');
+            return redirect()->back()->withInput()->with('error', pms_t('Judul kerusakan / pekerjaan wajib diisi.', 'Issue / work title is required.'));
         }
 
         $roomId       = trim((string) $this->request->getPost('room_id'));
@@ -154,9 +154,12 @@ class WorkOrderController extends BaseController
             (new EngAssetModel())->update((int) $assetId, ['condition_status' => 'UNDER_MAINTENANCE']);
         }
 
-        $msg = "Work Order {$woNo} berhasil dibuat.";
+        $msg = pms_t("Work Order {$woNo} berhasil dibuat.", "Work Order {$woNo} has been created.");
         if ($roomBlockId) {
-            $msg .= ' Kamar otomatis di-set OOO (Out of Order) di Front Office & Housekeeping.';
+            $msg .= pms_t(
+                ' Kamar otomatis di-set OOO (Out of Order) di Front Office & Housekeeping.',
+                ' Room was automatically set to OOO (Out of Order) in Front Office & Housekeeping.'
+            );
         }
 
         return redirect()->to('engineering/wo-list')->with('success', $msg);
@@ -167,7 +170,7 @@ class WorkOrderController extends BaseController
     {
         $wo = $this->woModel->find($id);
         if (! $wo) {
-            return redirect()->to('engineering/wo-list')->with('error', 'Work Order tidak ditemukan.');
+            return redirect()->to('engineering/wo-list')->with('error', pms_t('Work Order tidak ditemukan.', 'Work Order not found.'));
         }
 
         $status     = strtoupper(trim((string) ($this->request->getPost('status') ?: $wo['status'])));
@@ -199,7 +202,10 @@ class WorkOrderController extends BaseController
             // 1. Release linked OOO Room Block -> set Vacant Dirty (VD) + create HK Task
             if (! empty($wo['room_block_id']) && ! empty($wo['room_id'])) {
                 $this->releaseRoomMaintenance((int) $wo['room_id'], (int) $wo['room_block_id'], $wo['wo_no']);
-                $extraMsg .= ' Kamar dilepas dari OOO ke Vacant Dirty (VD) & tugas pembersihan dikirim ke Housekeeping.';
+                $extraMsg .= pms_t(
+                    ' Kamar dilepas dari OOO ke Vacant Dirty (VD) & tugas pembersihan dikirim ke Housekeeping.',
+                    ' Room was released from OOO to Vacant Dirty (VD) & a cleaning task was sent to Housekeeping.'
+                );
             }
             // 2. Mark linked Asset back to GOOD
             if (! empty($wo['asset_id'])) {
@@ -210,7 +216,10 @@ class WorkOrderController extends BaseController
             }
         }
 
-        return redirect()->to('engineering/wo-list')->with('success', "Status {$wo['wo_no']} diperbarui ke {$status}.{$extraMsg}");
+        return redirect()->to('engineering/wo-list')->with('success', pms_t(
+            "Status {$wo['wo_no']} diperbarui ke {$status}.",
+            "Status of {$wo['wo_no']} updated to {$status}."
+        ) . $extraMsg);
     }
 
     /** GET /engineering/wo-history */
@@ -240,7 +249,7 @@ class WorkOrderController extends BaseController
         $totalCost = array_sum(array_map(fn($w) => (float) $w['actual_cost'], $history));
 
         return view('engineering/work_order/history', array_merge($this->viewData, [
-            'title'     => 'Riwayat Perbaikan',
+            'title'     => pms_t('Riwayat Perbaikan', 'Repair History'),
             'history'   => $history,
             'totalCost' => $totalCost,
             'filters'   => ['category' => $category, 'month' => $month],
@@ -308,7 +317,7 @@ class WorkOrderController extends BaseController
                 'old_status_id' => $oldStatusId,
                 'new_status_id' => (int) $vd['id'],
                 'changed_by'    => session('pms_user_id') ?: null,
-                'remarks'       => "Engineering {$woNo} selesai — dirilis ke Vacant Dirty (VD)",
+                'remarks'       => pms_t("Engineering {$woNo} selesai — dirilis ke Vacant Dirty (VD)", "Engineering {$woNo} completed — released to Vacant Dirty (VD)"),
             ]);
         }
 
@@ -318,7 +327,7 @@ class WorkOrderController extends BaseController
             'task_type' => 'General Cleaning',
             'priority'  => 'High',
             'status'    => 'Pending',
-            'notes'     => "Pasca perbaikan Engineering ({$woNo}). Kamar telah dirilis dari OOO.",
+            'notes'     => pms_t("Pasca perbaikan Engineering ({$woNo}). Kamar telah dirilis dari OOO.", "Post-Engineering repair ({$woNo}). Room has been released from OOO."),
         ]);
     }
 }

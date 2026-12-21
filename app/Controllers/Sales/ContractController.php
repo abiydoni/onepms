@@ -41,7 +41,7 @@ class ContractController extends BaseController
         $ratePlans = (new RatePlanModel())->orderBy('name', 'ASC')->findAll();
 
         return view('sales/contracts/corporate_rates', array_merge($this->viewData, [
-            'title'     => 'Kontrak Tarif Corporate',
+            'title'     => pms_t('Kontrak Tarif Corporate', 'Corporate Rate Contracts'),
             'rates'     => $rates,
             'companies' => $companies,
             'roomTypes' => $roomTypes,
@@ -54,7 +54,7 @@ class ContractController extends BaseController
     {
         $companyId = (int) $this->request->getPost('fo_company_id');
         if ($companyId <= 0) {
-            return redirect()->back()->with('error', 'Perusahaan / Travel Agent wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Perusahaan / Travel Agent wajib dipilih.', 'Company / Travel Agent is required.'));
         }
 
         $rtId = trim((string) $this->request->getPost('room_type_id'));
@@ -75,7 +75,7 @@ class ContractController extends BaseController
             'terms'            => trim((string) $this->request->getPost('terms')) ?: null,
         ]);
 
-        return redirect()->to('sales/corporate-rates')->with('success', 'Kontrak tarif corporate berhasil ditambahkan.');
+        return redirect()->to('sales/corporate-rates')->with('success', pms_t('Kontrak tarif corporate berhasil ditambahkan.', 'Corporate rate contract added successfully.'));
     }
 
     /** POST /sales/corporate-rates/update/(:num) */
@@ -83,14 +83,14 @@ class ContractController extends BaseController
     {
         $status = (string) ($this->request->getPost('status') ?: 'ACTIVE');
         $this->rateModel->update($id, ['status' => $status]);
-        return redirect()->to('sales/corporate-rates')->with('success', 'Status kontrak tarif diperbarui.');
+        return redirect()->to('sales/corporate-rates')->with('success', pms_t('Status kontrak tarif diperbarui.', 'Rate contract status updated.'));
     }
 
     /** POST /sales/corporate-rates/delete/(:num) */
     public function deleteRate(int $id)
     {
         $this->rateModel->delete($id);
-        return redirect()->to('sales/corporate-rates')->with('success', 'Kontrak tarif dihapus.');
+        return redirect()->to('sales/corporate-rates')->with('success', pms_t('Kontrak tarif dihapus.', 'Rate contract deleted.'));
     }
 
     /** GET /sales/allotment */
@@ -109,7 +109,7 @@ class ContractController extends BaseController
         $roomTypes = (new RoomTypeModel())->orderBy('name', 'ASC')->findAll();
 
         return view('sales/contracts/allotment', array_merge($this->viewData, [
-            'title'      => 'Manajemen Allotment',
+            'title'      => pms_t('Manajemen Allotment', 'Allotment Management'),
             'allotments' => $allotments,
             'companies'  => $companies,
             'roomTypes'  => $roomTypes,
@@ -122,7 +122,7 @@ class ContractController extends BaseController
         $companyId  = (int) $this->request->getPost('fo_company_id');
         $roomTypeId = (int) $this->request->getPost('room_type_id');
         if ($companyId <= 0 || $roomTypeId <= 0) {
-            return redirect()->back()->with('error', 'Perusahaan/OTA dan Tipe Kamar wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Perusahaan/OTA dan Tipe Kamar wajib dipilih.', 'Company/OTA and Room Type are required.'));
         }
 
         $this->allotmentModel->insert([
@@ -138,7 +138,7 @@ class ContractController extends BaseController
             'notes'           => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('sales/allotment')->with('success', 'Allotment kamar berhasil ditambahkan.');
+        return redirect()->to('sales/allotment')->with('success', pms_t('Allotment kamar berhasil ditambahkan.', 'Room allotment added successfully.'));
     }
 
     /** POST /sales/allotment/update/(:num) */
@@ -146,7 +146,7 @@ class ContractController extends BaseController
     {
         $allot = $this->allotmentModel->find($id);
         if (! $allot) {
-            return redirect()->to('sales/allotment')->with('error', 'Allotment tidak ditemukan.');
+            return redirect()->to('sales/allotment')->with('error', pms_t('Allotment tidak ditemukan.', 'Allotment not found.'));
         }
 
         $data = [];
@@ -160,14 +160,14 @@ class ContractController extends BaseController
             $this->allotmentModel->update($id, $data);
         }
 
-        return redirect()->to('sales/allotment')->with('success', 'Allotment berhasil diperbarui.');
+        return redirect()->to('sales/allotment')->with('success', pms_t('Allotment berhasil diperbarui.', 'Allotment updated successfully.'));
     }
 
     /** POST /sales/allotment/delete/(:num) */
     public function deleteAllotment(int $id)
     {
         $this->allotmentModel->delete($id);
-        return redirect()->to('sales/allotment')->with('success', 'Allotment dihapus.');
+        return redirect()->to('sales/allotment')->with('success', pms_t('Allotment dihapus.', 'Allotment deleted.'));
     }
 
     /** GET /sales/promos */
@@ -182,7 +182,7 @@ class ContractController extends BaseController
             ->get()->getResultArray();
 
         return view('sales/contracts/promos', array_merge($this->viewData, [
-            'title'  => 'Promo & Voucher',
+            'title'  => pms_t('Promo & Voucher', 'Promos & Vouchers'),
             'promos' => $promos,
         ]));
     }
@@ -193,7 +193,7 @@ class ContractController extends BaseController
         $code = strtoupper(trim((string) $this->request->getPost('code')));
         $name = trim((string) $this->request->getPost('name'));
         if ($code === '' || $name === '') {
-            return redirect()->back()->with('error', 'Kode dan Nama Promo wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Kode dan Nama Promo wajib diisi.', 'Promo code and name are required.'));
         }
 
         $this->promoModel->insert([
@@ -207,7 +207,7 @@ class ContractController extends BaseController
             'is_active'      => 1,
         ]);
 
-        return redirect()->to('sales/promos')->with('success', "Promo '{$code}' berhasil dibuat dan aktif di Front Office Reservasi.");
+        return redirect()->to('sales/promos')->with('success', pms_t("Promo '{$code}' berhasil dibuat dan aktif di Front Office Reservasi.", "Promo '{$code}' created and active in Front Office Reservations."));
     }
 
     /** POST /sales/promos/toggle/(:num) */
@@ -217,13 +217,13 @@ class ContractController extends BaseController
         if ($p) {
             $this->promoModel->update($id, ['is_active' => empty($p['is_active']) ? 1 : 0]);
         }
-        return redirect()->to('sales/promos')->with('success', 'Status promo diperbarui.');
+        return redirect()->to('sales/promos')->with('success', pms_t('Status promo diperbarui.', 'Promo status updated.'));
     }
 
     /** POST /sales/promos/delete/(:num) */
     public function deletePromo(int $id)
     {
         $this->promoModel->delete($id);
-        return redirect()->to('sales/promos')->with('success', 'Promo dihapus.');
+        return redirect()->to('sales/promos')->with('success', pms_t('Promo dihapus.', 'Promo deleted.'));
     }
 }

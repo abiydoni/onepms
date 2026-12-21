@@ -87,13 +87,15 @@ class DashboardController extends BaseController
             [$businessDate]
         )->getRowArray()['total'] ?? 0);
 
+        $otherLabel = pms_t('Lainnya', 'Other');
         $byMethod = $db->query(
-            "SELECT COALESCE(pt.name, 'Lainnya') AS method_name, COUNT(p.id) AS trx_count, COALESCE(SUM(p.amount), 0) AS total_amount
+            "SELECT COALESCE(pt.name, ?) AS method_name, COUNT(p.id) AS trx_count, COALESCE(SUM(p.amount), 0) AS total_amount
              FROM pms_payments p
              LEFT JOIN pms_payment_types pt ON pt.id = p.payment_type_id
              WHERE p.deleted_at IS NULL
              GROUP BY pt.id, pt.name
-             ORDER BY total_amount DESC"
+             ORDER BY total_amount DESC",
+            [$otherLabel]
         )->getResultArray();
 
         return view('dashboard/revenue_stats', array_merge($this->viewData, [

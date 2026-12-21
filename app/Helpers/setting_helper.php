@@ -58,6 +58,26 @@ if (!function_exists('ld')) {
     }
 }
 
+if (!function_exists('pms_is_id')) {
+    /**
+     * Check whether the active UI locale is Indonesian.
+     */
+    function pms_is_id(): bool
+    {
+        return service('request')->getLocale() === 'id';
+    }
+}
+
+if (!function_exists('pms_t')) {
+    /**
+     * Bilingual inline translation helper (Indonesian / English) respecting active locale.
+     */
+    function pms_t(string $idText, string $enText): string
+    {
+        return pms_is_id() ? $idText : $enText;
+    }
+}
+
 if (!function_exists('pms_is_image_icon')) {
     /**
      * Cek apakah nilai icon adalah path/URL gambar (PNG, SVG, WebP, JPG, GIF, ICO).

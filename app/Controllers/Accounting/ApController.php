@@ -17,7 +17,7 @@ class ApController extends BaseController
             ->where('v.deleted_at', null)->orderBy('v.name', 'ASC')->get()->getResultArray();
 
         return view('accounting/vendor_list', array_merge($this->viewData, [
-            'title'   => 'Daftar Vendor / Supplier',
+            'title'   => pms_t('Daftar Vendor / Supplier', 'Vendor / Supplier List'),
             'vendors' => $vendors,
         ]));
     }
@@ -27,7 +27,7 @@ class ApController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->back()->with('error', 'Nama vendor wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama vendor wajib diisi.', 'Vendor name is required.'));
         }
 
         $db   = \Config\Database::connect();
@@ -48,7 +48,7 @@ class ApController extends BaseController
             'updated_at'     => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/vendor-list')->with('success', "Vendor '{$name}' berhasil ditambahkan.");
+        return redirect()->to('accounting/vendor-list')->with('success', pms_t("Vendor '{$name}' berhasil ditambahkan.", "Vendor '{$name}' added successfully."));
     }
 
     /** GET /accounting/purchase-invoice */
@@ -66,7 +66,7 @@ class ApController extends BaseController
         $coas    = $db->table('pms_coa')->where('deleted_at', null)->where('is_active', 1)->whereIn('category', ['EXPENSE', 'ASSET'])->orderBy('code', 'ASC')->get()->getResultArray();
 
         return view('accounting/purchase_invoice', array_merge($this->viewData, [
-            'title'        => 'Invoice Pembelian / Hutang (AP)',
+            'title'        => pms_t('Invoice Pembelian / Hutang (AP)', 'Purchase Invoices / Accounts Payable'),
             'bills'        => $bills,
             'vendors'      => $vendors,
             'coas'         => $coas,
@@ -80,14 +80,14 @@ class ApController extends BaseController
         $vendorId = (int) $this->request->getPost('vendor_id');
         $amount   = max(0, (float) $this->request->getPost('total_amount'));
         if ($vendorId <= 0 || $amount <= 0) {
-            return redirect()->back()->with('error', 'Vendor dan Nominal Invoice wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Vendor dan Nominal Invoice wajib diisi.', 'Vendor and invoice amount are required.'));
         }
 
         $db     = \Config\Database::connect();
         $billNo = strtoupper(trim((string) $this->request->getPost('bill_no'))) ?: ('BILL-' . date('Ym') . '-' . str_pad((string) ($db->table('pms_acct_ap_invoices')->countAllResults() + 1), 3, '0', STR_PAD_LEFT));
         $date   = (string) ($this->request->getPost('bill_date') ?: $this->getBusinessDate());
         $coaId  = trim((string) $this->request->getPost('expense_coa_id'));
-        $desc   = trim((string) $this->request->getPost('description')) ?: 'Tagihan Supplier';
+        $desc   = trim((string) $this->request->getPost('description')) ?: pms_t('Tagihan Supplier', 'Supplier Bill');
 
         $db->table('pms_acct_ap_invoices')->insert([
             'bill_no'        => $billNo,
@@ -117,7 +117,7 @@ class ApController extends BaseController
             ]);
         }
 
-        return redirect()->to('accounting/purchase-invoice')->with('success', "Invoice Pembelian {$billNo} dicatat & otomatis masuk Jurnal.");
+        return redirect()->to('accounting/purchase-invoice')->with('success', pms_t("Invoice Pembelian {$billNo} dicatat & otomatis masuk Jurnal.", "Purchase invoice {$billNo} recorded & auto-posted to Journal."));
     }
 
     /** GET /accounting/payment-voucher */
@@ -140,7 +140,7 @@ class ApController extends BaseController
         $banks = (new BankAccountModel())->where('is_active', 1)->findAll();
 
         return view('accounting/payment_voucher', array_merge($this->viewData, [
-            'title'        => 'Voucher Pembayaran Hutang (AP Payment)',
+            'title'        => pms_t('Voucher Pembayaran Hutang (AP Payment)', 'AP Payment Voucher'),
             'vouchers'     => $vouchers,
             'openBills'    => $openBills,
             'banks'        => $banks,
@@ -156,7 +156,7 @@ class ApController extends BaseController
         $amt    = max(0, (float) $this->request->getPost('amount'));
         $bill   = $db->table('pms_acct_ap_invoices')->where('id', $billId)->get()->getRowArray();
         if (! $bill || $amt <= 0) {
-            return redirect()->back()->with('error', 'Tagihan AP dan nominal bayar wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Tagihan AP dan nominal bayar wajib diisi.', 'AP bill and payment amount are required.'));
         }
 
         $vNo    = 'PV-' . date('Ym') . '-' . str_pad((string) ($db->table('pms_acct_ap_payments')->countAllResults() + 1), 4, '0', STR_PAD_LEFT);
@@ -191,7 +191,7 @@ class ApController extends BaseController
             ]);
         }
 
-        return redirect()->to('accounting/payment-voucher')->with('success', "Voucher bayar {$vNo} dicatat & otomatis masuk Jurnal.");
+        return redirect()->to('accounting/payment-voucher')->with('success', pms_t("Voucher bayar {$vNo} dicatat & otomatis masuk Jurnal.", "Payment voucher {$vNo} recorded & auto-posted to Journal."));
     }
 
     /** GET /accounting/ap-aging */
@@ -222,7 +222,7 @@ class ApController extends BaseController
         }
 
         return view('accounting/ap/aging', array_merge($this->viewData, [
-            'title'   => 'Aging Hutang (AP Aging)',
+            'title'   => pms_t('Aging Hutang (AP Aging)', 'Accounts Payable Aging'),
             'today'   => $today,
             'buckets' => array_values($buckets),
         ]));

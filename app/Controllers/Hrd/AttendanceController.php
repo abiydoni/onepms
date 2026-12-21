@@ -34,7 +34,7 @@ class AttendanceController extends BaseController
         }
 
         return view('hrd/attendance/daily', array_merge($this->viewData, [
-            'title'     => 'Absensi Harian',
+            'title'     => pms_t('Absensi Harian', 'Daily Attendance'),
             'date'      => $date,
             'employees' => $employees,
             'kpi'       => $kpi,
@@ -48,7 +48,7 @@ class AttendanceController extends BaseController
         $empId = (int) $this->request->getPost('employee_id');
         $date  = (string) ($this->request->getPost('attendance_date') ?: $this->getBusinessDate());
         if ($empId <= 0) {
-            return redirect()->back()->with('error', 'Karyawan tidak valid.');
+            return redirect()->back()->with('error', pms_t('Karyawan tidak valid.', 'Invalid employee.'));
         }
 
         $payload = [
@@ -76,7 +76,7 @@ class AttendanceController extends BaseController
             $db->table('pms_hr_attendances')->insert($payload);
         }
 
-        return redirect()->to('hrd/daily-attendance?date=' . urlencode($date))->with('success', 'Absensi berhasil disimpan.');
+        return redirect()->to('hrd/daily-attendance?date=' . urlencode($date))->with('success', pms_t('Absensi berhasil disimpan.', 'Attendance saved successfully.'));
     }
 
     /** GET /hrd/shift-roster */
@@ -111,7 +111,7 @@ class AttendanceController extends BaseController
         }
 
         return view('hrd/attendance/roster', array_merge($this->viewData, [
-            'title'     => 'Jadwal Shift (Roster 7 Hari)',
+            'title'     => pms_t('Jadwal Shift (Roster 7 Hari)', 'Shift Schedule (7-Day Roster)'),
             'startDate' => $week,
             'days'      => $days,
             'employees' => $employees,
@@ -130,7 +130,7 @@ class AttendanceController extends BaseController
         $startDate  = (string) ($this->request->getPost('start_date') ?: $rosterDate);
 
         if ($empId <= 0 || $rosterDate === '') {
-            return redirect()->back()->with('error', 'Data jadwal tidak valid.');
+            return redirect()->back()->with('error', pms_t('Data jadwal tidak valid.', 'Invalid schedule data.'));
         }
 
         $isOff   = ($shiftVal === 'OFF') ? 1 : 0;
@@ -156,7 +156,7 @@ class AttendanceController extends BaseController
             $db->table('pms_hr_shift_rosters')->insert($payload);
         }
 
-        return redirect()->to('hrd/shift-roster?start_date=' . urlencode($startDate))->with('success', 'Jadwal shift diperbarui.');
+        return redirect()->to('hrd/shift-roster?start_date=' . urlencode($startDate))->with('success', pms_t('Jadwal shift diperbarui.', 'Shift schedule updated.'));
     }
 
     /** GET /hrd/overtime */
@@ -175,7 +175,7 @@ class AttendanceController extends BaseController
         $employees = $db->table('pms_hr_employees')->where('deleted_at', null)->where('employment_status', 'ACTIVE')->orderBy('full_name', 'ASC')->get()->getResultArray();
 
         return view('hrd/attendance/overtime', array_merge($this->viewData, [
-            'title'        => 'Data Lembur Karyawan',
+            'title'        => pms_t('Data Lembur Karyawan', 'Employee Overtime Records'),
             'overtimes'    => $overtimes,
             'employees'    => $employees,
             'businessDate' => $this->getBusinessDate(),
@@ -189,7 +189,7 @@ class AttendanceController extends BaseController
         $hours = max(0.5, (float) ($this->request->getPost('hours') ?: 1));
         $rate  = max(0, (float) ($this->request->getPost('rate_per_hour') ?: 25000));
         if ($empId <= 0) {
-            return redirect()->back()->with('error', 'Karyawan wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Karyawan wajib dipilih.', 'Employee must be selected.'));
         }
 
         \Config\Database::connect()->table('pms_hr_overtimes')->insert([
@@ -205,7 +205,7 @@ class AttendanceController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/overtime')->with('success', 'Pengajuan lembur dicatat (menunggu approval untuk masuk Payroll).');
+        return redirect()->to('hrd/overtime')->with('success', pms_t('Pengajuan lembur dicatat (menunggu approval untuk masuk Payroll).', 'Overtime request recorded (awaiting approval to be included in Payroll).'));
     }
 
     /** POST /hrd/overtime/update/(:num) */
@@ -218,6 +218,6 @@ class AttendanceController extends BaseController
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/overtime')->with('success', "Status lembur diubah menjadi {$status}.");
+        return redirect()->to('hrd/overtime')->with('success', pms_t("Status lembur diubah menjadi {$status}.", "Overtime status updated to {$status}."));
     }
 }

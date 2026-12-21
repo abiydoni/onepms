@@ -17,19 +17,19 @@ class EnergyController extends BaseController
     /** GET /engineering/electricity-log */
     public function electricity()
     {
-        return $this->renderEnergy('ELECTRICITY', 'Catat Meter Listrik', 'kWh', 'Main PLN', 1444.70, 'engineering/electricity-log');
+        return $this->renderEnergy('ELECTRICITY', pms_t('Catat Meter Listrik', 'Electricity Meter Log'), 'kWh', pms_t('Main PLN', 'Main Electricity'), 1444.70, 'engineering/electricity-log');
     }
 
     /** GET /engineering/water-log */
     public function water()
     {
-        return $this->renderEnergy('WATER', 'Catat Meter Air', 'm3', 'PDAM Utama', 7500.00, 'engineering/water-log');
+        return $this->renderEnergy('WATER', pms_t('Catat Meter Air', 'Water Meter Log'), 'm3', pms_t('PDAM Utama', 'Main Water Meter'), 7500.00, 'engineering/water-log');
     }
 
     /** GET /engineering/gas-fuel-log */
     public function gasFuel()
     {
-        return $this->renderEnergy('GAS_FUEL', 'Catat Gas & BBM', 'Liter', 'Solar Genset / LPG', 15000.00, 'engineering/gas-fuel-log');
+        return $this->renderEnergy('GAS_FUEL', pms_t('Catat Gas & BBM', 'Gas & Fuel Log'), pms_t('Liter', 'Liters'), pms_t('Solar Genset / LPG', 'Genset Diesel / LPG'), 15000.00, 'engineering/gas-fuel-log');
     }
 
     private function renderEnergy(string $meterType, string $title, string $defaultUnit, string $defaultMeter, float $defaultRate, string $routeBase)
@@ -93,7 +93,10 @@ class EnergyController extends BaseController
             'notes'        => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to($redirectTo)->with('success', "Pencatatan meter '{$meterName}' tersimpan (Pemakaian: " . number_format($usage, 2) . ").");
+        return redirect()->to($redirectTo)->with('success', pms_t(
+            "Pencatatan meter '{$meterName}' tersimpan (Pemakaian: " . number_format($usage, 2) . ").",
+            "Meter reading '{$meterName}' saved (Usage: " . number_format($usage, 2) . ")."
+        ));
     }
 
     /** POST /engineering/{electricity-log|water-log|gas-fuel-log}/delete/(:num) */
@@ -101,6 +104,6 @@ class EnergyController extends BaseController
     {
         $redirectTo = (string) ($this->request->getPost('redirect_to') ?: 'engineering/electricity-log');
         $this->energyModel->delete($id);
-        return redirect()->to($redirectTo)->with('success', 'Data meter dihapus.');
+        return redirect()->to($redirectTo)->with('success', pms_t('Data meter dihapus.', 'Meter record deleted.'));
     }
 }

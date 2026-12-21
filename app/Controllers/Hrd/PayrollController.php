@@ -20,7 +20,7 @@ class PayrollController extends BaseController
             ->get()->getResultArray();
 
         return view('hrd/payroll/salary_structure', array_merge($this->viewData, [
-            'title'     => 'Struktur Gaji Karyawan',
+            'title'     => pms_t('Struktur Gaji Karyawan', 'Employee Salary Structure'),
             'employees' => $employees,
         ]));
     }
@@ -38,7 +38,7 @@ class PayrollController extends BaseController
             'updated_at'      => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/salary-structure')->with('success', 'Struktur gaji karyawan diperbarui.');
+        return redirect()->to('hrd/salary-structure')->with('success', pms_t('Struktur gaji karyawan diperbarui.', 'Employee salary structure updated.'));
     }
 
     /** GET /hrd/service-charge — Menarik pool Service Charge live dari F&B & Hotel Revenue */
@@ -70,7 +70,7 @@ class PayrollController extends BaseController
         $currentSc   = $db->table('pms_hr_service_charges')->where('period_ym', $period)->get()->getRowArray();
 
         return view('hrd/payroll/service_charge', array_merge($this->viewData, [
-            'title'         => 'Distribusi Service Charge',
+            'title'         => pms_t('Distribusi Service Charge', 'Service Charge Distribution'),
             'period'        => $period,
             'estimatedPool' => $estimatedPool,
             'fnbSc'         => $fnbSc,
@@ -118,7 +118,10 @@ class PayrollController extends BaseController
         }
 
         return redirect()->to('hrd/service-charge?period=' . urlencode($period))
-            ->with('success', "Distribusi Service Charge {$period} difinalisasi (Rp " . number_format($perPt, 0, ',', '.') . " / poin).");
+            ->with('success', pms_t(
+                "Distribusi Service Charge {$period} difinalisasi (Rp " . number_format($perPt, 0, ',', '.') . ' / poin).',
+                "Service Charge distribution for {$period} finalized (Rp " . number_format($perPt, 0, ',', '.') . ' / pt).'
+            ));
     }
 
     /** GET /hrd/payroll-run */
@@ -128,7 +131,7 @@ class PayrollController extends BaseController
         $runs = $db->table('pms_hr_payroll_runs')->orderBy('period_ym', 'DESC')->orderBy('id', 'DESC')->get()->getResultArray();
 
         return view('hrd/payroll/payroll_run', array_merge($this->viewData, [
-            'title'         => 'Proses Penggajian (Payroll Run)',
+            'title'         => pms_t('Proses Penggajian (Payroll Run)', 'Payroll Run'),
             'runs'          => $runs,
             'defaultPeriod' => substr($this->getBusinessDate(), 0, 7),
         ]));
@@ -144,7 +147,7 @@ class PayrollController extends BaseController
             ->where('deleted_at', null)->where('employment_status', 'ACTIVE')->get()->getResultArray();
 
         if (empty($employees)) {
-            return redirect()->to('hrd/payroll-run')->with('error', 'Belum ada karyawan aktif. Tambahkan karyawan terlebih dahulu di Daftar Karyawan.');
+            return redirect()->to('hrd/payroll-run')->with('error', pms_t('Belum ada karyawan aktif. Tambahkan karyawan terlebih dahulu di Daftar Karyawan.', 'No active employees found. Please add employees in the Employee List first.'));
         }
 
         $scRow = $db->table('pms_hr_service_charges')->where('period_ym', $period)->get()->getRowArray();
@@ -214,7 +217,10 @@ class PayrollController extends BaseController
             'total_net'        => $sumNet,
         ]);
 
-        return redirect()->to('hrd/payroll-run')->with('success', "Payroll {$payNo} berhasil diproses untuk " . count($employees) . ' karyawan.');
+        return redirect()->to('hrd/payroll-run')->with('success', pms_t(
+            "Payroll {$payNo} berhasil diproses untuk " . count($employees) . ' karyawan.',
+            "Payroll {$payNo} processed successfully for " . count($employees) . ' employees.'
+        ));
     }
 
     /** POST /hrd/payroll-run/update/(:num) — Posting Jurnal Gaji otomatis ke Accounting (pms_journal_entries) */
@@ -223,7 +229,7 @@ class PayrollController extends BaseController
         $db  = \Config\Database::connect();
         $run = $db->table('pms_hr_payroll_runs')->where('id', $id)->get()->getRowArray();
         if (! $run || ! empty($run['journal_posted'])) {
-            return redirect()->to('hrd/payroll-run')->with('error', 'Payroll tidak ditemukan atau jurnal sudah pernah diposting.');
+            return redirect()->to('hrd/payroll-run')->with('error', pms_t('Payroll tidak ditemukan atau jurnal sudah pernah diposting.', 'Payroll not found or journal has already been posted.'));
         }
 
         $expenseCoa = JournalEntryModel::resolveCoaId(['6100', '5100', '6000', '5000']);
@@ -240,7 +246,7 @@ class PayrollController extends BaseController
                     'coa_id'         => $expenseCoa,
                     'reference_id'   => $id,
                     'reference_type' => 'HR_PAYROLL',
-                    'description'    => "Beban Gaji & Service Charge {$run['payroll_no']} ({$run['period_ym']})",
+                    'description'    => pms_t("Beban Gaji & Service Charge {$run['payroll_no']} ({$run['period_ym']})", "Salary & Service Charge Expense {$run['payroll_no']} ({$run['period_ym']})"),
                     'debit'          => $amount,
                     'credit'         => 0,
                     'status'         => JournalEntryModel::STATUS_POSTED,
@@ -255,7 +261,7 @@ class PayrollController extends BaseController
                     'coa_id'         => $cashCoa,
                     'reference_id'   => $id,
                     'reference_type' => 'HR_PAYROLL',
-                    'description'    => "Pembayaran Gaji {$run['payroll_no']} ({$run['period_ym']})",
+                    'description'    => pms_t("Pembayaran Gaji {$run['payroll_no']} ({$run['period_ym']})", "Salary Payment {$run['payroll_no']} ({$run['period_ym']})"),
                     'debit'          => 0,
                     'credit'         => $amount,
                     'status'         => JournalEntryModel::STATUS_POSTED,
@@ -274,7 +280,10 @@ class PayrollController extends BaseController
             'updated_at'     => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/payroll-run')->with('success', "Jurnal Gaji {$run['payroll_no']} berhasil diposting ke Accounting (General Ledger).");
+        return redirect()->to('hrd/payroll-run')->with('success', pms_t(
+            "Jurnal Gaji {$run['payroll_no']} berhasil diposting ke Accounting (General Ledger).",
+            "Payroll journal {$run['payroll_no']} posted to Accounting (General Ledger) successfully."
+        ));
     }
 
     /** GET /hrd/payslips */
@@ -300,7 +309,7 @@ class PayrollController extends BaseController
             : [];
 
         return view('hrd/payroll/payslips', array_merge($this->viewData, [
-            'title' => 'Slip Gaji Karyawan',
+            'title' => pms_t('Slip Gaji Karyawan', 'Employee Payslips'),
             'runs'  => $runs,
             'runId' => $runId,
             'items' => $items,
@@ -320,7 +329,7 @@ class PayrollController extends BaseController
             ->get()->getRowArray();
 
         if (! $item) {
-            return redirect()->to('hrd/payslips')->with('error', 'Slip gaji tidak ditemukan.');
+            return redirect()->to('hrd/payslips')->with('error', pms_t('Slip gaji tidak ditemukan.', 'Payslip not found.'));
         }
 
         $company = $db->table('pms_companies')->where('deleted_at', null)->orderBy('is_default', 'DESC')->get()->getRowArray();

@@ -47,7 +47,7 @@ class EventController extends BaseController
         $leads     = (new SalesLeadModel())->whereNotIn('stage', ['LOST'])->orderBy('id', 'DESC')->findAll();
 
         return view('sales/events/banquet_booking', array_merge($this->viewData, [
-            'title'        => 'Booking Banquet & Meeting',
+            'title'        => pms_t('Booking Banquet & Meeting', 'Banquet & Meeting Bookings'),
             'bookings'     => $bookings,
             'venues'       => $venues,
             'packages'     => $packages,
@@ -67,7 +67,7 @@ class EventController extends BaseController
         $eventDate  = (string) ($this->request->getPost('event_date') ?: $this->getBusinessDate());
 
         if ($eventName === '' || $venueId <= 0 || $clientName === '') {
-            return redirect()->back()->withInput()->with('error', 'Nama Event, Venue, dan Nama Klien wajib diisi.');
+            return redirect()->back()->withInput()->with('error', pms_t('Nama Event, Venue, dan Nama Klien wajib diisi.', 'Event Name, Venue, and Client Name are required.'));
         }
 
         $startTime = substr((string) ($this->request->getPost('start_time') ?: '08:00'), 0, 5) . ':00';
@@ -84,7 +84,7 @@ class EventController extends BaseController
             ->get()->getRowArray();
 
         if ($conflict) {
-            return redirect()->back()->withInput()->with('error', "Jadwal bentrok dengan event '{$conflict['event_name']}' ({$conflict['start_time']} - {$conflict['end_time']}) di ruang tersebut.");
+            return redirect()->back()->withInput()->with('error', pms_t("Jadwal bentrok dengan event '{$conflict['event_name']}' ({$conflict['start_time']} - {$conflict['end_time']}) di ruang tersebut.", "Schedule conflicts with event '{$conflict['event_name']}' ({$conflict['start_time']} - {$conflict['end_time']}) in that venue."));
         }
 
         $pkgId  = trim((string) $this->request->getPost('banquet_package_id'));
@@ -127,7 +127,7 @@ class EventController extends BaseController
             'notes'              => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('sales/banquet-booking')->with('success', "Booking event '{$eventName}' berhasil dibuat (tampil di Function Calendar & Dashboard Agenda).");
+        return redirect()->to('sales/banquet-booking')->with('success', pms_t("Booking event '{$eventName}' berhasil dibuat (tampil di Function Calendar & Dashboard Agenda).", "Event booking '{$eventName}' created successfully (shown in Function Calendar & Agenda Dashboard)."));
     }
 
     /** POST /sales/banquet-booking/update/(:num) */
@@ -135,14 +135,14 @@ class EventController extends BaseController
     {
         $status = (string) ($this->request->getPost('status') ?: 'CONFIRMED');
         $this->bookingModel->update($id, ['status' => $status]);
-        return redirect()->to('sales/banquet-booking')->with('success', "Status booking diubah menjadi {$status}.");
+        return redirect()->to('sales/banquet-booking')->with('success', pms_t("Status booking diubah menjadi {$status}.", "Booking status changed to {$status}."));
     }
 
     /** POST /sales/banquet-booking/delete/(:num) */
     public function deleteBooking(int $id)
     {
         $this->bookingModel->delete($id);
-        return redirect()->to('sales/banquet-booking')->with('success', 'Booking banquet dihapus.');
+        return redirect()->to('sales/banquet-booking')->with('success', pms_t('Booking banquet dihapus.', 'Banquet booking deleted.'));
     }
 
     /** GET /sales/beo-list */
@@ -167,7 +167,7 @@ class EventController extends BaseController
             ->get()->getResultArray();
 
         return view('sales/events/beo_list', array_merge($this->viewData, [
-            'title'       => 'Banquet Event Order (BEO)',
+            'title'       => pms_t('Banquet Event Order (BEO)', 'Banquet Event Orders (BEO)'),
             'beos'        => $beos,
             'bookings'    => $bookings,
             'preselectId' => (int) ($this->request->getGet('booking_id') ?: 0),
@@ -179,7 +179,7 @@ class EventController extends BaseController
     {
         $bookingId = (int) $this->request->getPost('banquet_booking_id');
         if ($bookingId <= 0) {
-            return redirect()->back()->with('error', 'Booking Banquet wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Booking Banquet wajib dipilih.', 'Banquet Booking is required.'));
         }
 
         $beoId = $this->beoModel->insert([
@@ -199,7 +199,7 @@ class EventController extends BaseController
             $this->spawnEngineeringWoForBeo((int) $beoId);
         }
 
-        return redirect()->to('sales/beo-list')->with('success', 'Banquet Event Order (BEO) berhasil diterbitkan.');
+        return redirect()->to('sales/beo-list')->with('success', pms_t('Banquet Event Order (BEO) berhasil diterbitkan.', 'Banquet Event Order (BEO) issued successfully.'));
     }
 
     /** POST /sales/beo-list/create-wo/(:num) — Kirim Work Order setup event ke modul Engineering */
@@ -207,10 +207,10 @@ class EventController extends BaseController
     {
         $woNo = $this->spawnEngineeringWoForBeo($id);
         if (! $woNo) {
-            return redirect()->to('sales/beo-list')->with('error', 'BEO tidak ditemukan atau sudah memiliki Work Order Engineering.');
+            return redirect()->to('sales/beo-list')->with('error', pms_t('BEO tidak ditemukan atau sudah memiliki Work Order Engineering.', 'BEO not found or already has an Engineering Work Order.'));
         }
 
-        return redirect()->to('sales/beo-list')->with('success', "Work Order Engineering ({$woNo}) berhasil dibuat dan terhubung ke BEO ini.");
+        return redirect()->to('sales/beo-list')->with('success', pms_t("Work Order Engineering ({$woNo}) berhasil dibuat dan terhubung ke BEO ini.", "Engineering Work Order ({$woNo}) created and linked to this BEO."));
     }
 
     private function spawnEngineeringWoForBeo(int $beoId): ?string
@@ -231,7 +231,7 @@ class EventController extends BaseController
         $woNo    = $woModel->generateCode();
         $woId    = $woModel->insert([
             'wo_no'            => $woNo,
-            'title'            => 'Setup AV/AC Event: ' . ($beo['event_name'] ?? $beo['beo_no']),
+            'title'            => pms_t('Setup AV/AC Event: ', 'Event AV/AC Setup: ') . ($beo['event_name'] ?? $beo['beo_no']),
             'category'         => 'EVENT_SETUP',
             'priority'         => 'HIGH',
             'source_module'    => 'SALES_BEO',
@@ -241,7 +241,7 @@ class EventController extends BaseController
             'beo_id'           => $beoId,
             'reported_by_name' => session('pms_user_name') ?: 'Sales Banquet',
             'status'           => 'OPEN',
-            'description'      => trim((string) ($beo['av_engineering_notes'] ?: 'Persiapan sound system, lighting, AC, dan kelistrikan sesuai BEO ' . $beo['beo_no'])),
+            'description'      => trim((string) ($beo['av_engineering_notes'] ?: pms_t('Persiapan sound system, lighting, AC, dan kelistrikan sesuai BEO ', 'Sound system, lighting, AC, and electrical setup per BEO ') . $beo['beo_no'])),
             'due_date'         => $beo['event_date'] ?: $this->getBusinessDate(),
         ], true);
 
@@ -265,7 +265,7 @@ class EventController extends BaseController
             ->get()->getRowArray();
 
         if (! $beo) {
-            return redirect()->to('sales/beo-list')->with('error', 'BEO tidak ditemukan.');
+            return redirect()->to('sales/beo-list')->with('error', pms_t('BEO tidak ditemukan.', 'BEO not found.'));
         }
 
         $company = $db->table('pms_companies')->where('deleted_at', null)->orderBy('is_default', 'DESC')->get()->getRowArray();
@@ -306,7 +306,7 @@ class EventController extends BaseController
         }
 
         return view('sales/events/function_calendar', array_merge($this->viewData, [
-            'title'     => 'Kalender Ruang Function',
+            'title'     => pms_t('Kalender Ruang Function', 'Function Room Calendar'),
             'month'     => $month,
             'startDate' => $startDate,
             'venues'    => $venues,

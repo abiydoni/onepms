@@ -10,8 +10,8 @@
     <?php endif; ?>
 
     <div class="flex items-center justify-between">
-        <p class="text-xs text-slate-500">Pindahkan tahap prospek langsung dari papan Kanban di bawah ini.</p>
-        <a href="<?= base_url('sales/lead-list') ?>" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Kelola Prospek</a>
+        <p class="text-xs text-slate-500"><?= esc(pms_t('Pindahkan tahap prospek langsung dari papan Kanban di bawah ini.', 'Move lead stages directly from the Kanban board below.')) ?></p>
+        <a href="<?= base_url('sales/lead-list') ?>" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i><?= esc(pms_t('Kelola Prospek', 'Manage Leads')) ?></a>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -35,7 +35,7 @@
                 </div>
                 <div class="p-2.5 space-y-2.5 flex-1">
                     <?php if (empty($list)): ?>
-                        <div class="text-center py-8 text-[11px] text-slate-400">Kosong</div>
+                        <div class="text-center py-8 text-[11px] text-slate-400"><?= esc(pms_t('Kosong', 'Empty')) ?></div>
                     <?php else: foreach ($list as $item): ?>
                         <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-xs space-y-1.5">
                             <div class="font-bold text-slate-900 leading-snug"><?= esc($item['title']) ?></div>
@@ -45,7 +45,7 @@
                                 <?= csrf_field() ?>
                                 <select name="stage" onchange="this.form.submit()" class="w-full px-2 py-1 rounded border border-slate-200 text-[11px] bg-slate-50">
                                     <?php foreach ($stages as $opt): ?>
-                                        <option value="<?= esc($opt) ?>" <?= $opt === $st ? 'selected' : '' ?>>Pindah: <?= esc($opt) ?></option>
+                                        <option value="<?= esc($opt) ?>" <?= $opt === $st ? 'selected' : '' ?>><?= esc(pms_t('Pindah:', 'Move:')) ?> <?= esc($opt) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </form>

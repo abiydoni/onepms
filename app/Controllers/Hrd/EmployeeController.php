@@ -43,7 +43,7 @@ class EmployeeController extends BaseController
         $branches    = (new BranchModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
         return view('hrd/employee/index', array_merge($this->viewData, [
-            'title'       => 'Daftar Karyawan',
+            'title'       => pms_t('Daftar Karyawan', 'Employee List'),
             'employees'   => $employees,
             'departments' => $departments,
             'shifts'      => $shifts,
@@ -58,7 +58,7 @@ class EmployeeController extends BaseController
     {
         $fullName = trim((string) $this->request->getPost('full_name'));
         if ($fullName === '') {
-            return redirect()->back()->with('error', 'Nama lengkap karyawan wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama lengkap karyawan wajib diisi.', 'Employee full name is required.'));
         }
 
         $db    = \Config\Database::connect();
@@ -98,7 +98,7 @@ class EmployeeController extends BaseController
             'updated_at'         => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/employee-list')->with('success', "Karyawan '{$fullName}' ({$empNo}) berhasil ditambahkan.");
+        return redirect()->to('hrd/employee-list')->with('success', pms_t("Karyawan '{$fullName}' ({$empNo}) berhasil ditambahkan.", "Employee '{$fullName}' ({$empNo}) added successfully."));
     }
 
     /** POST /hrd/employee-list/delete/(:num) */
@@ -108,7 +108,7 @@ class EmployeeController extends BaseController
             'deleted_at' => date('Y-m-d H:i:s'),
             'deleted_by' => session('pms_user_id') ?: null,
         ]);
-        return redirect()->to('hrd/employee-list')->with('success', 'Data karyawan dihapus.');
+        return redirect()->to('hrd/employee-list')->with('success', pms_t('Data karyawan dihapus.', 'Employee record deleted.'));
     }
 
     /** GET /hrd/departments */
@@ -131,7 +131,7 @@ class EmployeeController extends BaseController
             ->get()->getResultArray();
 
         return view('hrd/employee/departments', array_merge($this->viewData, [
-            'title'       => 'Departemen & Jabatan',
+            'title'       => pms_t('Departemen & Jabatan', 'Departments & Positions'),
             'departments' => $departments,
             'positions'   => $positions,
         ]));
@@ -143,7 +143,7 @@ class EmployeeController extends BaseController
         $deptId = (int) $this->request->getPost('department_id');
         $title  = trim((string) $this->request->getPost('title'));
         if ($deptId <= 0 || $title === '') {
-            return redirect()->back()->with('error', 'Departemen dan Nama Jabatan wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Departemen dan Nama Jabatan wajib diisi.', 'Department and Position Title are required.'));
         }
 
         $db   = \Config\Database::connect();
@@ -162,14 +162,14 @@ class EmployeeController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/departments')->with('success', "Jabatan '{$title}' berhasil ditambahkan.");
+        return redirect()->to('hrd/departments')->with('success', pms_t("Jabatan '{$title}' berhasil ditambahkan.", "Position '{$title}' added successfully."));
     }
 
     /** POST /hrd/departments/delete/(:num) */
     public function deletePosition(int $id)
     {
         \Config\Database::connect()->table('pms_hr_positions')->where('id', $id)->update(['deleted_at' => date('Y-m-d H:i:s')]);
-        return redirect()->to('hrd/departments')->with('success', 'Jabatan dihapus.');
+        return redirect()->to('hrd/departments')->with('success', pms_t('Jabatan dihapus.', 'Position deleted.'));
     }
 
     /** GET /hrd/contracts */
@@ -187,7 +187,7 @@ class EmployeeController extends BaseController
         $employees = $db->table('pms_hr_employees')->where('deleted_at', null)->orderBy('full_name', 'ASC')->get()->getResultArray();
 
         return view('hrd/employee/contracts', array_merge($this->viewData, [
-            'title'        => 'Kontrak & Dokumen Karyawan',
+            'title'        => pms_t('Kontrak & Dokumen Karyawan', 'Employee Contracts & Documents'),
             'contracts'    => $contracts,
             'employees'    => $employees,
             'businessDate' => $this->getBusinessDate(),
@@ -199,7 +199,7 @@ class EmployeeController extends BaseController
     {
         $empId = (int) $this->request->getPost('employee_id');
         if ($empId <= 0) {
-            return redirect()->back()->with('error', 'Karyawan wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Karyawan wajib dipilih.', 'Employee must be selected.'));
         }
 
         $db  = \Config\Database::connect();
@@ -220,6 +220,6 @@ class EmployeeController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/contracts')->with('success', "Kontrak kerja {$no} berhasil dicatat.");
+        return redirect()->to('hrd/contracts')->with('success', pms_t("Kontrak kerja {$no} berhasil dicatat.", "Employment contract {$no} recorded successfully."));
     }
 }

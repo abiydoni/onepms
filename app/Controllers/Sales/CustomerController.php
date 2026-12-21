@@ -21,7 +21,7 @@ class CustomerController extends BaseController
     public function corporateAccounts()
     {
         return $this->renderAccountList(
-            'Akun Corporate & Government',
+            pms_t('Akun Corporate & Government', 'Corporate & Government Accounts'),
             ['Corporate', 'Government', 'Association', 'Other'],
             'sales/corporate-accounts',
             'Corporate'
@@ -32,7 +32,7 @@ class CustomerController extends BaseController
     public function travelAgents()
     {
         return $this->renderAccountList(
-            'Travel Agent & OTA',
+            pms_t('Travel Agent & OTA', 'Travel Agents & OTAs'),
             ['Travel Agent', 'OTA'],
             'sales/travel-agents',
             'Travel Agent'
@@ -80,7 +80,7 @@ class CustomerController extends BaseController
         $redirectTo = (string) ($this->request->getPost('redirect_to') ?: 'sales/corporate-accounts');
         $name       = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->to($redirectTo)->with('error', 'Nama perusahaan/agen wajib diisi.');
+            return redirect()->to($redirectTo)->with('error', pms_t('Nama perusahaan/agen wajib diisi.', 'Company/agent name is required.'));
         }
 
         $code = strtoupper(trim((string) $this->request->getPost('code')));
@@ -103,7 +103,7 @@ class CustomerController extends BaseController
             'is_active'      => 1,
         ]);
 
-        return redirect()->to($redirectTo)->with('success', "Akun '{$name}' berhasil ditambahkan dan langsung terhubung ke Front Office.");
+        return redirect()->to($redirectTo)->with('success', pms_t("Akun '{$name}' berhasil ditambahkan dan langsung terhubung ke Front Office.", "Account '{$name}' added successfully and synced with Front Office."));
     }
 
     /** POST /sales/corporate-accounts/update/(:num) & /sales/travel-agents/update/(:num) */
@@ -112,7 +112,7 @@ class CustomerController extends BaseController
         $redirectTo = (string) ($this->request->getPost('redirect_to') ?: 'sales/corporate-accounts');
         $existing   = $this->companyModel->find($id);
         if (! $existing) {
-            return redirect()->to($redirectTo)->with('error', 'Akun tidak ditemukan.');
+            return redirect()->to($redirectTo)->with('error', pms_t('Akun tidak ditemukan.', 'Account not found.'));
         }
 
         $this->companyModel->update($id, [
@@ -127,7 +127,7 @@ class CustomerController extends BaseController
             'is_active'      => (int) ($this->request->getPost('is_active') ?? 1),
         ]);
 
-        return redirect()->to($redirectTo)->with('success', 'Data akun berhasil diperbarui.');
+        return redirect()->to($redirectTo)->with('success', pms_t('Data akun berhasil diperbarui.', 'Account data updated successfully.'));
     }
 
     /** GET /sales/vip-members */
@@ -163,7 +163,7 @@ class CustomerController extends BaseController
         $members = $builder->orderBy('g.is_member', 'DESC')->orderBy('g.id', 'DESC')->limit(100)->get()->getResultArray();
 
         return view('sales/customers/vip_members', array_merge($this->viewData, [
-            'title'   => 'Member & VIP Loyalty',
+            'title'   => pms_t('Member & VIP Loyalty', 'VIP & Loyalty Members'),
             'members' => $members,
             'q'       => $q,
             'only'    => $only,
@@ -175,7 +175,7 @@ class CustomerController extends BaseController
     {
         $guest = $this->guestModel->find($id);
         if (! $guest) {
-            return redirect()->to('sales/vip-members')->with('error', 'Data tamu tidak ditemukan.');
+            return redirect()->to('sales/vip-members')->with('error', pms_t('Data tamu tidak ditemukan.', 'Guest record not found.'));
         }
 
         $isMember   = (int) ($this->request->getPost('is_member') ?? 1);
@@ -193,6 +193,6 @@ class CustomerController extends BaseController
             'notes'            => trim((string) $this->request->getPost('notes')) ?: $guest['notes'],
         ]);
 
-        return redirect()->to('sales/vip-members')->with('success', 'Status Member/VIP tamu diperbarui (sinkron dengan Front Office & Dashboard VIP).');
+        return redirect()->to('sales/vip-members')->with('success', pms_t('Status Member/VIP tamu diperbarui (sinkron dengan Front Office & Dashboard VIP).', 'Guest Member/VIP status updated (synced with Front Office & VIP Dashboard).'));
     }
 }

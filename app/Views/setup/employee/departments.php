@@ -11,11 +11,11 @@
         </a>
         <a href="<?= base_url('hrd/departments') ?>"
            class="bg-white border border-slate-200 text-teal-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-teal-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-id-badge"></i> Jabatan HRD
+            <i class="fa-solid fa-id-badge"></i> <?= esc(pms_t('Jabatan HRD', 'HRD Positions')) ?>
         </a>
         <a href="<?= base_url('hrd/employee-list') ?>"
            class="bg-white border border-slate-200 text-indigo-700 px-3 py-2 rounded-xl font-bold text-xs hover:bg-indigo-50 flex items-center gap-1.5">
-            <i class="fa-solid fa-users"></i> Karyawan
+            <i class="fa-solid fa-users"></i> <?= esc(pms_t('Karyawan', 'Employees')) ?>
         </a>
         <button type="button" onclick="openDeptModal()"
                 class="bg-pms-primary text-white px-4 py-2 rounded-xl shadow-sm font-bold text-xs hover:opacity-90 flex items-center gap-1.5">

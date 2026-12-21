@@ -46,7 +46,7 @@ class IncomeAuditController extends BaseController
         }
 
         $data = [
-            'title' => 'Income Audit Report',
+            'title' => pms_t('Laporan Income Audit', 'Income Audit Report'),
             'report' => $report,
             'date' => $date
         ];

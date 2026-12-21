@@ -21,7 +21,7 @@ class LeaveController extends BaseController
         $employees = $db->table('pms_hr_employees')->where('deleted_at', null)->where('employment_status', 'ACTIVE')->orderBy('full_name', 'ASC')->get()->getResultArray();
 
         return view('hrd/leave/requests', array_merge($this->viewData, [
-            'title'        => 'Pengajuan Cuti',
+            'title'        => pms_t('Pengajuan Cuti', 'Leave Requests'),
             'requests'     => $requests,
             'employees'    => $employees,
             'businessDate' => $this->getBusinessDate(),
@@ -35,7 +35,7 @@ class LeaveController extends BaseController
         $start = (string) ($this->request->getPost('start_date') ?: $this->getBusinessDate());
         $end   = (string) ($this->request->getPost('end_date') ?: $start);
         if ($empId <= 0) {
-            return redirect()->back()->with('error', 'Karyawan wajib dipilih.');
+            return redirect()->back()->with('error', pms_t('Karyawan wajib dipilih.', 'Employee must be selected.'));
         }
 
         $days = max(1, (int) ((strtotime($end) - strtotime($start)) / 86400) + 1);
@@ -53,7 +53,7 @@ class LeaveController extends BaseController
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/leave-requests')->with('success', "Pengajuan cuti ({$days} hari) berhasil dibuat.");
+        return redirect()->to('hrd/leave-requests')->with('success', pms_t("Pengajuan cuti ({$days} hari) berhasil dibuat.", "Leave request ({$days} day(s)) submitted successfully."));
     }
 
     /** POST /hrd/leave-requests/update/(:num) */
@@ -66,7 +66,7 @@ class LeaveController extends BaseController
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/leave-requests')->with('success', "Status pengajuan cuti diubah menjadi {$status}.");
+        return redirect()->to('hrd/leave-requests')->with('success', pms_t("Status pengajuan cuti diubah menjadi {$status}.", "Leave request status updated to {$status}."));
     }
 
     /** GET /hrd/leave-balances */
@@ -93,7 +93,7 @@ class LeaveController extends BaseController
         )->getResultArray();
 
         return view('hrd/leave/balances', array_merge($this->viewData, [
-            'title' => "Saldo Cuti Karyawan ({$year})",
+            'title' => pms_t("Saldo Cuti Karyawan ({$year})", "Employee Leave Balances ({$year})"),
             'year'  => $year,
             'rows'  => $rows,
         ]));
@@ -106,7 +106,7 @@ class LeaveController extends BaseController
             ->orderBy('holiday_date', 'ASC')->get()->getResultArray();
 
         return view('hrd/leave/holidays', array_merge($this->viewData, [
-            'title'    => 'Kalender Hari Libur',
+            'title'    => pms_t('Kalender Hari Libur', 'Holiday Calendar'),
             'holidays' => $holidays,
         ]));
     }
@@ -117,7 +117,7 @@ class LeaveController extends BaseController
         $name = trim((string) $this->request->getPost('name'));
         $date = trim((string) $this->request->getPost('holiday_date'));
         if ($name === '' || $date === '') {
-            return redirect()->back()->with('error', 'Tanggal dan Nama Hari Libur wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Tanggal dan Nama Hari Libur wajib diisi.', 'Date and Holiday Name are required.'));
         }
 
         \Config\Database::connect()->table('pms_hr_holidays')->insert([
@@ -129,13 +129,13 @@ class LeaveController extends BaseController
             'updated_at'   => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('hrd/holidays')->with('success', "Hari libur '{$name}' ditambahkan.");
+        return redirect()->to('hrd/holidays')->with('success', pms_t("Hari libur '{$name}' ditambahkan.", "Holiday '{$name}' added."));
     }
 
     /** POST /hrd/holidays/delete/(:num) */
     public function deleteHoliday(int $id)
     {
         \Config\Database::connect()->table('pms_hr_holidays')->where('id', $id)->delete();
-        return redirect()->to('hrd/holidays')->with('success', 'Hari libur dihapus.');
+        return redirect()->to('hrd/holidays')->with('success', pms_t('Hari libur dihapus.', 'Holiday deleted.'));
     }
 }

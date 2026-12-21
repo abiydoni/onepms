@@ -55,7 +55,7 @@ class AssetController extends BaseController
         $departments = (new DepartmentModel())->where('is_active', 1)->orderBy('sort_order', 'ASC')->findAll();
 
         return view('engineering/assets/register', array_merge($this->viewData, [
-            'title'       => 'Daftar Aset & Peralatan',
+            'title'       => pms_t('Daftar Aset & Peralatan', 'Asset & Equipment Register'),
             'assets'      => $assets,
             'rooms'       => $rooms,
             'venues'      => $venues,
@@ -69,7 +69,7 @@ class AssetController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->back()->with('error', 'Nama aset wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama aset wajib diisi.', 'Asset name is required.'));
         }
 
         $roomId  = trim((string) $this->request->getPost('room_id'));
@@ -97,14 +97,14 @@ class AssetController extends BaseController
             'notes'            => trim((string) $this->request->getPost('notes')) ?: null,
         ]);
 
-        return redirect()->to('engineering/asset-register')->with('success', "Aset '{$name}' berhasil didaftarkan.");
+        return redirect()->to('engineering/asset-register')->with('success', pms_t("Aset '{$name}' berhasil didaftarkan.", "Asset '{$name}' has been registered."));
     }
 
     /** POST /engineering/asset-register/delete/(:num) */
     public function deleteAsset(int $id)
     {
         $this->assetModel->delete($id);
-        return redirect()->to('engineering/asset-register')->with('success', 'Aset dihapus.');
+        return redirect()->to('engineering/asset-register')->with('success', pms_t('Aset dihapus.', 'Asset deleted.'));
     }
 
     /** GET /engineering/sparepart-stock */
@@ -127,7 +127,7 @@ class AssetController extends BaseController
             ->findAll();
 
         return view('engineering/assets/spareparts', array_merge($this->viewData, [
-            'title'     => 'Stok Sparepart Engineering',
+            'title'     => pms_t('Stok Sparepart Engineering', 'Engineering Sparepart Stock'),
             'parts'     => $parts,
             'movements' => $movements,
             'openWos'   => $openWos,
@@ -139,7 +139,7 @@ class AssetController extends BaseController
     {
         $name = trim((string) $this->request->getPost('name'));
         if ($name === '') {
-            return redirect()->back()->with('error', 'Nama sparepart wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Nama sparepart wajib diisi.', 'Sparepart name is required.'));
         }
 
         $this->partModel->insert([
@@ -155,7 +155,7 @@ class AssetController extends BaseController
             'is_active'     => 1,
         ]);
 
-        return redirect()->to('engineering/sparepart-stock')->with('success', "Sparepart '{$name}' berhasil ditambahkan.");
+        return redirect()->to('engineering/sparepart-stock')->with('success', pms_t("Sparepart '{$name}' berhasil ditambahkan.", "Sparepart '{$name}' has been added."));
     }
 
     /** POST /engineering/sparepart-stock/update/(:num) — Mutasi Stok IN / OUT (terhubung ke Work Order!) */
@@ -163,7 +163,7 @@ class AssetController extends BaseController
     {
         $part = $this->partModel->find($id);
         if (! $part) {
-            return redirect()->to('engineering/sparepart-stock')->with('error', 'Sparepart tidak ditemukan.');
+            return redirect()->to('engineering/sparepart-stock')->with('error', pms_t('Sparepart tidak ditemukan.', 'Sparepart not found.'));
         }
 
         $type  = strtoupper((string) ($this->request->getPost('movement_type') ?: 'OUT'));
@@ -202,7 +202,10 @@ class AssetController extends BaseController
             }
         }
 
-        return redirect()->to('engineering/sparepart-stock')->with('success', "Stok '{$part['name']}' diperbarui ({$type} {$qty} {$part['unit']}).");
+        return redirect()->to('engineering/sparepart-stock')->with('success', pms_t(
+            "Stok '{$part['name']}' diperbarui ({$type} {$qty} {$part['unit']}).",
+            "Stock for '{$part['name']}' updated ({$type} {$qty} {$part['unit']})."
+        ));
     }
 
     /** GET /engineering/asset-warranty */
@@ -250,7 +253,7 @@ class AssetController extends BaseController
         }
 
         return view('engineering/assets/warranty', array_merge($this->viewData, [
-            'title'  => 'Kondisi & Garansi Aset',
+            'title'  => pms_t('Kondisi & Garansi Aset', 'Asset Condition & Warranty'),
             'assets' => $filtered,
             'kpi'    => $kpi,
             'filter' => $filter,
@@ -268,6 +271,6 @@ class AssetController extends BaseController
             $data['warranty_expiry'] = $exp;
         }
         $this->assetModel->update($id, $data);
-        return redirect()->to('engineering/asset-warranty')->with('success', 'Kondisi & garansi aset diperbarui.');
+        return redirect()->to('engineering/asset-warranty')->with('success', pms_t('Kondisi & garansi aset diperbarui.', 'Asset condition & warranty updated.'));
     }
 }

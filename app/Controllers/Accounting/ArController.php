@@ -28,7 +28,7 @@ class ArController extends BaseController
             : [];
 
         return view('accounting/invoice_list', array_merge($this->viewData, [
-            'title'        => 'Daftar Invoice Piutang (AR)',
+            'title'        => pms_t('Daftar Invoice Piutang (AR)', 'Accounts Receivable Invoices'),
             'invoices'     => $invoices,
             'companies'    => $companies,
             'banquets'     => $banquets,
@@ -42,7 +42,7 @@ class ArController extends BaseController
         $companyId = (int) $this->request->getPost('fo_company_id');
         $amount    = max(0, (float) $this->request->getPost('total_amount'));
         if ($companyId <= 0 || $amount <= 0) {
-            return redirect()->back()->with('error', 'Perusahaan/City Ledger dan Total Tagihan wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Perusahaan/City Ledger dan Total Tagihan wajib diisi.', 'Company/City Ledger and total amount are required.'));
         }
 
         $db    = \Config\Database::connect();
@@ -56,7 +56,7 @@ class ArController extends BaseController
             'banquet_booking_id' => $bnqId !== '' ? (int) $bnqId : null,
             'invoice_date'       => $date,
             'due_date'           => (string) ($this->request->getPost('due_date') ?: date('Y-m-d', strtotime($date . ' +30 days'))),
-            'description'        => trim((string) $this->request->getPost('description')) ?: 'Tagihan City Ledger / Corporate',
+            'description'        => trim((string) $this->request->getPost('description')) ?: pms_t('Tagihan City Ledger / Corporate', 'City Ledger / Corporate Invoice'),
             'total_amount'       => $amount,
             'paid_amount'        => 0,
             'status'             => 'UNPAID',
@@ -65,7 +65,7 @@ class ArController extends BaseController
             'updated_at'         => date('Y-m-d H:i:s'),
         ]);
 
-        return redirect()->to('accounting/invoice-list')->with('success', "Invoice AR {$invNo} berhasil diterbitkan.");
+        return redirect()->to('accounting/invoice-list')->with('success', pms_t("Invoice AR {$invNo} berhasil diterbitkan.", "AR Invoice {$invNo} issued successfully."));
     }
 
     /** GET /accounting/outstanding */
@@ -90,7 +90,7 @@ class ArController extends BaseController
             ->limit(30)->get()->getResultArray();
 
         return view('accounting/outstanding', array_merge($this->viewData, [
-            'title'        => 'Piutang Belum Dibayar (Outstanding AR)',
+            'title'        => pms_t('Piutang Belum Dibayar (Outstanding AR)', 'Outstanding Receivables (AR)'),
             'invoices'     => $invoices,
             'foUnpaid'     => $foUnpaid,
             'businessDate' => $this->getBusinessDate(),
@@ -117,7 +117,7 @@ class ArController extends BaseController
         $banks = (new BankAccountModel())->where('is_active', 1)->findAll();
 
         return view('accounting/ar_payment', array_merge($this->viewData, [
-            'title'        => 'Pembayaran Piutang (AR Payment)',
+            'title'        => pms_t('Pembayaran Piutang (AR Payment)', 'Accounts Receivable Payment'),
             'payments'     => $payments,
             'openInvoices' => $openInvoices,
             'banks'        => $banks,
@@ -134,7 +134,7 @@ class ArController extends BaseController
         $inv   = $db->table('pms_acct_ar_invoices')->where('id', $invId)->get()->getRowArray();
 
         if (! $inv || $amt <= 0) {
-            return redirect()->back()->with('error', 'Invoice AR dan nominal pembayaran wajib diisi.');
+            return redirect()->back()->with('error', pms_t('Invoice AR dan nominal pembayaran wajib diisi.', 'AR invoice and payment amount are required.'));
         }
 
         $rcptNo = 'RCP-' . date('Ym') . '-' . str_pad((string) ($db->table('pms_acct_ar_payments')->countAllResults() + 1), 4, '0', STR_PAD_LEFT);
@@ -170,7 +170,7 @@ class ArController extends BaseController
             ]);
         }
 
-        return redirect()->to('accounting/ar-payment')->with('success', "Pembayaran AR {$rcptNo} tersimpan & otomatis masuk Jurnal Umum.");
+        return redirect()->to('accounting/ar-payment')->with('success', pms_t("Pembayaran AR {$rcptNo} tersimpan & otomatis masuk Jurnal Umum.", "AR payment {$rcptNo} saved & auto-posted to General Journal."));
     }
 
     /** GET /accounting/ar-aging */
@@ -201,7 +201,7 @@ class ArController extends BaseController
         }
 
         return view('accounting/ar/aging', array_merge($this->viewData, [
-            'title'   => 'Aging Piutang (AR Aging)',
+            'title'   => pms_t('Aging Piutang (AR Aging)', 'Accounts Receivable Aging'),
             'today'   => $today,
             'buckets' => array_values($buckets),
         ]));

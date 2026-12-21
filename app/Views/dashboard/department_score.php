@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
-<?= $this->section('title') ?>Performa Departemen<?= $this->endSection() ?>
-<?= $this->section('header') ?>Performa Departemen<?= $this->endSection() ?>
+<?= $this->section('title') ?><?= esc(pms_t('Performa Departemen', 'Department Performance')) ?><?= $this->endSection() ?>
+<?= $this->section('header') ?><?= esc(pms_t('Performa Departemen', 'Department Performance')) ?><?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
 <?php
@@ -23,7 +23,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-blue-600 rounded-full" style="width: <?= esc((string) $foPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) $metrics['fo']['done'] ?> / <?= (int) $metrics['fo']['total'] ?> reservasi terealisasi</p>
+            <p class="text-xs text-slate-500"><?= (int) $metrics['fo']['done'] ?> / <?= (int) $metrics['fo']['total'] ?> <?= esc(pms_t('reservasi terealisasi', 'realized reservations')) ?></p>
         </div>
 
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -34,7 +34,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-emerald-600 rounded-full" style="width: <?= esc((string) $hkPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) $metrics['hk']['done'] ?> / <?= (int) $metrics['hk']['total'] ?> task HK selesai</p>
+            <p class="text-xs text-slate-500"><?= (int) $metrics['hk']['done'] ?> / <?= (int) $metrics['hk']['total'] ?> <?= esc(pms_t('task HK selesai', 'HK tasks completed')) ?></p>
         </div>
 
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -45,7 +45,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-amber-500 rounded-full" style="width: <?= esc((string) $fnbPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) $metrics['fnb']['done'] ?> / <?= (int) $metrics['fnb']['total'] ?> order F&amp;B lunas</p>
+            <p class="text-xs text-slate-500"><?= (int) $metrics['fnb']['done'] ?> / <?= (int) $metrics['fnb']['total'] ?> <?= esc(pms_t('order F&B lunas', 'paid F&B orders')) ?></p>
         </div>
 
         <a href="<?= base_url('sales/lead-list') ?>" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-400 transition">
@@ -56,7 +56,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-indigo-600 rounded-full" style="width: <?= esc((string) $salesPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) ($metrics['sales']['done'] ?? 0) ?> / <?= (int) ($metrics['sales']['total'] ?? 0) ?> prospek Won</p>
+            <p class="text-xs text-slate-500"><?= (int) ($metrics['sales']['done'] ?? 0) ?> / <?= (int) ($metrics['sales']['total'] ?? 0) ?> <?= esc(pms_t('prospek Won', 'leads won')) ?></p>
         </a>
 
         <a href="<?= base_url('engineering/wo-list') ?>" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-rose-400 transition">
@@ -67,7 +67,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-rose-600 rounded-full" style="width: <?= esc((string) $engPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) ($metrics['eng']['done'] ?? 0) ?> / <?= (int) ($metrics['eng']['total'] ?? 0) ?> Work Order selesai</p>
+            <p class="text-xs text-slate-500"><?= (int) ($metrics['eng']['done'] ?? 0) ?> / <?= (int) ($metrics['eng']['total'] ?? 0) ?> <?= esc(pms_t('Work Order selesai', 'Work Orders completed')) ?></p>
         </a>
 
         <a href="<?= base_url('hrd/employee-list') ?>" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-teal-400 transition">
@@ -78,7 +78,7 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-teal-600 rounded-full" style="width: <?= esc((string) $hrdPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) ($metrics['hrd']['done'] ?? 0) ?> / <?= (int) ($metrics['hrd']['total'] ?? 0) ?> hadir hari ini</p>
+            <p class="text-xs text-slate-500"><?= (int) ($metrics['hrd']['done'] ?? 0) ?> / <?= (int) ($metrics['hrd']['total'] ?? 0) ?> <?= esc(pms_t('hadir hari ini', 'present today')) ?></p>
         </a>
 
         <a href="<?= base_url('accounting/journal-list') ?>" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-purple-400 transition">
@@ -89,37 +89,39 @@ $acctPct  = ($metrics['acct']['total'] ?? 0) > 0 ? round(($metrics['acct']['done
             <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-2">
                 <div class="h-full bg-purple-600 rounded-full" style="width: <?= esc((string) $acctPct) ?>%"></div>
             </div>
-            <p class="text-xs text-slate-500"><?= (int) ($metrics['acct']['done'] ?? 0) ?> / <?= (int) ($metrics['acct']['total'] ?? 0) ?> jurnal posted</p>
+            <p class="text-xs text-slate-500"><?= (int) ($metrics['acct']['done'] ?? 0) ?> / <?= (int) ($metrics['acct']['total'] ?? 0) ?> <?= esc(pms_t('jurnal posted', 'posted journals')) ?></p>
         </a>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-800">Daftar Departemen Aktif</h3>
+            <h3 class="text-sm font-bold text-slate-800"><?= esc(pms_t('Daftar Departemen Aktif', 'Active Departments List')) ?></h3>
             <div class="flex items-center gap-3 text-xs">
-                <a href="<?= base_url('hrd/departments') ?>" class="text-teal-600 font-semibold hover:underline">Kelola Jabatan HRD &rarr;</a>
-                <a href="<?= base_url('accounting/daily-revenue') ?>" class="text-purple-600 font-semibold hover:underline">Revenue Harian &rarr;</a>
+                <a href="<?= base_url('hrd/departments') ?>" class="text-teal-600 font-semibold hover:underline"><?= esc(pms_t('Kelola Jabatan HRD', 'Manage HRD Positions')) ?> &rarr;</a>
+                <a href="<?= base_url('accounting/daily-revenue') ?>" class="text-purple-600 font-semibold hover:underline"><?= esc(pms_t('Revenue Harian', 'Daily Revenue')) ?> &rarr;</a>
             </div>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-3">Kode</th>
-                        <th class="px-4 py-3">Nama Departemen</th>
-                        <th class="px-4 py-3">Pimpinan</th>
-                        <th class="px-4 py-3">Cost Center</th>
+                        <th class="px-4 py-3"><?= esc(pms_t('Kode', 'Code')) ?></th>
+                        <th class="px-4 py-3"><?= esc(pms_t('Nama Departemen', 'Department Name')) ?></th>
+                        <th class="px-4 py-3"><?= esc(pms_t('Pimpinan', 'Department Head')) ?></th>
+                        <th class="px-4 py-3"><?= esc(pms_t('Cost Center', 'Cost Center')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    <?php foreach ($departments as $d): ?>
+                    <?php if (empty($departments)): ?>
+                        <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400"><?= esc(pms_t('Belum ada departemen aktif.', 'No active departments yet.')) ?></td></tr>
+                    <?php else: foreach ($departments as $d): ?>
                         <tr class="hover:bg-slate-50">
                             <td class="px-4 py-3 font-mono font-bold text-slate-700"><?= esc($d['code']) ?></td>
                             <td class="px-4 py-3 font-semibold text-slate-900"><?= esc($d['name']) ?></td>
                             <td class="px-4 py-3 text-slate-600"><?= esc($d['head_title'] ?: '-') ?></td>
                             <td class="px-4 py-3 font-mono text-slate-500"><?= esc($d['cost_center_code'] ?: '-') ?></td>
                         </tr>
-                    <?php endforeach; ?>
+                    <?php endforeach; endif; ?>
                 </tbody>
             </table>
         </div>
