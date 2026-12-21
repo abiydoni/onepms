@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $this->renderSection('title') ?> | <?= get_master_setting('app_name') ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png?v=2') ?>">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
