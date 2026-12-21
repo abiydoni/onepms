@@ -667,6 +667,39 @@
                     </div>
                 </div>
 
+                <?php
+                    $__pmsFlash = [];
+                    foreach (['success' => 'success', 'error' => 'error', 'warning' => 'warning', 'info' => 'info'] as $__fk => $__fi) {
+                        $__fv = session($__fk);
+                        if (! empty($__fv) && is_string($__fv)) {
+                            $__pmsFlash[] = ['icon' => $__fi, 'text' => $__fv];
+                        }
+                    }
+                ?>
+                <?php if (! empty($__pmsFlash)): ?>
+                <script>
+                (function() {
+                    if (typeof Swal === 'undefined') return;
+                    const items = <?= json_encode($__pmsFlash, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+                    if (!Array.isArray(items) || !items.length) return;
+                    const first = items[0];
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: first.icon,
+                        title: first.text,
+                        showConfirmButton: false,
+                        timer: first.icon === 'error' || first.icon === 'warning' ? 5500 : 3500,
+                        timerProgressBar: true,
+                        didOpen: (toast) => {
+                            toast.addEventListener('mouseenter', Swal.stopTimer);
+                            toast.addEventListener('mouseleave', Swal.resumeTimer);
+                        }
+                    });
+                })();
+                </script>
+                <?php endif; ?>
+
                 <?= $this->renderSection('content') ?>
             </div>
 

@@ -46,6 +46,20 @@ class PmsAuthFilter implements FilterInterface
             }
         }
 
+        // 0b. Keep CI4 _ci_previous_url in sync with the actual submitting page on form POSTs & language switch
+        //     (prevents redirect()->back() from jumping back to /dashboard after SPA navigation or multi-tab usage)
+        if (in_array(strtolower($request->getMethod()), ['post', 'put', 'patch', 'delete'], true) || str_starts_with($cleanUri, 'home/setLang')) {
+            $referer = trim((string) ($request->getHeaderLine('Referer') ?: ($_SERVER['HTTP_REFERER'] ?? '')));
+            if ($referer !== '') {
+                $refHost  = strtolower((string) (parse_url($referer, PHP_URL_HOST) ?? ''));
+                $baseHost = strtolower((string) ($request->getUri()->getHost() ?: (parse_url((string) config('App')->baseURL, PHP_URL_HOST) ?? '')));
+                $refPath  = trim((string) (parse_url($referer, PHP_URL_PATH) ?? ''), '/');
+                if ($refHost !== '' && $refHost === $baseHost && ! str_starts_with($refPath, 'login') && ! str_starts_with($refPath, 'logout')) {
+                    $session->set('_ci_previous_url', $referer);
+                }
+            }
+        }
+
         // 1. Halaman publik yang boleh diakses tanpa login
         $excludedRoutes = ['', 'login-as-admin', 'logout', 'home/setLang', 'login/auth', 'login/2fa', 'login/2fa/verify', 'security/device-pending'];
         if (in_array($cleanUri, $excludedRoutes, true) || str_starts_with($cleanUri, 'home/setLang/')) {
@@ -248,6 +262,37 @@ class PmsAuthFilter implements FilterInterface
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
+        // Keep CI4 _ci_previous_url updated on SPA GET page navigations (which send X-Requested-With: XMLHttpRequest)
+        // so redirect()->back() and language switch always stay on the current page instead of bouncing to /dashboard.
+        if (strtolower($request->getMethod()) !== 'get') {
+            return;
+        }
+        if ($response instanceof \CodeIgniter\HTTP\RedirectResponse || $response instanceof \CodeIgniter\HTTP\DownloadResponse) {
+            return;
+        }
+        if ($response->getStatusCode() !== 200) {
+            return;
+        }
+        $contentType = strtolower((string) $response->getHeaderLine('Content-Type'));
+        if (! str_contains($contentType, 'text/html')) {
+            return;
+        }
+
+        $isSpa = $request->getHeaderLine('X-PMS-SPA') === '1';
+        $isAjax = method_exists($request, 'isAJAX') && $request->isAJAX();
+        if ($isAjax && ! $isSpa) {
+            return;
+        }
+
+        $cleanUri = trim(str_replace('index.php', '', $request->getUri()->getPath()), '/');
+        if ($cleanUri === 'logout' || str_starts_with($cleanUri, 'home/setLang') || str_starts_with($cleanUri, 'login')) {
+            return;
+        }
+
+        $session = service('session');
+        if ($session->get('pms_user_id')) {
+            $session->set('_ci_previous_url', (string) current_url(true));
+        }
     }
 
     /**

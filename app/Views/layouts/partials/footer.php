@@ -163,7 +163,10 @@ $footerBizDate = ! empty($active_business_date)
             mainContent.style.opacity = '0.92';
             
             const response = await fetch(url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-PMS-SPA': '1'
+                },
                 cache: 'no-store'
             });
             

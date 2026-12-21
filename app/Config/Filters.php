@@ -79,6 +79,7 @@ class Filters extends BaseFilters
         ],
         'after' => [
             // 'honeypot',
+            'pms_auth',
             'secureheaders',
         ],
     ];
