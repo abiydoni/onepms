@@ -808,6 +808,32 @@ $routes->group('engineering', function ($routes) {
     $routes->post('asset-warranty/update/(:num)', 'Engineering\AssetController::updateCondition/$1');
 });
 
+// ---------------------------------------------------------------
+// Info, Help, Changelog & License (100% Database-Driven + SuperAdmin CRUD)
+// ---------------------------------------------------------------
+$routes->group('info', function ($routes) {
+    $routes->get('about', 'InfoController::about');
+    $routes->get('system-status', 'InfoController::systemStatus');
+
+    $routes->get('user-guide', 'InfoController::userGuide');
+    $routes->post('user-guide/store', 'InfoController::storeGuide');
+    $routes->post('user-guide/update/(:num)', 'InfoController::updateGuide/$1');
+    $routes->post('user-guide/delete/(:num)', 'InfoController::deleteGuide/$1');
+
+    $routes->get('faq', 'InfoController::faq');
+    $routes->post('faq/store', 'InfoController::storeFaq');
+    $routes->post('faq/update/(:num)', 'InfoController::updateFaq/$1');
+    $routes->post('faq/delete/(:num)', 'InfoController::deleteFaq/$1');
+
+    $routes->get('changelog', 'InfoController::changelog');
+    $routes->post('changelog/store', 'InfoController::storeChangelog');
+    $routes->post('changelog/update/(:num)', 'InfoController::updateChangelog/$1');
+    $routes->post('changelog/delete/(:num)', 'InfoController::deleteChangelog/$1');
+
+    $routes->get('license', 'InfoController::license');
+    $routes->post('license/save', 'InfoController::saveLicense');
+});
+
 // --- Dynamic Fallback for Registered Hotel PMS Menu Items ---
 foreach (['dashboard', 'front-office', 'housekeeping', 'fnb', 'sales', 'engineering', 'hrd', 'accounting', 'reports', 'setup', 'info'] as $prefix) {
     $routes->get("{$prefix}/(:any)", 'ModulePageController::show');

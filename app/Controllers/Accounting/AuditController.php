@@ -648,6 +648,11 @@ class AuditController extends BaseController
             // CodeIgniter & Zero-Trust active session device protection
             'migrations',
             'pms_registered_devices',
+            // Info module master/config tables (License, Guides, FAQs, Changelogs)
+            'pms_info_licenses',
+            'pms_info_guides',
+            'pms_info_faqs',
+            'pms_info_changelogs',
             // Seeded Master & Configuration tables (OnePmsSeeder & UsaliCoaSeeder)
             'pms_bank_accounts',
             'pms_banquet_packages',
