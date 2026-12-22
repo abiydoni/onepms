@@ -14,6 +14,7 @@ $routes->post('login/2fa/verify', 'LoginController::verifyTwoFa');
 $routes->get('security/device-pending', 'LoginController::devicePending');
 $routes->get('home/setLang/(:segment)', 'Home::setLang/$1');
 $routes->get('health', 'HealthController::index');
+$routes->get('cron/sa-heartbeat', 'Internal\SuperAdminApiController::cronHeartbeat');
 
 // ---------------------------------------------------------------
 // Internal API for Standalone Super Admin Deployment
@@ -23,6 +24,12 @@ $routes->group('internal/super-admin', ['filter' => 'internal_api'], function ($
     $routes->post('auth/login', 'Internal\SuperAdminApiController::authLogin');
     $routes->get('counters', 'Internal\SuperAdminApiController::counters');
     $routes->get('dashboard', 'Internal\SuperAdminApiController::dashboard');
+
+    // Multi-Server Fleet Monitoring, License Sync & Remote Maintenance
+    $routes->get('telemetry', 'Internal\SuperAdminApiController::telemetry');
+    $routes->post('license/sync', 'Internal\SuperAdminApiController::syncLicense');
+    $routes->post('remote/migrate', 'Internal\SuperAdminApiController::remoteMigrate');
+    $routes->post('remote/backup', 'Internal\SuperAdminApiController::remoteBackup');
 
     // Properties / Multi-Tenant Management
     $routes->get('properties', 'Internal\SuperAdminApiController::propertiesIndex');

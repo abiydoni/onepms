@@ -599,6 +599,13 @@ class AuditController extends BaseController
         }
         $db->transCommit();
 
+        // Push fresh post-Night-Audit telemetry to SuperAdmin HQ (non-blocking, max 3s)
+        try {
+            (new \App\Libraries\SaHubClient())->sendHeartbeat('night_audit', 3.0);
+        } catch (\Throwable $e) {
+            // Never interrupt Night Audit completion if HQ is unreachable
+        }
+
         $msg = str_replace(['{date}', '{next}'], [$auditDate, $nextDate], ld('App.na_completed_ok'));
         if ($this->request->isAJAX()) {
             return $this->response->setJSON([

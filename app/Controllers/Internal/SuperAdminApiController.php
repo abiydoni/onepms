@@ -1436,5 +1436,123 @@ class SuperAdminApiController extends Controller
         ]);
         return (int) $this->db->insertID();
     }
+
+    // -------------------------------------------------------------------------
+    // MULTI-SERVER FLEET MONITORING, LICENSE SYNC & REMOTE MAINTENANCE
+    // -------------------------------------------------------------------------
+
+    /**
+     * GET /internal/super-admin/telemetry
+     * Pulls live non-sensitive health & operational KPIs from this hotel server.
+     */
+    public function telemetry()
+    {
+        $hub  = new \App\Libraries\SaHubClient();
+        $data = $hub->collectTelemetry('sync_pull');
+
+        return $this->ok($data, 'Telemetry collected.');
+    }
+
+    /**
+     * POST /internal/super-admin/license/sync
+     * Applies authoritative license/plan changes pushed by SuperAdmin HQ to pms_info_licenses.
+     */
+    public function syncLicense()
+    {
+        $in  = $this->jsonInput();
+        $hub = new \App\Libraries\SaHubClient();
+        $ok  = $hub->applySyncedLicense($in);
+
+        if (! $ok) {
+            return $this->fail('Tabel pms_info_licenses tidak tersedia di database hotel.', 500);
+        }
+
+        ActivityLogModel::record('SYNC', 'pms_info_licenses', null, 'Sinkronisasi lisensi dari SuperAdmin HQ (' . ($in['license_status'] ?? 'ACTIVE') . ')');
+
+        return $this->ok(['synced_at' => date('Y-m-d H:i:s')], 'Lisensi hotel berhasil diperbarui.');
+    }
+
+    /**
+     * POST /internal/super-admin/remote/migrate
+     * Executes any pending CodeIgniter 4 migrations remotely on this hotel's database.
+     */
+    public function remoteMigrate()
+    {
+        try {
+            $migrate = \Config\Services::migrations();
+            $migrate->setNamespace('App');
+            $before  = (new \App\Libraries\SaHubClient())->collectTelemetry('pre_migrate');
+            $pending = (int) ($before['pending_migrations'] ?? 0);
+
+            if ($pending === 0) {
+                return $this->ok([
+                    'ran_count'          => 0,
+                    'pending_migrations' => 0,
+                ], 'Database sudah up-to-date (tidak ada migrasi tertunda).');
+            }
+
+            $migrate->latest();
+
+            $after = (new \App\Libraries\SaHubClient())->collectTelemetry('post_migrate');
+            ActivityLogModel::record('MIGRATE', 'migrations', null, "Remote Database Migrate dari SuperAdmin HQ ({$pending} migrasi dijalankan)");
+
+            return $this->ok([
+                'ran_count'          => $pending,
+                'pending_migrations' => (int) ($after['pending_migrations'] ?? 0),
+            ], "Berhasil menjalankan {$pending} migrasi database.");
+        } catch (\Throwable $e) {
+            return $this->fail('Gagal menjalankan migrasi: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * POST /internal/super-admin/remote/backup
+     * Triggers an immediate SQL backup on this hotel's server.
+     */
+    public function remoteBackup()
+    {
+        $res = \App\Controllers\Setup\BackupController::createSqlBackup('sa_remote');
+        if (empty($res['ok'])) {
+            return $this->fail((string) ($res['message'] ?? 'Gagal membuat backup database.'), 500);
+        }
+
+        ActivityLogModel::record('BACKUP', 'system', null, 'Remote SQL Backup dari SuperAdmin HQ: ' . ($res['filename'] ?? '-'));
+
+        return $this->ok([
+            'filename'   => $res['filename'] ?? null,
+            'size_kb'    => $res['size_kb'] ?? 0,
+            'created_at' => date('Y-m-d H:i:s'),
+        ], 'Backup database berhasil dibuat (' . ($res['filename'] ?? '') . ').');
+    }
+
+    /**
+     * GET /cron/sa-heartbeat?key=<SA_API_KEY>
+     * Shared-hosting friendly URL cron trigger to push heartbeat to SuperAdmin HQ.
+     */
+    public function cronHeartbeat()
+    {
+        $expectedKey = trim((string) (env('SA_API_KEY') ?: env('INTERNAL_API_KEY') ?: ''));
+        $providedKey = trim((string) (
+            $this->request->getHeaderLine('X-SA-Api-Key')
+            ?: $this->request->getHeaderLine('X-Internal-Api-Key')
+            ?: ($this->request->getGet('key') ?? '')
+        ));
+
+        if ($expectedKey === '' || $providedKey === '' || ! hash_equals($expectedKey, $providedKey)) {
+            return $this->fail('Unauthorized cron heartbeat key.', 401);
+        }
+
+        $hub = new \App\Libraries\SaHubClient();
+        $res = $hub->sendHeartbeat('cron_url', 10.0);
+
+        if (empty($res['ok'])) {
+            return $this->fail((string) ($res['message'] ?? 'Heartbeat failed.'), 502);
+        }
+
+        return $this->ok([
+            'license_synced' => ! empty($res['license_synced']),
+            'hub_response'   => $res['hub_response'] ?? [],
+        ], (string) ($res['message'] ?? 'Heartbeat OK'));
+    }
 }
 

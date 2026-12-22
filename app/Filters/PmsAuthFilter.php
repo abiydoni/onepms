@@ -60,8 +60,8 @@ class PmsAuthFilter implements FilterInterface
             }
         }
 
-        // 0c. Internal SuperAdmin API uses its own X-Internal-Api-Key filter (stateless, no browser session)
-        if (str_starts_with($cleanUri, 'internal/super-admin/')) {
+        // 0c. Internal SuperAdmin API & Cron Heartbeat use their own API-key verification (stateless, no browser session)
+        if (str_starts_with($cleanUri, 'internal/super-admin/') || $cleanUri === 'cron/sa-heartbeat') {
             return;
         }
 

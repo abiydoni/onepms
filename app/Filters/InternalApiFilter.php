@@ -16,13 +16,13 @@ class InternalApiFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        $expectedKey = trim((string) (env('INTERNAL_API_KEY') ?? ''));
+        $expectedKey = trim((string) (env('SA_API_KEY') ?: env('INTERNAL_API_KEY') ?: ''));
         if ($expectedKey === '') {
             return service('response')
                 ->setStatusCode(503)
                 ->setJSON([
                     'status'  => 'error',
-                    'message' => 'Internal API is not configured (INTERNAL_API_KEY is empty).',
+                    'message' => 'Internal API is not configured (SA_API_KEY / INTERNAL_API_KEY is empty).',
                 ]);
         }
 
@@ -41,7 +41,10 @@ class InternalApiFilter implements FilterInterface
             }
         }
 
-        $providedKey = trim((string) $request->getHeaderLine('X-Internal-Api-Key'));
+        $providedKey = trim((string) (
+            $request->getHeaderLine('X-Internal-Api-Key')
+            ?: $request->getHeaderLine('X-SA-Api-Key')
+        ));
         if ($providedKey === '' || ! hash_equals($expectedKey, $providedKey)) {
             return service('response')
                 ->setStatusCode(401)
