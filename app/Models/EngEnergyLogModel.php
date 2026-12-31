@@ -11,7 +11,8 @@ class EngEnergyLogModel extends PmsBaseModel
     protected $skipValidation = true;
 
     protected $allowedFields = [
-        'log_date', 'meter_type', 'meter_name', 'prev_reading', 'curr_reading',
+        'branch_id', 'log_date', 'meter_type', 'sub_type', 'meter_name',
+        'prev_reading', 'curr_reading', 'ct_multiplier', 'raw_diff',
         'usage_amount', 'unit', 'unit_rate', 'total_cost', 'recorded_by', 'notes',
         'created_by', 'updated_by', 'deleted_by',
     ];

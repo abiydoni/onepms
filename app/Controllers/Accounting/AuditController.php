@@ -660,6 +660,8 @@ class AuditController extends BaseController
             'pms_info_guides',
             'pms_info_faqs',
             'pms_info_changelogs',
+            // Engineering Utility Standard Price Config
+            'pms_eng_utility_configs',
             // Seeded Master & Configuration tables (OnePmsSeeder & UsaliCoaSeeder)
             'pms_bank_accounts',
             'pms_banquet_packages',

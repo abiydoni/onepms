@@ -851,6 +851,11 @@ $routes->group('engineering', function ($routes) {
     $routes->post('gas-fuel-log/store', 'Engineering\EnergyController::store');
     $routes->post('gas-fuel-log/delete/(:num)', 'Engineering\EnergyController::delete/$1');
 
+    // Utility Price Configurations (Standard City Rates: CT, LWBP, WBP, PDAM, Gas Kitchen, Solar)
+    $routes->get('utility-setup', 'Engineering\EnergyController::utilitySetup');
+    $routes->post('utility-setup/save', 'Engineering\EnergyController::saveUtilitySetup');
+    $routes->post('utility-setup/recalculate', 'Engineering\EnergyController::recalculateCosts');
+
     // Assets & Spareparts
     $routes->get('asset-register', 'Engineering\AssetController::register');
     $routes->post('asset-register/store', 'Engineering\AssetController::storeAsset');
