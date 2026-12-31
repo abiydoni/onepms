@@ -1,0 +1,52 @@
+[
+  {
+    "id": "owner-grand",
+    "username": "owner.grand",
+    "email": "owner.grand@onepms.id",
+    "name": "Budi Santoso",
+    "roleLabel": "Owner · OnePMS Grand Hotel",
+    "passwordHash": "60ab78b56f26a5602921f8be1bd81bc7:cb5a245f07ddb307533e834e7163fbcf33e44625b25c34da2fc3378f86d3f0ea",
+    "allowedPropertyIds": [
+      "onepms-main-hotel"
+    ],
+    "dbConfig": null
+  },
+  {
+    "id": "owner-villa",
+    "username": "owner.villa",
+    "email": "owner.villa@onepms.id",
+    "name": "Surya Wijaya",
+    "roleLabel": "Owner · OnePMS Villa & Resort",
+    "passwordHash": "bee20f6266d7c2fe171d30db4c534f75:006c1333c5bce1bead02aaccb421b6fdc6093ec8a61e443b11e93635a30b18bf",
+    "allowedPropertyIds": [
+      "onepms-villa-resort"
+    ],
+    "dbConfig": null
+  },
+  {
+    "id": "owner-boutique",
+    "username": "owner.boutique",
+    "email": "owner.boutique@onepms.id",
+    "name": "Rina Kusuma",
+    "roleLabel": "Owner · OnePMS Boutique Suites",
+    "passwordHash": "4933abda1bf244bb5429ce90308b4323:982e37d11f079ee7a90f47bcea60d4f96363a74b22724e7aed70df323de1b019",
+    "allowedPropertyIds": [
+      "onepms-boutique"
+    ],
+    "dbConfig": null
+  },
+  {
+    "id": "owner-group",
+    "username": "owner.group",
+    "email": "owner.group@onepms.id",
+    "name": "Hendra Pratama",
+    "roleLabel": "Group Owner · 3 Properti",
+    "passwordHash": "4835d019562aeca2acc8072466fccabe:bc988fda14fbc535a31f5a5e2aaaacdfc825792bb7c8eb4d282a1b935765fe04",
+    "allowedPropertyIds": [
+      "onepms-main-hotel",
+      "onepms-villa-resort",
+      "onepms-boutique"
+    ],
+    "dbConfig": null
+  }
+]

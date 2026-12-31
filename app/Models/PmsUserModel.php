@@ -90,6 +90,7 @@ class PmsUserModel extends PmsBaseModel
 
         $user['roles']          = $roles;
         $user['is_superadmin']  = false;
+        $user['is_owner']       = false;
         $maxLevel               = PmsRoleModel::LEVEL_STAFF;
 
         foreach ($roles as &$r) {
@@ -100,6 +101,9 @@ class PmsUserModel extends PmsBaseModel
             }
             if (! empty($r['is_superadmin']) || $lvl >= PmsRoleModel::LEVEL_SUPERADMIN) {
                 $user['is_superadmin'] = true;
+            }
+            if (strtolower((string) ($r['role_key'] ?? '')) === 'owner') {
+                $user['is_owner'] = true;
             }
         }
         unset($r);

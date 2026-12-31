@@ -117,6 +117,49 @@ class PmsAuthFilter implements FilterInterface
             return;
         }
 
+        // 2b. Role Property Owner: Full akses sesuai paket properti aktif
+        if (! empty($userData['is_owner'])) {
+            try {
+                $db = \Config\Database::connect();
+                if ($db->tableExists('sa_tenants') && $db->tableExists('sa_tenant_feature_access')) {
+                    $tenant = $db->table('sa_tenants')
+                        ->where('deleted_at', null)
+                        ->orderBy('id', 'ASC')
+                        ->get()
+                        ->getRowArray();
+
+                    if ($tenant && strtoupper((string) ($tenant['feature_access_mode'] ?? 'ALL')) === 'CUSTOM') {
+                        // Cek apakah route terikat ke menu item tertentu yang tidak aktif di paket
+                        $matchedItem = $db->table('pms_menu_items')
+                            ->select('id')
+                            ->where('deleted_at', null)
+                            ->where('is_active', 1)
+                            ->groupStart()
+                                ->where('route', $cleanUri)
+                                ->orWhere('route', '/' . $cleanUri)
+                            ->groupEnd()
+                            ->get()
+                            ->getRowArray();
+
+                        if ($matchedItem) {
+                            $enabledInPkg = $db->table('sa_tenant_feature_access')
+                                ->where('tenant_id', (int) $tenant['id'])
+                                ->where('menu_item_id', (int) $matchedItem['id'])
+                                ->where('is_enabled', 1)
+                                ->countAllResults();
+
+                            if ($enabledInPkg === 0) {
+                                return $this->deny($request, '/dashboard', 'Fitur ini tidak termasuk dalam paket properti Anda.', 403);
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Fallback allow if tenant package tables are not present
+            }
+            return;
+        }
+
         $roleIds = array_column($userData['roles'] ?? [], 'id');
         if (empty($roleIds)) {
             return $this->deny($request, '/', 'Akun Anda belum memiliki role aktif. Hubungi Administrator.', 403);

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="tower" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Background -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <!-- Subtle inner border highlight -->
+  <rect x="3.2" y="3.2" width="57.6" height="57.6" rx="13.8" fill="none" stroke="#93c5fd" stroke-opacity="0.32" stroke-width="1.2"/>
+
+  <!-- Hospitality Gold Star above Tower -->
+  <path d="M32 9.2 L33.7 13.0 L37.8 13.4 L34.7 16.1 L35.6 20.1 L32 18.0 L28.4 20.1 L29.3 16.1 L26.2 13.4 L30.3 13.0 Z" fill="url(#gold)"/>
+
+  <!-- Left Wing -->
+  <rect x="13" y="30" width="9" height="22" rx="1.8" fill="#bfdbfe" fill-opacity="0.9"/>
+  <rect x="15.5" y="33.5" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+  <rect x="15.5" y="39" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+  <rect x="15.5" y="44.5" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+
+  <!-- Right Wing -->
+  <rect x="42" y="30" width="9" height="22" rx="1.8" fill="#bfdbfe" fill-opacity="0.9"/>
+  <rect x="44.5" y="33.5" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+  <rect x="44.5" y="39" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+  <rect x="44.5" y="44.5" width="4" height="3" rx="0.7" fill="#1e3a8a"/>
+
+  <!-- Main Center Hotel Tower -->
+  <rect x="21" y="22" width="22" height="30" rx="2.4" fill="url(#tower)"/>
+  <!-- Tower Windows (3x2 grid) -->
+  <rect x="25" y="26.5" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+  <rect x="34.5" y="26.5" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+  <rect x="25" y="33" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+  <rect x="34.5" y="33" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+  <rect x="25" y="39.5" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+  <rect x="34.5" y="39.5" width="4.5" height="3.6" rx="0.8" fill="#1d4ed8"/>
+
+  <!-- Hotel Entrance Door -->
+  <path d="M29 52 V46.8 C29 45.3 30.3 44 32 44 C33.7 44 35 45.3 35 46.8 V52 Z" fill="url(#gold)"/>
+
+  <!-- Clean Ground Base Line -->
+  <rect x="10.5" y="51.5" width="43" height="2.8" rx="1.4" fill="#ffffff"/>
+</svg>

@@ -399,10 +399,11 @@ class OnePmsSeeder extends Seeder
     private function seedRoles(string $now): void
     {
         $roles = [
-            // 1. Executive & IT (Hierarchy: superadmin=100, admin_onepms=80, admin_property=50, others=10)
+            // 1. Executive & IT (Hierarchy: superadmin=100, admin_onepms=80, admin_property=50, owner=50, others=10)
             ['role_key' => 'superadmin',        'name' => 'Super Administrator',               'description' => '[Executive] Akses penuh ke seluruh sistem & semua properti tanpa batasan.', 'is_superadmin' => 1, 'role_level' => 100, 'is_active' => 1],
             ['role_key' => 'admin_onepms',      'name' => 'Admin OnePMS',                      'description' => '[OnePMS HQ] Administrator lintas properti OnePMS. Dapat mengelola semua properti & Admin Property, tetapi tidak dapat melihat/membuat/mengubah Super Administrator.', 'is_superadmin' => 0, 'role_level' => 80, 'is_active' => 1],
             ['role_key' => 'admin_property',    'name' => 'Admin Property',                    'description' => '[Property Admin] Administrator khusus 1 properti/cabang. Hanya dapat mengelola operasional & user di propertinya sendiri (tidak dapat melihat Admin OnePMS & Super Administrator).', 'is_superadmin' => 0, 'role_level' => 50, 'is_active' => 1],
+            ['role_key' => 'owner',             'name' => 'Property Owner',                    'description' => '[Executive] Akses penuh seluruh fitur aplikasi sesuai paket properti serta akses eksklusif ke OnePMS Owner Dashboard.', 'is_superadmin' => 0, 'role_level' => 50, 'is_active' => 1],
             ['role_key' => 'manager',           'name' => 'General Manager (GM)',              'description' => '[Executive] Akses baca, laporan, dan persetujuan jurnal seluruh departemen.', 'is_superadmin' => 0, 'role_level' => 10, 'is_active' => 1],
             ['role_key' => 'om',                'name' => 'Operations Manager (OM)',           'description' => '[Executive] Pengawasan operasional FO, Housekeeping, F&B, Sales, dan Engineering.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'it_manager',        'name' => 'IT Manager',                        'description' => '[IT] Pengelolaan penuh pengaturan sistem, user, role, menu, lokalisasi, log, dan backup.', 'is_superadmin' => 0, 'is_active' => 1],
