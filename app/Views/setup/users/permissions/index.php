@@ -166,7 +166,7 @@
                                     title="<?= esc(ld('App.edit_role')) ?>">
                                 <i class="cil-pencil"></i>
                             </button>
-                            <?php if (empty($role['is_superadmin'])): ?>
+                            <?php if (empty($role['is_superadmin']) && \App\Models\PmsRoleModel::resolveRoleLevel($role) < \App\Models\PmsRoleModel::LEVEL_ADMIN_PROPERTY): ?>
                             <form method="post" action="<?= base_url('setup/users/permissions/delete-role/' . $role['id']) ?>"
                                   onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_delete_role'), 'js') ?>', html: '<b><?= esc($role['name'], 'js') ?></b>', confirmText: '<?= esc(ld('App.yes_delete'), 'js') ?>', danger: true })">
                                 <?= csrf_field() ?>
@@ -216,10 +216,12 @@
                 <textarea name="description" rows="2" placeholder="<?= esc(ld('App.description')) ?>..."
                           class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pms-primary/30 resize-none"></textarea>
             </div>
+            <?php if (! empty($is_superadmin)): ?>
             <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" name="is_superadmin" value="1" class="w-4 h-4 rounded accent-rose-600">
                 <span class="text-xs font-bold text-rose-600"><?= ld('App.superadmin_full_desc') ?></span>
             </label>
+            <?php endif; ?>
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="closeModal('modal-create')"
                         class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200"><?= ld('App.cancel') ?></button>
@@ -255,10 +257,12 @@
                           class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pms-primary/30 resize-none"></textarea>
             </div>
             <div class="flex items-center gap-5">
+                <?php if (! empty($is_superadmin)): ?>
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="is_superadmin" value="1" id="edit-super" class="w-4 h-4 rounded accent-rose-600">
                     <span class="text-xs font-bold text-rose-600"><?= ld('App.superadmin') ?></span>
                 </label>
+                <?php endif; ?>
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="is_active" value="1" id="edit-active" class="w-4 h-4 rounded accent-emerald-600">
                     <span class="text-xs font-bold text-emerald-700"><?= ld('App.active') ?></span>
@@ -310,7 +314,8 @@ function openEditRole(role) {
     document.getElementById('edit-name').value     = role.name;
     document.getElementById('edit-key').value      = role.role_key;
     document.getElementById('edit-desc').value     = role.description ?? '';
-    document.getElementById('edit-super').checked  = parseInt(role.is_superadmin) === 1;
+    const editSuperEl = document.getElementById('edit-super');
+    if (editSuperEl) editSuperEl.checked = parseInt(role.is_superadmin) === 1;
     document.getElementById('edit-active').checked = parseInt(role.is_active) === 1;
     openModal('modal-edit');
 }

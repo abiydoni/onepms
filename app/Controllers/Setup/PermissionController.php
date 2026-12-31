@@ -31,6 +31,7 @@ class PermissionController extends BaseController
     {
         $db    = db_connect();
         $roles = $this->roleModel->withDeleted(false)->orderBy('name', 'ASC')->findAll();
+        $roles = array_values(array_filter($roles, fn ($r) => $this->canManageRole($r)));
 
         // Hitung jumlah user aktif per role (1 query)
         $userCounts = $db->table('pms_user_roles ur')
@@ -76,15 +77,24 @@ class PermissionController extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $this->roleModel->insert([
+        $isSuperActor = ! empty($this->viewData['is_superadmin']);
+        $isSuperFlag  = $isSuperActor ? (int) $this->request->getPost('is_superadmin') : 0;
+        $newRoleLevel = $isSuperFlag ? PmsRoleModel::LEVEL_SUPERADMIN : PmsRoleModel::LEVEL_STAFF;
+
+        $insertData = [
             'role_key'      => strtolower(trim((string) $this->request->getPost('role_key'))),
             'name'          => trim((string) $this->request->getPost('name')),
             'description'   => trim((string) $this->request->getPost('description')),
-            'is_superadmin' => (int) $this->request->getPost('is_superadmin'),
+            'is_superadmin' => $isSuperFlag,
             'is_active'     => 1,
             'created_by'    => session('pms_user_id'),
             'updated_by'    => session('pms_user_id'),
-        ]);
+        ];
+        if (db_connect()->fieldExists('role_level', 'pms_roles')) {
+            $insertData['role_level'] = $newRoleLevel;
+        }
+
+        $this->roleModel->insert($insertData);
 
         return redirect()->to('setup/users/permissions')->with('success', ld('App.role_added'));
     }
@@ -97,6 +107,10 @@ class PermissionController extends BaseController
             return redirect()->back()->with('error', 'Role tidak ditemukan.');
         }
 
+        if (! $this->canManageRole($role)) {
+            return redirect()->to('setup/users/permissions')->with('error', pms_t('Anda tidak memiliki izin mengubah role ini.', 'You do not have permission to edit this role.'));
+        }
+
         $rules = [
             'role_key' => "required|max_length[50]|alpha_dash|is_unique[pms_roles.role_key,id,{$id}]",
             'name'     => 'required|max_length[100]',
@@ -106,8 +120,9 @@ class PermissionController extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $isSuper  = (int) $this->request->getPost('is_superadmin');
-        $isActive = (int) $this->request->getPost('is_active');
+        $isSuperActor = ! empty($this->viewData['is_superadmin']);
+        $isSuper      = $isSuperActor ? (int) $this->request->getPost('is_superadmin') : 0;
+        $isActive     = (int) $this->request->getPost('is_active');
 
         // Lindungi role superadmin terakhir agar tidak dinonaktifkan / dicabut status superadmin-nya
         if (! empty($role['is_superadmin']) && ($isSuper === 0 || $isActive === 0)) {
@@ -142,8 +157,12 @@ class PermissionController extends BaseController
             return redirect()->back()->with('error', 'Role tidak ditemukan.');
         }
 
-        if (! empty($role['is_superadmin'])) {
-            return redirect()->back()->with('error', 'Role Superadmin tidak boleh dihapus.');
+        if (! $this->canManageRole($role)) {
+            return redirect()->to('setup/users/permissions')->with('error', pms_t('Anda tidak memiliki izin menghapus role ini.', 'You do not have permission to delete this role.'));
+        }
+
+        if (! empty($role['is_superadmin']) || PmsRoleModel::resolveRoleLevel($role) >= PmsRoleModel::LEVEL_ADMIN_PROPERTY) {
+            return redirect()->back()->with('error', pms_t('Role sistem bawaan (Super Admin, Admin OnePMS, Admin Property) tidak boleh dihapus.', 'Built-in system admin roles cannot be deleted.'));
         }
 
         $activeUsers = db_connect()->table('pms_user_roles ur')
@@ -166,7 +185,9 @@ class PermissionController extends BaseController
     /** GET /setup/users/permissions/show — Redirect ke role pertama */
     public function showDefault()
     {
-        $firstRole = $this->roleModel->withDeleted(false)->orderBy('name', 'ASC')->first();
+        $roles     = $this->roleModel->withDeleted(false)->orderBy('name', 'ASC')->findAll();
+        $allowed   = array_values(array_filter($roles, fn ($r) => $this->canManageRole($r)));
+        $firstRole = $allowed[0] ?? null;
         if (! $firstRole) {
             return redirect()->to('setup/users/permissions')->with('error', 'Belum ada role tersedia.');
         }
@@ -182,6 +203,10 @@ class PermissionController extends BaseController
             return redirect()->to('setup/users/permissions')->with('error', 'Role tidak ditemukan.');
         }
 
+        if (! $this->canManageRole($role)) {
+            return redirect()->to('setup/users/permissions')->with('error', pms_t('Anda tidak memiliki izin mengubah hak akses role ini.', 'You do not have permission to configure access rights for this role.'));
+        }
+
         $actorId = session('pms_user_id') ? (int) session('pms_user_id') : null;
         $count   = $this->permModel->applyStandardPreset($roleId, $actorId);
 
@@ -195,26 +220,46 @@ class PermissionController extends BaseController
     }
 
     /** GET /setup/users/permissions/show/{role_id} — Matrix permission untuk 1 role */
-    public function show(int $roleId): string
+    public function show(int $roleId)
     {
         $role = $this->roleModel->find($roleId);
         if (! $role) {
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound("Role ID $roleId not found");
         }
 
+        if (! $this->canManageRole($role)) {
+            return redirect()->to('setup/users/permissions')->with('error', pms_t('Anda tidak memiliki izin membuka pengaturan hak akses untuk role ini.', 'You do not have permission to view/edit access rights for this role.'));
+        }
+
         $allRoles = $this->roleModel->withDeleted(false)
                                     ->orderBy('name', 'ASC')
                                     ->findAll();
+        $allRoles = array_values(array_filter($allRoles, fn ($r) => $this->canManageRole($r)));
 
-        $modules = $this->moduleModel->getActiveModules();
-        $tree    = [];
+        $hideSystemMenu = $this->mustHideSystemMenu($role);
+        $modules        = $this->moduleModel->getActiveModules();
+        $tree           = [];
 
         foreach ($modules as $mod) {
-            $subs = $this->subMenuModel->getByModule($mod['id']);
-            foreach ($subs as &$sub) {
-                $sub['items'] = $this->itemModel->getBySubMenu($sub['id']);
+            $subs     = $this->subMenuModel->getByModule($mod['id']);
+            $keptSubs = [];
+            foreach ($subs as $sub) {
+                if ($hideSystemMenu && in_array((string) ($sub['sub_key'] ?? ''), ['system', 'system_log'], true)) {
+                    continue;
+                }
+                $items     = $this->itemModel->getBySubMenu($sub['id']);
+                $keptItems = [];
+                foreach ($items as $it) {
+                    $route = ltrim((string) ($it['route'] ?? ''), '/');
+                    if ($hideSystemMenu && str_starts_with($route, 'setup/system')) {
+                        continue;
+                    }
+                    $keptItems[] = $it;
+                }
+                $sub['items'] = $keptItems;
+                $keptSubs[]   = $sub;
             }
-            $mod['sub_menus'] = $subs;
+            $mod['sub_menus'] = $keptSubs;
             $tree[] = $mod;
         }
 
@@ -244,9 +289,22 @@ class PermissionController extends BaseController
     {
         $roleId = (int) $this->request->getPost('role_id');
         $perms  = $this->request->getPost('perms') ?? [];
+        $role   = $roleId > 0 ? $this->roleModel->find($roleId) : null;
 
-        if ($roleId <= 0 || ! $this->roleModel->find($roleId)) {
+        if (! $role) {
             return redirect()->to('setup/users/permissions')->with('error', 'Role tidak ditemukan.');
+        }
+
+        if (! $this->canManageRole($role)) {
+            return redirect()->to('setup/users/permissions')->with('error', pms_t('Anda tidak memiliki izin mengubah hak akses role ini.', 'You do not have permission to modify access rights for this role.'));
+        }
+
+        $hideSystemMenu = $this->mustHideSystemMenu($role);
+        $blockedSubIds  = [];
+        $blockedItemIds = [];
+        $blockedModIds  = [];
+        if ($hideSystemMenu) {
+            [$blockedModIds, $blockedSubIds, $blockedItemIds] = $this->getSystemRestrictedIds();
         }
 
         $actorId     = session('pms_user_id') ? (int) session('pms_user_id') : null;
@@ -257,6 +315,20 @@ class PermissionController extends BaseController
                 continue;
             }
             [$type, $id] = explode('_', (string) $key, 2);
+            $intId = (int) $id;
+
+            // Server-side guard: never allow saving Settings -> System permissions when restricted
+            if ($hideSystemMenu) {
+                if ($type === 'mod' && isset($blockedModIds[$intId])) {
+                    continue;
+                }
+                if ($type === 'sub' && isset($blockedSubIds[$intId])) {
+                    continue;
+                }
+                if ($type === 'item' && isset($blockedItemIds[$intId])) {
+                    continue;
+                }
+            }
 
             $canCreate = (int) ($flags['can_create'] ?? 0);
             $canEdit   = (int) ($flags['can_edit']   ?? 0);
@@ -277,9 +349,9 @@ class PermissionController extends BaseController
             ];
 
             match ($type) {
-                'mod'  => $row['module_id']    = (int) $id,
-                'sub'  => $row['sub_menu_id']  = (int) $id,
-                'item' => $row['menu_item_id'] = (int) $id,
+                'mod'  => $row['module_id']    = $intId,
+                'sub'  => $row['sub_menu_id']  = $intId,
+                'item' => $row['menu_item_id'] = $intId,
                 default => null,
             };
 
@@ -289,5 +361,79 @@ class PermissionController extends BaseController
         $this->permModel->syncPermissions($roleId, $permissions, $actorId);
 
         return redirect()->to("setup/users/permissions/show/{$roleId}")->with('success', ld('App.permissions_saved'));
+    }
+
+    /**
+     * Check whether the logged-in user can view/edit a role on the Access Rights pages:
+     * - SuperAdmin (100): can manage all roles.
+     * - Admin OnePMS (80): can manage all roles strictly below SuperAdmin (< 100).
+     * - Admin Property (50): can manage ONLY staff roles strictly below Admin Property (< 50),
+     *   so Admin Property cannot see/edit SuperAdmin, Admin OnePMS, or self-escalate Admin Property.
+     * - Staff (< 50): can manage only roles strictly below Admin Property (< 50).
+     */
+    private function canManageRole(array $role): bool
+    {
+        if (! empty($this->viewData['is_superadmin'])) {
+            return true;
+        }
+        $targetLvl = PmsRoleModel::resolveRoleLevel($role);
+        if (! empty($role['is_superadmin']) || $targetLvl >= PmsRoleModel::LEVEL_SUPERADMIN) {
+            return false;
+        }
+
+        $actorLvl = $this->getActorRoleLevel();
+        if ($actorLvl >= PmsRoleModel::LEVEL_ADMIN_ONEPMS) {
+            return $targetLvl < PmsRoleModel::LEVEL_SUPERADMIN;
+        }
+
+        return $targetLvl < PmsRoleModel::LEVEL_ADMIN_PROPERTY;
+    }
+
+    /**
+     * Hide Settings > System & System Log in Access Rights when:
+     * - The logged-in actor is below Admin OnePMS (e.g., Admin Property or Staff), OR
+     * - The target role being configured is admin_property itself.
+     */
+    private function mustHideSystemMenu(array $targetRole): bool
+    {
+        if (strtolower((string) ($targetRole['role_key'] ?? '')) === 'admin_property') {
+            return true;
+        }
+
+        return empty($this->viewData['is_superadmin'])
+            && $this->getActorRoleLevel() < PmsRoleModel::LEVEL_ADMIN_ONEPMS;
+    }
+
+    /**
+     * Return maps of [moduleIdsContainingSystem, systemSubMenuIds, systemMenuItemIds] for server-side stripping.
+     */
+    private function getSystemRestrictedIds(): array
+    {
+        $db      = db_connect();
+        $modIds  = [];
+        $subIds  = [];
+        $itemIds = [];
+
+        $subs = $db->table('pms_sub_menus')
+            ->select('id, module_id')
+            ->whereIn('sub_key', ['system', 'system_log'])
+            ->get()->getResultArray();
+        foreach ($subs as $s) {
+            $subIds[(int) $s['id']]    = true;
+            $modIds[(int) $s['module_id']] = true;
+        }
+
+        $items = $db->table('pms_menu_items')
+            ->select('id, sub_menu_id')
+            ->groupStart()
+                ->like('route', 'setup/system', 'after')
+                ->orWhereIn('sub_menu_id', ! empty($subIds) ? array_keys($subIds) : [0])
+            ->groupEnd()
+            ->get()->getResultArray();
+        foreach ($items as $it) {
+            $itemIds[(int) $it['id']] = true;
+        }
+
+        return [$modIds, $subIds, $itemIds];
     }
 }
