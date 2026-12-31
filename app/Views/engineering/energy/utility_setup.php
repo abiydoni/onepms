@@ -58,20 +58,20 @@
         </div>
     </div>
 
-    <!-- Main Card: Utility Price Configurations (Exact 6-Field Standard Layout) -->
-    <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden text-slate-100">
-        <div class="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <!-- Main Card: Utility Price Configurations (Standard Light Theme) -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="text-base font-extrabold text-white tracking-tight flex items-center gap-2">
-                    <i class="fa-solid fa-bolt text-amber-400"></i>
+                <h2 class="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                    <i class="fa-solid fa-bolt text-amber-500"></i>
                     <span><?= esc(pms_t('Konfigurasi Tarif Utilitas (Utility Price Configurations)', 'Utility Price Configurations')) ?></span>
                 </h2>
-                <p class="text-[11px] text-slate-400 mt-0.5">
+                <p class="text-[11px] text-slate-500 mt-0.5">
                     <?= esc(pms_t('Sesuaikan faktor kali CT dan tarif standar PLN, PDAM, Gas Dapur & Solar sesuai kota properti Anda.', 'Adjust CT multiplier and standard PLN, PDAM, Gas Kitchen & Solar rates for your property city.')) ?>
                 </p>
             </div>
             <?php if (! empty($config['updated_at'])): ?>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-[10.5px] font-mono text-slate-400">
+                <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[10.5px] font-mono text-slate-500">
                     <?= esc(pms_t('Terakhir diperbarui:', 'Last updated:')) ?> <?= esc(date('d M Y H:i', strtotime((string) $config['updated_at']))) ?>
                 </span>
             <?php endif; ?>
@@ -84,97 +84,97 @@
             <!-- Row 1: Electricity (CT Multiplier, LWBP Price, WBP Price) -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        CT Multiplier (Electricity) <span class="text-amber-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        CT Multiplier (Electricity) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="1" name="ct_multiplier" id="cfg_ct" required
                            value="<?= esc((string) $config['ct_multiplier']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Faktor kali CT meter PLN (isi 1 jika tanpa CT).', 'PLN CT ratio factor (set 1 if direct meter).')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Faktor kali CT meter PLN (isi 1 jika tanpa CT).', 'PLN CT ratio factor (set 1 if direct meter).')) ?></p>
                 </div>
 
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        LWBP Price (IDR / kWh) <span class="text-amber-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        LWBP Price (IDR / kWh) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="0" name="lwbp_price" id="cfg_lwbp" required
                            value="<?= esc((string) $config['lwbp_price']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Luar Waktu Beban Puncak (22:00 – 17:00).', 'Off-Peak electricity tariff (22:00 – 17:00).')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Luar Waktu Beban Puncak (22:00 – 17:00).', 'Off-Peak electricity tariff (22:00 – 17:00).')) ?></p>
                 </div>
 
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        WBP Price (IDR / kWh) <span class="text-amber-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        WBP Price (IDR / kWh) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="0" name="wbp_price" id="cfg_wbp" required
                            value="<?= esc((string) $config['wbp_price']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Waktu Beban Puncak (17:00 – 22:00).', 'Peak-hour electricity tariff (17:00 – 22:00).')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Waktu Beban Puncak (17:00 – 22:00).', 'Peak-hour electricity tariff (17:00 – 22:00).')) ?></p>
                 </div>
             </div>
 
             <!-- Row 2: PDAM Water, Gas Kitchen, Solar Fuel -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        PDAM Water Price (IDR / m³) <span class="text-sky-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        PDAM Water Price (IDR / m³) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="0" name="pdam_water_price" id="cfg_pdam" required
                            value="<?= esc((string) $config['pdam_water_price']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Tarif standar air PDAM kota setempat per m³.', 'Standard municipal PDAM water rate per m³.')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Tarif standar air PDAM kota setempat per m³.', 'Standard municipal PDAM water rate per m³.')) ?></p>
                 </div>
 
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        Gas Kitchen Price (IDR / <?= esc($config['gas_kitchen_unit'] ?: 'unit') ?>) <span class="text-orange-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        Gas Kitchen Price (IDR / <?= esc($config['gas_kitchen_unit'] ?: 'unit') ?>) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="0" name="gas_kitchen_price" id="cfg_gas" required
                            value="<?= esc((string) $config['gas_kitchen_price']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Harga standar gas LPG / pipa dapur per unit/kg.', 'Standard kitchen LPG / gas rate per unit/kg.')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Harga standar gas LPG / pipa dapur per unit/kg.', 'Standard kitchen LPG / gas rate per unit/kg.')) ?></p>
                 </div>
 
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5">
-                        Solar Fuel Price (IDR / Liter) <span class="text-emerald-400">*</span>
+                    <label class="block text-slate-700 font-semibold mb-1.5">
+                        Solar Fuel Price (IDR / Liter) <span class="text-rose-500">*</span>
                     </label>
                     <input type="number" step="0.01" min="0" name="solar_fuel_price" id="cfg_solar" required
                            value="<?= esc((string) $config['solar_fuel_price']) ?>" oninput="updateUtilitySimulator()"
-                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                    <p class="text-[10.5px] text-slate-500 mt-1"><?= esc(pms_t('Harga BBM Solar industri/Dexlite untuk genset.', 'Diesel/Solar fuel price per Liter for genset.')) ?></p>
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-mono text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                    <p class="text-[10.5px] text-slate-400 mt-1"><?= esc(pms_t('Harga BBM Solar industri/Dexlite untuk genset.', 'Diesel/Solar fuel price per Liter for genset.')) ?></p>
                 </div>
             </div>
 
             <!-- Row 3: City Label, Gas Unit & Notes -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-800">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5"><?= esc(pms_t('Kota / Wilayah Tarif', 'City / Tariff Region')) ?></label>
+                    <label class="block text-slate-700 font-semibold mb-1.5"><?= esc(pms_t('Kota / Wilayah Tarif', 'City / Tariff Region')) ?></label>
                     <input type="text" name="city_name" value="<?= esc($config['city_name'] ?? 'Jakarta') ?>"
                            placeholder="Jakarta / Surabaya / Bali / Bandung"
-                           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500">
+                           class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
                 </div>
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5"><?= esc(pms_t('Satuan Gas Kitchen', 'Gas Kitchen Unit')) ?></label>
+                    <label class="block text-slate-700 font-semibold mb-1.5"><?= esc(pms_t('Satuan Gas Kitchen', 'Gas Kitchen Unit')) ?></label>
                     <input type="text" name="gas_kitchen_unit" value="<?= esc($config['gas_kitchen_unit'] ?: 'unit') ?>"
                            placeholder="unit / kg / m³"
-                           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500">
+                           class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
                 </div>
                 <div>
-                    <label class="block text-slate-300 font-semibold mb-1.5"><?= esc(pms_t('Catatan Tarif (Opsional)', 'Tariff Notes (Optional)')) ?></label>
+                    <label class="block text-slate-700 font-semibold mb-1.5"><?= esc(pms_t('Catatan Tarif (Opsional)', 'Tariff Notes (Optional)')) ?></label>
                     <input type="text" name="notes" value="<?= esc($config['notes'] ?? '') ?>"
                            placeholder="<?= esc(pms_t('Misal: Golongan B3/TM PLN 2026', 'e.g. PLN B3/TM Commercial 2026')) ?>"
-                           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500">
+                           class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 text-xs focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <span class="text-[11px] text-slate-400">
-                    <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <span class="text-[11px] text-slate-500">
+                    <i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i>
                     <?= esc(pms_t('Rumus Listrik: (Stand Akhir − Stand Awal) × CT Multiplier × Tarif LWBP/WBP', 'Electricity Formula: (Curr − Prev) × CT Multiplier × LWBP/WBP Price')) ?>
                 </span>
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 inline-flex items-center gap-2 transition-colors">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm inline-flex items-center gap-2 transition-colors">
                     <i class="fa-solid fa-floppy-disk"></i>
                     <span><?= esc(pms_t('Simpan Konfigurasi Tarif', 'Save Utility Configurations')) ?></span>
                 </button>

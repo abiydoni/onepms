@@ -23,26 +23,26 @@
 <?php $cfg = $utilityConfig ?? []; ?>
 <div class="space-y-4">
     <!-- Active City Utility Tariff Strip -->
-    <div class="bg-slate-900 text-slate-100 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+    <div class="bg-white border border-slate-200 text-slate-700 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
         <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-bold text-[10.5px]">
+            <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-[10.5px]">
                 <i class="fa-solid fa-city mr-1"></i><?= esc($cfg['city_name'] ?? 'Jakarta') ?>
             </span>
             <?php if ($meterType === 'ELECTRICITY'): ?>
-                <span class="text-slate-300">CT: <strong class="text-amber-300 font-mono">×<?= number_format((float) ($cfg['ct_multiplier'] ?? 800), 0, ',', '.') ?></strong></span>
-                <span class="text-slate-600">·</span>
-                <span class="text-slate-300">LWBP: <strong class="text-emerald-300 font-mono">Rp <?= number_format((float) ($cfg['lwbp_price'] ?? 1035.78), 2, ',', '.') ?>/kWh</strong></span>
-                <span class="text-slate-600">·</span>
-                <span class="text-slate-300">WBP: <strong class="text-rose-300 font-mono">Rp <?= number_format((float) ($cfg['wbp_price'] ?? 1553.67), 2, ',', '.') ?>/kWh</strong></span>
+                <span class="text-slate-600">CT: <strong class="text-amber-700 font-mono">×<?= number_format((float) ($cfg['ct_multiplier'] ?? 800), 0, ',', '.') ?></strong></span>
+                <span class="text-slate-300">·</span>
+                <span class="text-slate-600">LWBP: <strong class="text-emerald-700 font-mono">Rp <?= number_format((float) ($cfg['lwbp_price'] ?? 1035.78), 2, ',', '.') ?>/kWh</strong></span>
+                <span class="text-slate-300">·</span>
+                <span class="text-slate-600">WBP: <strong class="text-rose-600 font-mono">Rp <?= number_format((float) ($cfg['wbp_price'] ?? 1553.67), 2, ',', '.') ?>/kWh</strong></span>
             <?php elseif ($meterType === 'WATER'): ?>
-                <span class="text-slate-300"><?= esc(pms_t('Tarif PDAM Aktif:', 'Active PDAM Rate:')) ?> <strong class="text-sky-300 font-mono">Rp <?= number_format((float) ($cfg['pdam_water_price'] ?? 12500), 0, ',', '.') ?> / m³</strong></span>
+                <span class="text-slate-600"><?= esc(pms_t('Tarif PDAM Aktif:', 'Active PDAM Rate:')) ?> <strong class="text-sky-700 font-mono">Rp <?= number_format((float) ($cfg['pdam_water_price'] ?? 12500), 0, ',', '.') ?> / m³</strong></span>
             <?php else: ?>
-                <span class="text-slate-300">Gas Kitchen: <strong class="text-orange-300 font-mono">Rp <?= number_format((float) ($cfg['gas_kitchen_price'] ?? 14000), 0, ',', '.') ?> / <?= esc($cfg['gas_kitchen_unit'] ?? 'unit') ?></strong></span>
-                <span class="text-slate-600">·</span>
-                <span class="text-slate-300">Solar Fuel: <strong class="text-emerald-300 font-mono">Rp <?= number_format((float) ($cfg['solar_fuel_price'] ?? 20400), 0, ',', '.') ?> / Liter</strong></span>
+                <span class="text-slate-600">Gas Kitchen: <strong class="text-orange-600 font-mono">Rp <?= number_format((float) ($cfg['gas_kitchen_price'] ?? 14000), 0, ',', '.') ?> / <?= esc($cfg['gas_kitchen_unit'] ?? 'unit') ?></strong></span>
+                <span class="text-slate-300">·</span>
+                <span class="text-slate-600">Solar Fuel: <strong class="text-emerald-700 font-mono">Rp <?= number_format((float) ($cfg['solar_fuel_price'] ?? 20400), 0, ',', '.') ?> / Liter</strong></span>
             <?php endif; ?>
         </div>
-        <a href="<?= base_url('engineering/utility-setup') ?>" class="text-[11px] font-bold text-indigo-300 hover:text-white inline-flex items-center gap-1">
+        <a href="<?= base_url('engineering/utility-setup') ?>" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
             <i class="fa-solid fa-pen-to-square"></i><?= esc(pms_t('Ubah Tarif Kota', 'Edit City Rates')) ?>
         </a>
     </div>
