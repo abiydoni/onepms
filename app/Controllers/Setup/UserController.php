@@ -202,6 +202,14 @@ class UserController extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound("User ID $id not found");
         }
 
+        if ($this->isProtectedAccount($user)) {
+            $msg = pms_t('Akun Super Administrator dan akun yang sedang aktif login tidak dapat diubah.', 'Super Administrator accounts and the currently logged-in account cannot be modified.');
+            if ($this->request->isAJAX()) {
+                return '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold text-center">' . esc($msg) . '</div>';
+            }
+            return redirect()->to('setup/users/list')->with('error', $msg);
+        }
+
         if (! $this->canManageUser($user)) {
             $msg = pms_t('Anda tidak memiliki akses ke user dari properti lain.', 'You do not have permission to access users from another property.');
             if ($this->request->isAJAX()) {
@@ -244,6 +252,10 @@ class UserController extends BaseController
         $user = $this->userModel->getUserWithRoles($id);
         if (! $user) {
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound("User ID $id not found");
+        }
+
+        if ($this->isProtectedAccount($user)) {
+            return $this->errorResponse(pms_t('Akun Super Administrator dan akun yang sedang aktif login tidak dapat diubah.', 'Super Administrator accounts and the currently logged-in account cannot be modified.'));
         }
 
         if (! $this->canManageUser($user)) {
@@ -357,6 +369,10 @@ class UserController extends BaseController
             return $this->errorResponse('User tidak ditemukan.');
         }
 
+        if ($this->isProtectedAccount($user)) {
+            return $this->errorResponse(pms_t('Akun Super Administrator dan akun yang sedang aktif login tidak dapat dihapus.', 'Super Administrator accounts and the currently logged-in account cannot be deleted.'));
+        }
+
         if (! $this->canManageUser($user)) {
             return $this->errorResponse(pms_t('Anda tidak memiliki akses untuk menghapus user dari properti lain.', 'You do not have permission to delete users from another property.'));
         }
@@ -387,6 +403,10 @@ class UserController extends BaseController
         $user = $this->userModel->getUserWithRoles($id);
         if (! $user) {
             return $this->errorResponse('User tidak ditemukan.');
+        }
+
+        if ($this->isProtectedAccount($user)) {
+            return $this->errorResponse(pms_t('Status akun Super Administrator dan akun yang sedang aktif login tidak dapat diubah.', 'Status of Super Administrator accounts and the currently logged-in account cannot be modified.'));
         }
 
         if (! $this->canManageUser($user)) {
@@ -428,6 +448,19 @@ class UserController extends BaseController
         }
 
         return redirect()->back()->with('error', $message);
+    }
+
+    /**
+     * SuperAdmin accounts and the currently logged-in active account cannot be edited, toggled, or deleted.
+     */
+    private function isProtectedAccount(array $targetUser): bool
+    {
+        if ((int) ($targetUser['id'] ?? 0) === (int) session('pms_user_id')) {
+            return true;
+        }
+
+        return ! empty($targetUser['is_superadmin'])
+            || (int) ($targetUser['role_level'] ?? 0) >= PmsRoleModel::LEVEL_SUPERADMIN;
     }
 
     /**

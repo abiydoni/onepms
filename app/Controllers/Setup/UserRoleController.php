@@ -97,6 +97,13 @@ class UserRoleController extends BaseController
             return redirect()->back()->with('error', 'Pilih user dan role terlebih dahulu.');
         }
 
+        if ($this->isLockedAccount($userId)) {
+            return redirect()->back()->with('error', pms_t(
+                'Akun Super Administrator dan akun yang sedang aktif login tidak dapat diubah rolenya.',
+                'Super Administrator accounts and the currently logged-in account cannot have their roles modified.'
+            ));
+        }
+
         if (! $this->canManageTargetUser($userId)) {
             return redirect()->back()->with('error', pms_t('Anda tidak dapat mengatur role user dari properti lain.', 'You cannot manage roles for users from another property.'));
         }
@@ -165,6 +172,13 @@ class UserRoleController extends BaseController
             return redirect()->back()->with('error', 'Role sudah dicabut atau tidak ditemukan.');
         }
 
+        if ($this->isLockedAccount((int) $pivot['user_id']) || ! empty($pivot['is_superadmin'])) {
+            return redirect()->back()->with('error', pms_t(
+                'Role milik Super Administrator dan akun yang sedang aktif login tidak dapat dicabut.',
+                'Roles belonging to Super Administrator or the currently logged-in account cannot be revoked.'
+            ));
+        }
+
         $pivotLvl = PmsRoleModel::resolveRoleLevel($pivot);
         if (! $this->canManageTargetUser((int) $pivot['user_id']) || (empty($this->viewData['is_superadmin']) && (! empty($pivot['is_superadmin']) || $pivotLvl > $this->getMaxManageableRoleLevel()))) {
             return redirect()->back()->with('error', pms_t('Anda tidak memiliki izin mencabut role user ini.', 'You do not have permission to revoke this user role.'));
@@ -207,5 +221,18 @@ class UserRoleController extends BaseController
         }
 
         return true;
+    }
+
+    /**
+     * SuperAdmin accounts and the currently logged-in user account are protected from role changes.
+     */
+    private function isLockedAccount(int $userId): bool
+    {
+        if ($userId === (int) session('pms_user_id')) {
+            return true;
+        }
+        $target = $this->userModel->getUserWithRoles($userId);
+
+        return $target !== null && ! empty($target['is_superadmin']);
     }
 }

@@ -166,31 +166,47 @@
                         <?= $user['last_login'] ? date('d/m/Y H:i', strtotime($user['last_login'])) : '—' ?>
                     </td>
                     <td class="py-2.5 px-3">
+                        <?php
+                            $isSelfUser      = ((int) $user['id'] === $currentId);
+                            $isSuperAdminRow = false;
+                            foreach ($user['roles'] ?? [] as $rr) {
+                                if (! empty($rr['is_superadmin']) || (int) ($rr['role_level'] ?? 0) >= \App\Models\PmsRoleModel::LEVEL_SUPERADMIN) {
+                                    $isSuperAdminRow = true;
+                                    break;
+                                }
+                            }
+                            $isLockedRow = $isSelfUser || $isSuperAdminRow;
+                        ?>
                         <div class="flex items-center justify-end gap-1">
-                            <button type="button" onclick="openUserModal(<?= (int) $user['id'] ?>)"
-                                class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                                title="<?= esc(ld('App.edit_user_role')) ?>">
-                                <i class="cil-pencil"></i>
-                            </button>
-                            <?php if ((int) $user['id'] !== $currentId): ?>
-                            <form method="post" action="<?= base_url('setup/users/list/toggle/' . $user['id']) ?>"
-                                  onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc($user['is_active'] ? ld('App.confirm_deactivate_user') : ld('App.confirm_activate_user'), 'js') ?>', html: '<b><?= esc($user['full_name'], 'js') ?></b> &rarr; <b><?= esc($user['is_active'] ? ld('App.inactive') : ld('App.active'), 'js') ?></b>', icon: 'warning', confirmText: '<?= esc(ld('App.yes_change_status'), 'js') ?>', confirmColor: '<?= $user['is_active'] ? '#f59e0b' : '#10b981' ?>' })">
-                                <?= csrf_field() ?>
-                                <button type="submit"
-                                    class="px-2 py-1 rounded-lg bg-slate-100 transition-colors <?= $user['is_active'] ? 'text-slate-600 hover:bg-amber-100 hover:text-amber-700' : 'text-slate-600 hover:bg-emerald-100 hover:text-emerald-700' ?>"
-                                    title="<?= esc($user['is_active'] ? ld('App.deactivate') : ld('App.activate')) ?>">
-                                    <i class="cil-<?= $user['is_active'] ? 'ban' : 'check' ?>"></i>
+                            <?php if ($isLockedRow): ?>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold"
+                                      title="<?= esc(pms_t('Super Administrator & akun yang sedang aktif login tidak dapat diubah.', 'Super Administrator & active logged-in user cannot be modified.')) ?>">
+                                    <i class="cil-lock-locked"></i> <?= esc(pms_t('Terkunci', 'Protected')) ?>
+                                </span>
+                            <?php else: ?>
+                                <button type="button" onclick="openUserModal(<?= (int) $user['id'] ?>)"
+                                    class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 transition-colors"
+                                    title="<?= esc(ld('App.edit_user_role')) ?>">
+                                    <i class="cil-pencil"></i>
                                 </button>
-                            </form>
-                            <form method="post" action="<?= base_url('setup/users/list/delete/' . $user['id']) ?>"
-                                  onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_delete_user'), 'js') ?>', html: '<b><?= esc($user['full_name'], 'js') ?></b>', confirmText: '<?= esc(ld('App.yes_delete'), 'js') ?>', danger: true })">
-                                <?= csrf_field() ?>
-                                <button type="submit"
-                                    class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 transition-colors"
-                                    title="<?= esc(ld('App.delete_user')) ?>">
-                                    <i class="cil-trash"></i>
-                                </button>
-                            </form>
+                                <form method="post" action="<?= base_url('setup/users/list/toggle/' . $user['id']) ?>"
+                                      onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc($user['is_active'] ? ld('App.confirm_deactivate_user') : ld('App.confirm_activate_user'), 'js') ?>', html: '<b><?= esc($user['full_name'], 'js') ?></b> &rarr; <b><?= esc($user['is_active'] ? ld('App.inactive') : ld('App.active'), 'js') ?></b>', icon: 'warning', confirmText: '<?= esc(ld('App.yes_change_status'), 'js') ?>', confirmColor: '<?= $user['is_active'] ? '#f59e0b' : '#10b981' ?>' })">
+                                    <?= csrf_field() ?>
+                                    <button type="submit"
+                                        class="px-2 py-1 rounded-lg bg-slate-100 transition-colors <?= $user['is_active'] ? 'text-slate-600 hover:bg-amber-100 hover:text-amber-700' : 'text-slate-600 hover:bg-emerald-100 hover:text-emerald-700' ?>"
+                                        title="<?= esc($user['is_active'] ? ld('App.deactivate') : ld('App.activate')) ?>">
+                                        <i class="cil-<?= $user['is_active'] ? 'ban' : 'check' ?>"></i>
+                                    </button>
+                                </form>
+                                <form method="post" action="<?= base_url('setup/users/list/delete/' . $user['id']) ?>"
+                                      onsubmit="return pmsConfirmSubmit(this, { title: '<?= esc(ld('App.confirm_delete_user'), 'js') ?>', html: '<b><?= esc($user['full_name'], 'js') ?></b>', confirmText: '<?= esc(ld('App.yes_delete'), 'js') ?>', danger: true })">
+                                    <?= csrf_field() ?>
+                                    <button type="submit"
+                                        class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-100 hover:text-rose-700 transition-colors"
+                                        title="<?= esc(ld('App.delete_user')) ?>">
+                                        <i class="cil-trash"></i>
+                                    </button>
+                                </form>
                             <?php endif; ?>
                         </div>
                     </td>
