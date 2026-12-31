@@ -401,6 +401,7 @@ class OnePmsSeeder extends Seeder
         $roles = [
             // 1. Executive & IT
             ['role_key' => 'superadmin',        'name' => 'Super Administrator',               'description' => '[Executive] Akses penuh ke seluruh sistem tanpa batasan permission.', 'is_superadmin' => 1, 'is_active' => 1],
+            ['role_key' => 'owner',             'name' => 'Property Owner',                    'description' => '[Executive] Akses penuh seluruh fitur aplikasi sesuai paket properti serta akses eksklusif ke OnePMS Owner Dashboard.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'manager',           'name' => 'General Manager (GM)',              'description' => '[Executive] Akses baca, laporan, dan persetujuan jurnal seluruh departemen.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'om',                'name' => 'Operations Manager (OM)',           'description' => '[Executive] Pengawasan operasional FO, Housekeeping, F&B, Sales, dan Engineering.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'it_manager',        'name' => 'IT Manager',                        'description' => '[IT] Pengelolaan penuh pengaturan sistem, user, role, menu, lokalisasi, log, dan backup.', 'is_superadmin' => 0, 'is_active' => 1],

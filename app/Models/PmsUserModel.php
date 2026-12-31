@@ -87,11 +87,14 @@ class PmsUserModel extends PmsBaseModel
 
         $user['roles'] = $roles;
         $user['is_superadmin'] = false;
+        $user['is_owner']      = false;
 
         foreach ($roles as $r) {
             if (! empty($r['is_superadmin'])) {
                 $user['is_superadmin'] = true;
-                break;
+            }
+            if (strtolower((string) ($r['role_key'] ?? '')) === 'owner') {
+                $user['is_owner'] = true;
             }
         }
 

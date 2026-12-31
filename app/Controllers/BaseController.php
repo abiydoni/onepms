@@ -25,10 +25,11 @@ abstract class BaseController extends Controller
         $this->session = service('session');
 
         // Load Authorized Menu & Routes for the UI (batched — 4 queries max instead of N+1)
-        [$authTree, $authRoutes, $isSuper] = $this->buildAuthorizedAccess();
+        [$authTree, $authRoutes, $isSuper, $isOwner] = $this->buildAuthorizedAccess();
         $this->viewData['authorized_menu']      = $authTree;
         $this->viewData['authorized_routes']    = $authRoutes;
         $this->viewData['is_superadmin']        = $isSuper;
+        $this->viewData['is_owner']             = $isOwner;
         $this->viewData['active_business_date'] = $this->getBusinessDate();
         $this->viewData['chat_unread_total']    = $this->getChatUnreadTotal();
     }
@@ -97,15 +98,54 @@ abstract class BaseController extends Controller
     }
 
     /**
+     * Resolve allowed menu_item_id map based on the property's active package
+     * (sa_tenants.feature_access_mode === 'CUSTOM' -> sa_tenant_feature_access).
+     * Returns null when all active package modules/items are permitted.
+     */
+    protected function getPackageAllowedItemIds($db): ?array
+    {
+        try {
+            if (! $db->tableExists('sa_tenants') || ! $db->tableExists('sa_tenant_feature_access')) {
+                return null;
+            }
+            $tenant = $db->table('sa_tenants')
+                ->where('deleted_at', null)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getRowArray();
+
+            if (! $tenant || strtoupper((string) ($tenant['feature_access_mode'] ?? 'ALL')) !== 'CUSTOM') {
+                return null;
+            }
+
+            $rows = $db->table('sa_tenant_feature_access')
+                ->select('menu_item_id')
+                ->where('tenant_id', (int) $tenant['id'])
+                ->where('is_enabled', 1)
+                ->get()
+                ->getResultArray();
+
+            $map = [];
+            foreach ($rows as $r) {
+                $map[(int) $r['menu_item_id']] = true;
+            }
+            return $map;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * Build menu tree & route lookup map strictly from user role permissions.
      * Leaf menu items are ONLY shown when explicitly permitted (`menu_item_id` can_view=1),
      * preventing parent sub_menu/module flags from leaking unchecked child items.
+     * Role 'owner' receives full access to all active modules/items within the property package.
      */
     protected function buildAuthorizedAccess(): array
     {
         $userId = session('pms_user_id');
         if (! $userId) {
-            return [[], [], false];
+            return [[], [], false, false];
         }
 
         $db        = \Config\Database::connect();
@@ -113,15 +153,19 @@ abstract class BaseController extends Controller
         $userData  = $userModel->getUserWithRoles((int) $userId);
 
         if (! $userData || empty($userData['is_active'])) {
-            return [[], [], false];
+            return [[], [], false, false];
         }
 
         $isSuper = ! empty($userData['is_superadmin']);
+        $isOwner = ! empty($userData['is_owner']);
         $roleIds = array_column($userData['roles'] ?? [], 'id');
 
-        if (! $isSuper && empty($roleIds)) {
-            return [[], [], false];
+        if (! $isSuper && ! $isOwner && empty($roleIds)) {
+            return [[], [], false, false];
         }
+
+        $packageAllowedItems = $this->getPackageAllowedItemIds($db);
+        $hasFullPackageAccess = $isSuper || $isOwner;
 
         // 1. Load active modules, sub-menus, and menu items in 3 queries
         $modules = $db->table('pms_modules')
@@ -142,12 +186,12 @@ abstract class BaseController extends Controller
                         ->orderBy('sort_order', 'ASC')
                         ->get()->getResultArray();
 
-        // 2. Load permissions for all user roles in 1 query (skipped for superadmin)
+        // 2. Load permissions for all user roles in 1 query (skipped for superadmin & owner)
         $allowedModules = [];
         $allowedSubs    = [];
         $allowedItems   = [];
 
-        if (! $isSuper) {
+        if (! $hasFullPackageAccess) {
             $perms = $db->table('pms_permissions')
                         ->whereIn('role_id', $roleIds)
                         ->where('can_view', 1)
@@ -184,19 +228,20 @@ abstract class BaseController extends Controller
 
         foreach ($modules as $mod) {
             $modId      = (int) $mod['id'];
-            $modAllowed = $isSuper || isset($allowedModules[$modId]);
+            $modAllowed = $hasFullPackageAccess || isset($allowedModules[$modId]);
             $childSubs  = $subsByModule[$modId] ?? [];
             $authSubs   = [];
 
             foreach ($childSubs as $sub) {
                 $subId      = (int) $sub['id'];
-                $subAllowed = $isSuper || isset($allowedSubs[$subId]);
+                $subAllowed = $hasFullPackageAccess || isset($allowedSubs[$subId]);
                 $childItems = $itemsBySub[$subId] ?? [];
                 $authItems  = [];
 
                 foreach ($childItems as $item) {
                     $itemId = (int) $item['id'];
-                    if ($isSuper || isset($allowedItems[$itemId])) {
+                    $inPackage = $isSuper || $packageAllowedItems === null || isset($packageAllowedItems[$itemId]);
+                    if ($inPackage && ($hasFullPackageAccess || isset($allowedItems[$itemId]))) {
                         $authItems[] = $item;
                         if (! empty($item['route'])) {
                             $rClean = ltrim((string) $item['route'], '/');
@@ -223,6 +268,6 @@ abstract class BaseController extends Controller
             }
         }
 
-        return [$authorizedTree, $authorizedRoutes, $isSuper];
+        return [$authorizedTree, $authorizedRoutes, $isSuper, $isOwner];
     }
 }
