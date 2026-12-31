@@ -492,15 +492,26 @@
                                 <?php endif; ?>
                             </p>
                         </div>
-                        <form method="post" action="<?= base_url('setup/system/database/migrate') ?>"
-                              onsubmit="return pmsConfirmSubmit(this, { title: '<?= $sbIsId ? 'Jalankan Migrate Database?' : 'Run Database Migrations?' ?>', text: '<?= $sbIsId ? 'Semua file migrasi baru akan dijalankan untuk membuat/memperbarui tabel. Data lama tidak akan terhapus.' : 'All pending migrations will be applied to create/update tables. Existing data will not be deleted.' ?>', icon: 'question', confirmColor: '#4f46e5', confirmText: '<?= $sbIsId ? 'Ya, Migrate Sekarang' : 'Yes, Run Migrate' ?>' })">
-                            <?= csrf_field() ?>
-                            <button type="submit"
-                                    class="px-4 py-2 rounded-xl <?= $hasPendingMig ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-900 text-white' ?> font-black text-xs inline-flex items-center gap-1.5 transition-colors">
-                                <i class="cil-data-transfer-up"></i>
-                                <?= $sbIsId ? 'Jalankan Migrate Database' : 'Run Database Migrate' ?>
-                            </button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <form method="post" action="<?= base_url('setup/system/database/migrate') ?>"
+                                  onsubmit="return pmsConfirmSubmit(this, { title: '<?= $sbIsId ? 'Jalankan Migrate Database?' : 'Run Database Migrations?' ?>', text: '<?= $sbIsId ? 'Semua file migrasi baru akan dijalankan untuk membuat/memperbarui tabel. Data lama tidak akan terhapus.' : 'All pending migrations will be applied to create/update tables. Existing data will not be deleted.' ?>', icon: 'question', confirmColor: '#4f46e5', confirmText: '<?= $sbIsId ? 'Ya, Migrate Sekarang' : 'Yes, Run Migrate' ?>' })">
+                                <?= csrf_field() ?>
+                                <button type="submit"
+                                        class="px-4 py-2 rounded-xl <?= $hasPendingMig ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-900 text-white' ?> font-black text-xs inline-flex items-center gap-1.5 transition-colors">
+                                    <i class="cil-data-transfer-up"></i>
+                                    <?= $sbIsId ? 'Jalankan Migrate Database' : 'Run Database Migrate' ?>
+                                </button>
+                            </form>
+                            <form method="post" action="<?= base_url('setup/system/database/seed') ?>"
+                                  onsubmit="return pmsConfirmSubmit(this, { title: '<?= $sbIsId ? 'Jalankan Database Seeds?' : 'Run Database Seeds?' ?>', text: '<?= $sbIsId ? 'Menjalankan OnePmsSeeder (termasuk COA USALI, role, permission & akun default Super Admin, Admin OnePMS, Admin Property). Aman & tidak menimpa data transaksi yang ada.' : 'Runs OnePmsSeeder (including USALI COA, roles, permissions & default Super Admin, Admin OnePMS, Admin Property accounts). Safe & preserves existing data.' ?>', icon: 'question', confirmColor: '#0284c7', confirmText: '<?= $sbIsId ? 'Ya, Jalankan Seeds' : 'Yes, Run Seeds' ?>' })">
+                                <?= csrf_field() ?>
+                                <button type="submit"
+                                        class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs inline-flex items-center gap-1.5 shadow-sm transition-colors">
+                                    <i class="cil-layers"></i>
+                                    <?= $sbIsId ? 'Jalankan Seeds' : 'Run Seeds' ?>
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <!-- Section 2: Reset Data & Backdate -->

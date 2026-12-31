@@ -329,4 +329,35 @@ class SystemController extends BaseController
             return redirect()->to('setup/system?tab=backup')->with('error', ($isId ? 'Gagal menjalankan Migrate Database: ' : 'Database Migration failed: ') . $e->getMessage());
         }
     }
+
+    /**
+     * POST /setup/system/database/seed (SuperAdmin only)
+     * Execute idempotent OnePmsSeeder (includes UsaliCoaSeeder) from the Settings UI.
+     */
+    public function runSeeds()
+    {
+        $isId = service('request')->getLocale() === 'id';
+
+        if (empty($this->viewData['is_superadmin'])) {
+            return redirect()->to('setup/system?tab=backup')->with('error', $isId
+                ? 'Hanya Super Administrator yang dapat menjalankan Database Seeds.'
+                : 'Only Super Administrators can run Database Seeds.');
+        }
+
+        try {
+            @set_time_limit(180);
+            $seeder = \Config\Database::seeder();
+            $seeder->call('OnePmsSeeder');
+
+            \App\Models\ActivityLogModel::record('SEED', 'database', null, 'Menjalankan OnePmsSeeder dari Settings → System Management');
+
+            $msg = $isId
+                ? 'Database Seeds (OnePmsSeeder + UsaliCoaSeeder) berhasil dijalankan! Data master, role, permission & akun default (Super Admin, Admin OnePMS, Admin Property) sudah tersinkron tanpa menimpa data lama.'
+                : 'Database Seeds (OnePmsSeeder + UsaliCoaSeeder) executed successfully! Master data, roles, permissions & default admin accounts synced safely.';
+
+            return redirect()->to('setup/system?tab=backup')->with('success', $msg);
+        } catch (\Throwable $e) {
+            return redirect()->to('setup/system?tab=backup')->with('error', ($isId ? 'Gagal menjalankan Database Seeds: ' : 'Database Seeding failed: ') . $e->getMessage());
+        }
+    }
 }

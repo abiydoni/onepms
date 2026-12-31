@@ -170,6 +170,7 @@ $routes->group('setup/system', function ($routes) {
     $routes->post('backup/restore',   'Setup\BackupController::restore');
     $routes->post('backup/delete',    'Setup\BackupController::delete');
     $routes->post('database/migrate', 'Setup\SystemController::runMigrations');
+    $routes->post('database/seed', 'Setup\SystemController::runSeeds');
 });
 
 // Setup → Security, Device Whitelist, IP Whitelist & 2FA
