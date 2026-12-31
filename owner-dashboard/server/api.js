@@ -9,8 +9,12 @@ import bcrypt from 'bcryptjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ACCOUNTS_PATH = path.resolve(__dirname, '..', 'owner-accounts.json');
-const ONEPMS_ENV_PATH = path.resolve(__dirname, '..', '..', 'onepms-main', '.env');
-const ONEPMS_DB_PHP_PATH = path.resolve(__dirname, '..', '..', 'onepms-main', 'app', 'Config', 'Database.php');
+const PARENT_DIR = path.resolve(__dirname, '..', '..');
+const ONEPMS_ROOT = fs.existsSync(path.join(PARENT_DIR, 'app', 'Config', 'Database.php'))
+  ? PARENT_DIR
+  : path.join(PARENT_DIR, 'onepms-main');
+const ONEPMS_ENV_PATH = path.join(ONEPMS_ROOT, '.env');
+const ONEPMS_DB_PHP_PATH = path.join(ONEPMS_ROOT, 'app', 'Config', 'Database.php');
 const OWNER_ENV_PATH = path.resolve(__dirname, '..', '.env');
 const PORT = Number(process.env.OWNER_API_PORT || 5176);
 const TOKEN_SECRET = process.env.OWNER_TOKEN_SECRET || 'onepms-owner-standalone-secret-2026';
@@ -53,7 +57,7 @@ function parseEnvFile(filePath) {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const get = (key) => {
-      const m = raw.match(new RegExp(`^\\s*${key}\\s*=\\s*['"]?([^'"\\r\\n]+)['"]?`, 'm'));
+      const m = raw.match(new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*['"]?([^'"\\r\\n]*)['"]?[ \\t]*$`, 'm'));
       return m ? m[1].trim() : '';
     };
     const host = get('database\\.default\\.hostname') || get('ONEPMS_DB_HOST') || '127.0.0.1';
@@ -212,13 +216,41 @@ function verifyPhpBcrypt(plain, hash) {
   }
 }
 
+async function resolveBranchMeta(conn, branchId) {
+  if (branchId) {
+    const bRows = await safeQuery(
+      conn,
+      `SELECT id, code, name, city FROM pms_branches WHERE id = ? LIMIT 1`,
+      [branchId]
+    );
+    if (bRows[0]) {
+      return {
+        branchId: Number(bRows[0].id),
+        propertyName: bRows[0].name,
+        location: bRows[0].city || 'Indonesia',
+        branchCode: bRows[0].code || null,
+      };
+    }
+  }
+  const cRows = await safeQuery(
+    conn,
+    `SELECT name, city FROM pms_companies WHERE deleted_at IS NULL AND is_active = 1 ORDER BY is_default DESC, id ASC LIMIT 1`
+  );
+  return {
+    branchId: branchId ? Number(branchId) : null,
+    propertyName: cRows[0]?.name || 'OnePMS Property',
+    location: cRows[0]?.city || 'Indonesia',
+    branchCode: null,
+  };
+}
+
 async function attemptOnePmsDbLogin(identifier, password) {
   const cfg = resolveAutoDbConfig(null);
   if (!cfg || !cfg.database) return { attempted: false };
   try {
     return await withConn(cfg, async (conn) => {
       const [users] = await conn.query(
-        `SELECT id, username, email, password, full_name, is_active
+        `SELECT id, username, email, password, full_name, branch_id, is_active
          FROM pms_users
          WHERE deleted_at IS NULL
            AND is_active = 1
@@ -253,15 +285,7 @@ async function attemptOnePmsDbLogin(identifier, password) {
         return { attempted: true, found: true, validPassword: true, allowed: false };
       }
 
-      const settingsRows = await safeQuery(
-        conn,
-        `SELECT * FROM pms_property_settings ORDER BY id ASC LIMIT 1`
-      );
-      const propName =
-        settingsRows[0]?.property_name ||
-        settingsRows[0]?.hotel_name ||
-        settingsRows[0]?.name ||
-        'OnePMS Property';
+      const branchMeta = await resolveBranchMeta(conn, user.branch_id);
 
       return {
         attempted: true,
@@ -270,11 +294,13 @@ async function attemptOnePmsDbLogin(identifier, password) {
         allowed: true,
         owner: {
           id: `pms-user-${user.id}`,
+          pmsUserId: Number(user.id),
+          branchId: branchMeta.branchId,
           username: user.username,
           email: user.email || user.username,
           name: user.full_name || user.username,
-          roleLabel: `Property Owner · ${propName}`,
-          allowedPropertyIds: ['onepms-main-hotel'],
+          roleLabel: `Property Owner · ${branchMeta.propertyName}`,
+          allowedPropertyIds: [branchMeta.branchId ? `branch-${branchMeta.branchId}` : 'onepms-main-hotel'],
           hasLiveDb: true,
           liveDbName: cfg.database,
           source: 'onepms-db',
@@ -305,6 +331,7 @@ async function withConn(cfg, fn) {
     user: cfg.user || 'root',
     password: cfg.password ?? '',
     database: cfg.database,
+    dateStrings: true,
     connectTimeout: 5000,
   });
   try {
@@ -351,169 +378,275 @@ function classifyExpense(code = '', name = '') {
 
 async function fetchOnePmsDashboardData(cfg, ownerAccount) {
   return withConn(cfg, async (conn) => {
-    const settingsRows = await safeQuery(
-      conn,
-      `SELECT * FROM pms_property_settings ORDER BY id ASC LIMIT 1`
-    );
-    const setting = settingsRows[0] || {};
-    const propertyName =
-      setting.property_name || setting.hotel_name || setting.name || 'OnePMS Property';
-    const location = setting.city || setting.address || 'Indonesia';
+    // 1. Resolve exact branch_id & property name for the logged-in owner account
+    let resolvedBranchId = ownerAccount.branchId ?? null;
+    if (!resolvedBranchId && String(ownerAccount.id || '').startsWith('pms-user-')) {
+      const uid = Number(String(ownerAccount.id).replace('pms-user-', ''));
+      if (uid > 0) {
+        const uRows = await safeQuery(
+          conn,
+          `SELECT branch_id, full_name, email, username FROM pms_users WHERE id = ? LIMIT 1`,
+          [uid]
+        );
+        if (uRows[0]?.branch_id) resolvedBranchId = Number(uRows[0].branch_id);
+      }
+    }
+
+    const branchMeta = await resolveBranchMeta(conn, resolvedBranchId);
+    const propertyName = branchMeta.propertyName;
+    const location = branchMeta.location;
+    const branchId = branchMeta.branchId;
+
+    const settingsRows = branchId
+      ? await safeQuery(conn, `SELECT * FROM pms_property_settings WHERE branch_id = ? LIMIT 1`, [branchId])
+      : [];
+    const fallbackSettings = settingsRows.length
+      ? settingsRows
+      : await safeQuery(conn, `SELECT * FROM pms_property_settings ORDER BY id ASC LIMIT 1`);
+    const setting = fallbackSettings[0] || {};
     const businessDate =
       (setting.business_date ? String(setting.business_date).slice(0, 10) : null) ||
       new Date().toISOString().slice(0, 10);
 
-    const roomRows = await safeQuery(
-      conn,
-      `SELECT rs.code, COUNT(r.id) AS cnt
-       FROM pms_rooms r
-       LEFT JOIN pms_room_statuses rs ON rs.id = r.status_id
-       WHERE r.deleted_at IS NULL AND r.is_active = 1
-       GROUP BY rs.code`
-    );
-    const statusCounts = {};
+    // 2. Room inventory & live occupancy — strictly scoped to owner's branch_id
+    const roomRows = branchId
+      ? await safeQuery(
+          conn,
+          `SELECT rs.code, COUNT(r.id) AS cnt
+           FROM pms_rooms r
+           LEFT JOIN pms_room_statuses rs ON rs.id = r.status_id
+           WHERE r.deleted_at IS NULL AND r.is_active = 1 AND r.branch_id = ?
+           GROUP BY rs.code`,
+          [branchId]
+        )
+      : await safeQuery(
+          conn,
+          `SELECT rs.code, COUNT(r.id) AS cnt
+           FROM pms_rooms r
+           LEFT JOIN pms_room_statuses rs ON rs.id = r.status_id
+           WHERE r.deleted_at IS NULL AND r.is_active = 1
+           GROUP BY rs.code`
+        );
+    const statusCounts = { VR: 0, VC: 0, VD: 0, OR: 0, OC: 0, OD: 0, OOO: 0, OOI: 0 };
     let totalRooms = 0;
     for (const r of roomRows) {
-      const code = String(r.code || 'OTHER').toUpperCase();
+      const code = String(r.code || 'VD').toUpperCase();
       const cnt = Number(r.cnt || 0);
-      statusCounts[code] = cnt;
+      if (code in statusCounts) statusCounts[code] = cnt;
       totalRooms += cnt;
     }
-    const occupiedRooms =
-      (statusCounts.OD || 0) + (statusCounts.OC || 0) + (statusCounts.OR || 0);
-    const oooRooms = (statusCounts.OOO || 0) + (statusCounts.OOI || 0);
-    const sellableRooms = Math.max(1, totalRooms - oooRooms);
-    const currentOcc = totalRooms > 0 ? Number(((occupiedRooms / sellableRooms) * 100).toFixed(1)) : 0;
 
-    async function buildPeriodSeries(groupExpr, labelFn, fullLabelFn, dateFilterSql, params, limit) {
-      const rows = await safeQuery(
+    const inHouseRows = branchId
+      ? await safeQuery(
+          conn,
+          `SELECT rr.price_per_night
+           FROM pms_reservation_rooms rr
+           JOIN pms_reservations r ON r.id = rr.reservation_id
+           WHERE r.deleted_at IS NULL AND rr.deleted_at IS NULL AND r.status = 'Checked-In' AND r.branch_id = ?`,
+          [branchId]
+        )
+      : await safeQuery(
+          conn,
+          `SELECT rr.price_per_night
+           FROM pms_reservation_rooms rr
+           JOIN pms_reservations r ON r.id = rr.reservation_id
+           WHERE r.deleted_at IS NULL AND rr.deleted_at IS NULL AND r.status = 'Checked-In'`
+        );
+    const inHouseRoomsCount = inHouseRows.length;
+    const inHouseRateSum = inHouseRows.reduce((s, r) => s + Number(r.price_per_night || 0), 0);
+
+    const oooRooms = statusCounts.OOO + statusCounts.OOI;
+    const sellableRooms = Math.max(1, totalRooms - oooRooms);
+    const occupiedRooms = Math.max(inHouseRoomsCount, statusCounts.OR + statusCounts.OC + statusCounts.OD);
+    const dirtyRooms = statusCounts.VD + statusCounts.OD;
+    const currentOcc = totalRooms > 0 ? Number(Math.min(100, (occupiedRooms / sellableRooms) * 100).toFixed(1)) : 0;
+    const adrToday = inHouseRoomsCount > 0 ? Math.round(inHouseRateSum / inHouseRoomsCount) : 0;
+
+    // 3. Helper to build REAL zero-filled Daily / Monthly / Yearly P&L synced with pms_journal_entries + pms_folios + pms_fnb_orders
+    const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const [bizY, bizM, bizD] = businessDate.split('-').map(Number);
+
+    function makeEmptyPoint(id, label, fullLabel, isCurrentBucket) {
+      return {
+        id,
+        label,
+        fullLabel,
+        revenue: { rooms: 0, fnb: 0, spaAndServices: 0, events: 0 },
+        expense: { payroll: 0, utilitiesAndOps: 0, fnbCost: 0, maintenance: 0, marketingAndOta: 0 },
+        occupancy: isCurrentBucket ? currentOcc : 0,
+        adr: isCurrentBucket ? adrToday : 0,
+        targetProfit: 0,
+      };
+    }
+
+    async function populatePeriodBuckets(bucketMap, journalGroupExpr, folioGroupExpr, fnbGroupExpr) {
+      // A) Posted/Active Journal Entries (USALI Revenue & Expense)
+      const jRows = await safeQuery(
         conn,
-        `SELECT ${groupExpr} AS bucket,
-                c.code, c.name, c.category,
+        `SELECT ${journalGroupExpr} AS bucket, c.code, c.name, c.category,
                 COALESCE(SUM(j.debit), 0) AS total_debit,
                 COALESCE(SUM(j.credit), 0) AS total_credit
          FROM pms_journal_entries j
          JOIN pms_coa c ON c.id = j.coa_id
-         WHERE j.status != 'VOIDED'
-           AND c.deleted_at IS NULL
-           AND c.category IN ('REVENUE', 'EXPENSE')
-           ${dateFilterSql}
-         GROUP BY bucket, c.id, c.code, c.name, c.category
-         ORDER BY bucket ASC`,
-        params
+         WHERE j.status != 'VOIDED' AND c.deleted_at IS NULL AND c.category IN ('REVENUE', 'EXPENSE')
+         GROUP BY bucket, c.id, c.code, c.name, c.category`
       );
-
-      const bucketMap = new Map();
-      const ensureBucket = (b) => {
-        if (!bucketMap.has(b)) {
-          bucketMap.set(b, {
-            id: String(b),
-            label: labelFn(String(b)),
-            fullLabel: fullLabelFn(String(b)),
-            revenue: { rooms: 0, fnb: 0, spaAndServices: 0, events: 0 },
-            expense: {
-              payroll: 0,
-              utilitiesAndOps: 0,
-              fnbCost: 0,
-              maintenance: 0,
-              marketingAndOta: 0,
-            },
-            occupancy: currentOcc,
-            adr: 0,
-            targetProfit: 0,
-          });
-        }
-        return bucketMap.get(b);
-      };
-
-      for (const r of rows) {
-        const pt = ensureBucket(r.bucket);
+      const journalBucketsWithRev = new Set();
+      for (const r of jRows) {
+        const pt = bucketMap.get(String(r.bucket));
+        if (!pt) continue;
         if (r.category === 'REVENUE') {
           const amt = Math.max(0, Number(r.total_credit) - Number(r.total_debit));
-          pt.revenue[classifyRevenue(r.code)] += amt;
+          if (amt > 0) {
+            pt.revenue[classifyRevenue(r.code)] += amt;
+            journalBucketsWithRev.add(String(r.bucket));
+          }
         } else {
           const amt = Math.max(0, Number(r.total_debit) - Number(r.total_credit));
           pt.expense[classifyExpense(r.code, r.name)] += amt;
         }
       }
 
-      if (bucketMap.size === 0) {
-        const payExpr = groupExpr.replaceAll('j.audit_date', 'p.payment_date');
-        const payRows = await safeQuery(
-          conn,
-          `SELECT ${payExpr} AS bucket, COALESCE(SUM(p.amount), 0) AS total_amount
-           FROM pms_payments p
-           WHERE p.deleted_at IS NULL
-           GROUP BY bucket
-           ORDER BY bucket DESC
-           LIMIT ${limit}`
-        );
-        for (const pr of payRows.reverse()) {
-          const pt = ensureBucket(pr.bucket);
-          pt.revenue.rooms += Number(pr.total_amount || 0);
+      // B) Live Folio & Direct F&B revenue (scoped by branch_id if owner belongs to a specific branch)
+      const folioRows = branchId
+        ? await safeQuery(
+            conn,
+            `SELECT ${folioGroupExpr} AS bucket,
+                    COALESCE(tt.code, 'ROOM') AS tx_code,
+                    COALESCE(SUM(f.total_amount), 0) AS gross_rev
+             FROM pms_folios f
+             JOIN pms_reservations r ON r.id = f.reservation_id
+             LEFT JOIN pms_transaction_types tt ON tt.id = f.transaction_type_id
+             WHERE f.deleted_at IS NULL
+               AND r.branch_id = ?
+               AND tt.type = 'DEBIT'
+               AND tt.code NOT IN ('REFUND', 'PAID_OUT')
+             GROUP BY bucket, tx_code`,
+            [branchId]
+          )
+        : await safeQuery(
+            conn,
+            `SELECT ${folioGroupExpr} AS bucket,
+                    COALESCE(tt.code, 'ROOM') AS tx_code,
+                    COALESCE(SUM(f.total_amount), 0) AS gross_rev
+             FROM pms_folios f
+             LEFT JOIN pms_transaction_types tt ON tt.id = f.transaction_type_id
+             WHERE f.deleted_at IS NULL
+               AND tt.type = 'DEBIT'
+               AND tt.code NOT IN ('REFUND', 'PAID_OUT')
+             GROUP BY bucket, tx_code`
+          );
+      for (const fr of folioRows) {
+        const b = String(fr.bucket);
+        const pt = bucketMap.get(b);
+        if (!pt || journalBucketsWithRev.has(b)) continue;
+        const amt = Number(fr.gross_rev || 0);
+        const code = String(fr.tx_code || '').toUpperCase();
+        if (code.includes('FNB') || code.includes('FOOD') || code.includes('BEV') || code.includes('RESTO')) {
+          pt.revenue.fnb += amt;
+        } else if (code.includes('SPA') || code.includes('LAUNDRY') || code.includes('MISC')) {
+          pt.revenue.spaAndServices += amt;
+        } else if (code.includes('EVENT') || code.includes('BANQUET')) {
+          pt.revenue.events += amt;
+        } else {
+          pt.revenue.rooms += amt;
         }
       }
 
-      const list = Array.from(bucketMap.values()).slice(-limit);
-      for (const pt of list) {
-        const revTotal =
-          pt.revenue.rooms + pt.revenue.fnb + pt.revenue.spaAndServices + pt.revenue.events;
-        const expTotal =
+      const fnbRows = await safeQuery(
+        conn,
+        `SELECT ${fnbGroupExpr} AS bucket, COALESCE(SUM(total_amount), 0) AS sum_amt
+         FROM pms_fnb_orders
+         WHERE deleted_at IS NULL
+           AND payment_status != 'Void'
+           AND payment_status != 'Room Charge'
+         GROUP BY bucket`
+      );
+      for (const o of fnbRows) {
+        const b = String(o.bucket);
+        const pt = bucketMap.get(b);
+        if (!pt || journalBucketsWithRev.has(b)) continue;
+        pt.revenue.fnb += Number(o.sum_amt || 0);
+      }
+
+      const arr = Array.from(bucketMap.values());
+      for (const pt of arr) {
+        const rev = pt.revenue.rooms + pt.revenue.fnb + pt.revenue.spaAndServices + pt.revenue.events;
+        const exp =
           pt.expense.payroll +
           pt.expense.utilitiesAndOps +
           pt.expense.fnbCost +
           pt.expense.maintenance +
           pt.expense.marketingAndOta;
-        pt.adr =
-          occupiedRooms > 0 ? Math.round(pt.revenue.rooms / Math.max(1, occupiedRooms)) : 0;
-        pt.targetProfit = Math.round(Math.max(revTotal - expTotal, revTotal * 0.35));
+        pt.targetProfit = Math.round(Math.max(0, rev - exp));
       }
-      return list;
+      return arr;
     }
 
-    const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    const daily = await buildPeriodSeries(
+    // Daily: 14 days ending at businessDate
+    const dailyMap = new Map();
+    const bizDateObj = new Date(Date.UTC(bizY, bizM - 1, bizD));
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(bizDateObj);
+      d.setUTCDate(bizDateObj.getUTCDate() - i);
+      const iso = d.toISOString().slice(0, 10);
+      const label = `${d.getUTCDate()} ${monthShort[d.getUTCMonth()]}`;
+      dailyMap.set(iso, makeEmptyPoint(iso, label, `${label} ${d.getUTCFullYear()}`, i === 0));
+    }
+    const daily = await populatePeriodBuckets(
+      dailyMap,
       `DATE_FORMAT(j.audit_date, '%Y-%m-%d')`,
-      (b) => {
-        const [, m, d] = b.split('-');
-        return `${Number(d)} ${monthShort[Number(m) - 1] || m}`;
-      },
-      (b) => b,
-      `AND j.audit_date >= DATE_SUB(?, INTERVAL 30 DAY)`,
-      [businessDate],
-      30
+      `DATE_FORMAT(f.created_at, '%Y-%m-%d')`,
+      `DATE_FORMAT(order_date, '%Y-%m-%d')`
     );
 
-    const monthly = await buildPeriodSeries(
+    // Monthly: 12 months ending at businessDate's month
+    const monthlyMap = new Map();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(bizY, bizM - 1 - i, 1));
+      const ym = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      const label = monthShort[d.getUTCMonth()];
+      monthlyMap.set(ym, makeEmptyPoint(ym, label, `${label} ${d.getUTCFullYear()}`, i === 0));
+    }
+    const monthly = await populatePeriodBuckets(
+      monthlyMap,
       `DATE_FORMAT(j.audit_date, '%Y-%m')`,
-      (b) => {
-        const [, m] = b.split('-');
-        return monthShort[Number(m) - 1] || b;
-      },
-      (b) => {
-        const [y, m] = b.split('-');
-        return `${monthShort[Number(m) - 1] || m} ${y}`;
-      },
-      `AND j.audit_date >= DATE_SUB(?, INTERVAL 12 MONTH)`,
-      [businessDate],
-      12
+      `DATE_FORMAT(f.created_at, '%Y-%m')`,
+      `DATE_FORMAT(order_date, '%Y-%m')`
     );
 
-    const yearly = await buildPeriodSeries(
+    // Yearly: 5 years ending at businessDate's year
+    const yearlyMap = new Map();
+    for (let i = 4; i >= 0; i--) {
+      const yr = String(bizY - i);
+      yearlyMap.set(yr, makeEmptyPoint(yr, yr, `Tahun Buku ${yr}`, i === 0));
+    }
+    const yearly = await populatePeriodBuckets(
+      yearlyMap,
       `DATE_FORMAT(j.audit_date, '%Y')`,
-      (b) => b,
-      (b) => `Tahun Buku ${b}`,
-      ``,
-      [],
-      5
+      `DATE_FORMAT(f.created_at, '%Y')`,
+      `DATE_FORMAT(order_date, '%Y')`
     );
 
-    const bankRows = await safeQuery(
+    // 4. Cash & Bank Balance from Cash/Bank COA journals (or payments total if no journals)
+    const cashJournalRows = await safeQuery(
       conn,
-      `SELECT COALESCE(SUM(current_balance), 0) AS total_cash FROM pms_bank_accounts WHERE is_active = 1`
+      `SELECT COALESCE(SUM(j.debit - j.credit), 0) AS cash_bal
+       FROM pms_journal_entries j
+       JOIN pms_coa c ON c.id = j.coa_id
+       WHERE j.status != 'VOIDED' AND c.deleted_at IS NULL
+         AND (c.code LIKE '1101%' OR c.code LIKE '1102%' OR c.id IN (SELECT coa_id FROM pms_bank_accounts WHERE coa_id IS NOT NULL AND is_active = 1))`
     );
-    const cashOnHand = Number(bankRows[0]?.total_cash || 0);
+    let cashOnHand = Number(cashJournalRows[0]?.cash_bal || 0);
+    if (cashOnHand === 0) {
+      const paySumRows = await safeQuery(
+        conn,
+        `SELECT COALESCE(SUM(amount), 0) AS total_pay FROM pms_payments WHERE deleted_at IS NULL`
+      );
+      cashOnHand = Number(paySumRows[0]?.total_pay || 0);
+    }
 
+    // 5. Upcoming AP Bills (real unpaid vendor invoices from pms_acct_ap_invoices)
     const apRows = await safeQuery(
       conn,
       `SELECT b.id, b.bill_no, b.description, b.due_date,
@@ -525,10 +658,11 @@ async function fetchOnePmsDashboardData(cfg, ownerAccount) {
        ORDER BY b.due_date ASC
        LIMIT 10`
     );
-    const propertyId = ownerAccount.allowedPropertyIds[0] || `live-${ownerAccount.id}`;
+    const propertyId = branchId ? `branch-${branchId}` : (ownerAccount.allowedPropertyIds[0] || `live-${ownerAccount.id}`);
     const upcomingBills = apRows.map((r) => ({
       id: `ap-${r.id}`,
       title: `${r.vendor_name || 'Vendor'} — ${r.description || r.bill_no}`,
+      titleEn: `${r.vendor_name || 'Vendor'} — ${r.description || r.bill_no}`,
       propertyId,
       dueDate: r.due_date ? String(r.due_date).slice(0, 10) : '-',
       amount: Number(r.remaining || 0),
@@ -536,26 +670,113 @@ async function fetchOnePmsDashboardData(cfg, ownerAccount) {
       status: 'Segera',
     }));
 
+    // 6. Real live Owner Action Signals from OnePMS DB
+    const liveAlerts = [];
+    if (dirtyRooms > 0) {
+      liveAlerts.push({
+        id: 'live-dirty',
+        propertyId,
+        type: 'attention',
+        title: `${dirtyRooms} kamar berstatus Dirty`,
+        titleEn: `${dirtyRooms} rooms currently Dirty`,
+        summary: `Terdapat ${statusCounts.VD} Vacant Dirty (VD) dan ${statusCounts.OD} Occupied Dirty (OD) di Housekeeping.`,
+        summaryEn: `There are ${statusCounts.VD} Vacant Dirty (VD) and ${statusCounts.OD} Occupied Dirty (OD) rooms in Housekeeping.`,
+        impact: `${statusCounts.VR} kamar siap jual (VR Ready)`,
+        impactEn: `${statusCounts.VR} rooms ready to sell (VR Ready)`,
+      });
+    }
+    if (upcomingBills.length > 0) {
+      const totalAp = upcomingBills.reduce((s, b) => s + b.amount, 0);
+      liveAlerts.push({
+        id: 'live-ap',
+        propertyId,
+        type: 'attention',
+        title: `${upcomingBills.length} tagihan vendor belum lunas`,
+        titleEn: `${upcomingBills.length} unpaid vendor bills`,
+        summary: `Segera tinjau daftar hutang (AP) pada menu Properti & Kas.`,
+        summaryEn: `Review Accounts Payable bills under Assets & Cash.`,
+        impact: `Total Rp ${Math.round(totalAp).toLocaleString('id-ID')}`,
+        impactEn: `Total IDR ${Math.round(totalAp).toLocaleString('en-US')}`,
+      });
+    }
+    liveAlerts.push({
+      id: 'live-sync',
+      propertyId,
+      type: 'positive',
+      title: `Tersinkron langsung dengan OnePMS`,
+      titleEn: `Live synced with OnePMS`,
+      summary: `Business Date ${businessDate} · ${occupiedRooms}/${sellableRooms} kamar terisi (${currentOcc}%).`,
+      summaryEn: `Business Date ${businessDate} · ${occupiedRooms}/${sellableRooms} rooms occupied (${currentOcc}%).`,
+      impact: `VR Ready: ${statusCounts.VR} · OOO: ${oooRooms}`,
+      impactEn: `VR Ready: ${statusCounts.VR} · OOO: ${oooRooms}`,
+    });
+
+    // 7. Recent live transactions (scoped to owner's branch_id)
+    const recentPayments = branchId
+      ? await safeQuery(
+          conn,
+          `SELECT p.id, p.payment_date, p.amount, COALESCE(pt.name, 'Payment') AS method_name, r.booking_code
+           FROM pms_payments p
+           JOIN pms_reservations r ON r.id = p.reservation_id
+           LEFT JOIN pms_payment_types pt ON pt.id = p.payment_type_id
+           WHERE p.deleted_at IS NULL AND r.branch_id = ?
+           ORDER BY p.payment_date DESC, p.id DESC
+           LIMIT 6`,
+          [branchId]
+        )
+      : await safeQuery(
+          conn,
+          `SELECT p.id, p.payment_date, p.amount, COALESCE(pt.name, 'Payment') AS method_name, r.booking_code
+           FROM pms_payments p
+           LEFT JOIN pms_payment_types pt ON pt.id = p.payment_type_id
+           LEFT JOIN pms_reservations r ON r.id = p.reservation_id
+           WHERE p.deleted_at IS NULL
+           ORDER BY p.payment_date DESC, p.id DESC
+           LIMIT 6`
+        );
+
+    const recentActivity = recentPayments.map((p) => ({
+      id: `pay-${p.id}`,
+      date: p.payment_date ? String(p.payment_date).slice(0, 10) : businessDate,
+      title: p.booking_code ? `${p.method_name} · ${p.booking_code}` : p.method_name,
+      amount: Number(p.amount || 0),
+      type: 'in',
+    }));
+
     return {
       connected: true,
       database: cfg.database,
       businessDate,
+      syncedAt: new Date().toISOString(),
+      resolvedRoleLabel: `Property Owner · ${propertyName}`,
+      roomStatus: {
+        total: totalRooms,
+        sellable: sellableRooms,
+        occupied: occupiedRooms,
+        vacantReady: statusCounts.VR,
+        vacantClean: statusCounts.VC,
+        dirty: dirtyRooms,
+        ooo: oooRooms,
+      },
+      recentActivity,
       property: {
         id: propertyId,
         name: propertyName,
         location,
         type: 'Resort & Suites',
-        totalUnits: totalRooms || 1,
+        totalUnits: totalRooms,
         assetValuation: 0,
         monthlyFixedCost: 0,
         directBookingShare: 0,
-        guestRating: 4.8,
+        guestRating: 0,
         cashOnHand,
         daily,
         monthly,
         yearly,
+        channels: [],
       },
       bills: upcomingBills,
+      alerts: liveAlerts,
     };
   });
 }
@@ -678,7 +899,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, owner: publicAccount(account) });
     }
 
-    // Auto-connect to OnePMS DB strictly scoped to the logged-in owner (zero manual setup)
+    // Auto-connect to OnePMS DB strictly scoped to the logged-in owner (zero fake fallback)
     if (url.pathname === '/api/onepms-data' && req.method === 'GET') {
       const account = getAuthenticatedAccount(req);
       if (!account) {
@@ -686,18 +907,20 @@ const server = http.createServer(async (req, res) => {
       }
       const autoCfg = resolveAutoDbConfig(account);
       if (!autoCfg || !autoCfg.database) {
-        return sendJson(res, 200, {
+        return sendJson(res, 503, {
           connected: false,
+          error: 'Konfigurasi database OnePMS tidak ditemukan.',
           owner: publicAccount(account),
         });
       }
       try {
         const data = await fetchOnePmsDashboardData(autoCfg, account);
         return sendJson(res, 200, { ...data, owner: publicAccount(account) });
-      } catch {
-        // Silent graceful fallback if local MySQL isn't running
-        return sendJson(res, 200, {
+      } catch (err) {
+        console.error('[OnePMS Owner API] DB Error:', err.message);
+        return sendJson(res, 503, {
           connected: false,
+          error: `Gagal membaca database OnePMS: ${err.message}`,
           owner: publicAccount(account),
         });
       }

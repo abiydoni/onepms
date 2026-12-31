@@ -146,10 +146,10 @@ export function computeExecutiveSummary(
   const variableExp = Math.max(0, avgMonthlyExp - totalFixed);
   const contributionMarginRatio = avgMonthlyRev > 0 ? 1 - variableExp / avgMonthlyRev : 0.65;
   const breakEvenRev = contributionMarginRatio > 0 ? totalFixed / contributionMarginRatio : totalFixed;
-  const breakEvenOccupancy = Math.min(
-    88,
-    Math.max(25, Number(((breakEvenRev / (avgMonthlyRev || 1)) * avgMonthlyOcc).toFixed(1)))
-  );
+  const breakEvenOccupancy =
+    avgMonthlyRev > 0 && totalFixed > 0
+      ? Math.min(88, Math.max(25, Number(((breakEvenRev / avgMonthlyRev) * avgMonthlyOcc).toFixed(1))))
+      : 0;
 
   return {
     current,

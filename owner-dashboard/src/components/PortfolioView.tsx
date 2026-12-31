@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Globe,
   MapPin,
-  Plus,
   Star,
   Wallet,
 } from 'lucide-react';
@@ -19,7 +18,6 @@ interface PortfolioViewProps {
   allProperties: PropertyAsset[];
   bills: UpcomingBill[];
   onToggleBillStatus: (id: string) => void;
-  onOpenAddProperty: () => void;
   compactNumbers: boolean;
 }
 
@@ -27,7 +25,6 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
   properties,
   bills,
   onToggleBillStatus,
-  onOpenAddProperty,
   compactNumbers,
 }) => {
   const { lang, t } = useLang();
@@ -96,14 +93,6 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             <strong className="text-[#14171F]">{formatIDR(totalCash, compactNumbers, lang)}</strong>
           </p>
         </div>
-
-        <button
-          onClick={onOpenAddProperty}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl pms-gradient text-white text-xs font-bold hover:brightness-110 transition self-start md:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4 text-white" />
-          {t('Tambah Properti Baru', 'Add New Property')}
-        </button>
       </section>
 
       {/* Per-Property Executive Cards */}
@@ -201,42 +190,53 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </div>
           </div>
 
-          <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-[#F3F1EB] mb-5">
-            {channels.map((ch) => (
-              <div
-                key={ch.name}
-                style={{ width: `${ch.share}%`, backgroundColor: ch.color }}
-                title={`${ch.name}: ${ch.share}%`}
-              />
-            ))}
-          </div>
-
-          <div className="space-y-3">
-            {channels.map((ch) => (
-              <div
-                key={ch.name}
-                className="flex items-center justify-between text-sm py-2 border-b border-[#F4F1EA] last:border-0"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0"
-                    style={{ backgroundColor: ch.color }}
+          {channels.length === 0 ? (
+            <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              {t(
+                'Belum ada data reservasi per channel di OnePMS.',
+                'No channel booking data recorded in OnePMS yet.'
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-[#F3F1EB] mb-5">
+                {channels.map((ch) => (
+                  <div
+                    key={ch.name}
+                    style={{ width: `${ch.share}%`, backgroundColor: ch.color }}
+                    title={`${ch.name}: ${ch.share}%`}
                   />
-                  <span className="font-medium text-[#1F2937]">{ch.name}</span>
-                </div>
-                <div className="flex items-center gap-4 tabular-nums text-xs">
-                  <span className="text-[#6B7280]">
-                    {ch.commissionRate === 0
-                      ? t('0% Komisi', '0% Commission')
-                      : `${t('Komisi', 'Commission')} ~${ch.commissionRate}%`}
-                  </span>
-                  <span className="font-bold text-[#14171F] min-w-[44px] text-right">
-                    {formatPercent(ch.share, false, lang)}
-                  </span>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+
+              <div className="space-y-3">
+                {channels.map((ch) => (
+                  <div
+                    key={ch.name}
+                    className="flex items-center justify-between text-sm py-2 border-b border-[#F4F1EA] last:border-0"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: ch.color }}
+                      />
+                      <span className="font-medium text-[#1F2937]">{ch.name}</span>
+                    </div>
+                    <div className="flex items-center gap-4 tabular-nums text-xs">
+                      <span className="text-[#6B7280]">
+                        {ch.commissionRate === 0
+                          ? t('0% Komisi', '0% Commission')
+                          : `${t('Komisi', 'Commission')} ~${ch.commissionRate}%`}
+                      </span>
+                      <span className="font-bold text-[#14171F] min-w-[44px] text-right">
+                        {formatPercent(ch.share, false, lang)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Upcoming Cash Commitments */}
@@ -256,8 +256,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </div>
           </div>
 
-          <div className="space-y-3">
-            {relevantBills.map((bill) => {
+          {relevantBills.length === 0 ? (
+            <div className="rounded-xl bg-emerald-50/60 border border-dashed border-emerald-200 p-6 text-center text-xs text-emerald-800 font-medium">
+              {t(
+                'Tidak ada tagihan AP (hutang vendor) yang belum lunas.',
+                'No unpaid Accounts Payable (vendor) bills.'
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {relevantBills.map((bill) => {
               const isPaid = bill.status === 'Lunas';
               return (
                 <div
@@ -310,7 +318,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

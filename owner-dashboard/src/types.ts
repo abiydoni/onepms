@@ -88,6 +88,24 @@ export interface PropertyAsset {
   channels: ChannelShare[];
 }
 
+export interface RoomStatusSummary {
+  total: number;
+  sellable: number;
+  occupied: number;
+  vacantReady: number;
+  vacantClean: number;
+  dirty: number;
+  ooo: number;
+}
+
+export interface RecentActivityItem {
+  id: string;
+  date: string;
+  title: string;
+  amount: number;
+  type: 'in' | 'out';
+}
+
 export interface QuickEntryPayload {
   propertyId: string;
   periodMode: PeriodMode;

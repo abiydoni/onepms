@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Building2, Eye, EyeOff, Globe, Lock, ShieldCheck, User } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Globe, Lock, ShieldCheck, User } from 'lucide-react';
 import { OwnerAccount } from '../types';
 import { useLang } from '../i18n/LanguageContext';
 
@@ -7,65 +7,32 @@ interface LoginViewProps {
   onLoginSuccess: (token: string, owner: OwnerAccount) => void;
 }
 
-const DEMO_OWNERS = [
-  {
-    labelId: 'Owner Grand Hotel',
-    labelEn: 'Grand Hotel Owner',
-    subId: 'Hanya akses OnePMS Grand Hotel',
-    subEn: 'Only accesses OnePMS Grand Hotel',
-    email: 'owner.grand@onepms.id',
-    pass: 'owner123',
-  },
-  {
-    labelId: 'Owner Villa & Resort',
-    labelEn: 'Villa & Resort Owner',
-    subId: 'Hanya akses OnePMS Villa & Resort',
-    subEn: 'Only accesses OnePMS Villa & Resort',
-    email: 'owner.villa@onepms.id',
-    pass: 'owner123',
-  },
-  {
-    labelId: 'Owner Boutique Suites',
-    labelEn: 'Boutique Suites Owner',
-    subId: 'Hanya akses OnePMS Boutique Suites',
-    subEn: 'Only accesses OnePMS Boutique Suites',
-    email: 'owner.boutique@onepms.id',
-    pass: 'owner123',
-  },
-  {
-    labelId: 'Group Owner (3 Aset)',
-    labelEn: 'Group Owner (3 Assets)',
-    subId: 'Akses 3 properti miliknya',
-    subEn: 'Accesses all 3 owned properties',
-    email: 'owner.group@onepms.id',
-    pass: 'owner123',
-  },
-];
-
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const { lang, setLang, t } = useLang();
-  const [identifier, setIdentifier] = useState('owner.grand@onepms.id');
-  const [password, setPassword] = useState('owner123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const performLogin = async (idVal: string, passVal: string) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: idVal, password: passVal }),
+        body: JSON.stringify({ identifier, password }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
         setError(
-          t(
-            'Email/Username atau password salah. Pastikan Anda login dengan akun Owner Anda.',
-            'Invalid email/username or password. Please sign in with your Owner account.'
-          )
+          json.error ||
+            t(
+              'Email/Username atau password salah. Pastikan Anda login dengan akun Owner Anda.',
+              'Invalid email/username or password. Please sign in with your Owner account.'
+            )
         );
       } else {
         onLoginSuccess(json.token, json.owner);
@@ -80,11 +47,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    performLogin(identifier, password);
   };
 
   return (
@@ -160,7 +122,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
       {/* Right Login Card */}
       <div className="flex-1 flex items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-md">
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
             <div className="mb-6">
               <h2 className="text-xl font-extrabold text-slate-900">
@@ -168,8 +130,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {t(
-                  'Gunakan akun OnePMS Owner Anda untuk membuka laporan properti Anda.',
-                  'Sign in with your OnePMS Owner account to view your property dashboard.'
+                  'Gunakan akun OnePMS Anda yang memiliki role Property Owner.',
+                  'Sign in with your OnePMS account assigned to the Property Owner role.'
                 )}
               </p>
             </div>
@@ -191,9 +153,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   <input
                     type="text"
                     required
+                    autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="owner.grand@onepms.id"
+                    placeholder={t('Masukkan email atau username', 'Enter email or username')}
                     className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 transition"
                   />
                 </div>
@@ -206,6 +169,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   <input
                     type={showPass ? 'text' : 'password'}
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
@@ -231,36 +195,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   : t('Masuk ke Dashboard', 'Sign In to Dashboard')}
               </button>
             </form>
-          </div>
-
-          {/* Quick Demo Account Switcher */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
-              {t('Uji Isolasi Akun (Klik 1x untuk Masuk)', 'Test Account Isolation (1-Click Sign In)')}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {DEMO_OWNERS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setIdentifier(acc.email);
-                    setPassword(acc.pass);
-                    performLogin(acc.email, acc.pass);
-                  }}
-                  className="text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 active:scale-[0.98] transition cursor-pointer"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Building2 className="w-3.5 h-3.5 text-[#1d4ed8] shrink-0" />
-                    <span className="truncate">{t(acc.labelId, acc.labelEn)}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                    {t(acc.subId, acc.subEn)}
-                  </div>
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>

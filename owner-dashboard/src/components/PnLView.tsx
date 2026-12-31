@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Plus, Printer, TrendingDown, TrendingUp } from 'lucide-react';
+import { TrendingDown, TrendingUp } from 'lucide-react';
 import { PeriodMode } from '../types';
 import { AggregatedPoint } from '../utils/analytics';
 import { formatAxisTick, formatIDR, formatPercent, localizeLabel } from '../utils/format';
@@ -18,7 +18,6 @@ interface PnLViewProps {
   series: AggregatedPoint[];
   periodMode: PeriodMode;
   compactNumbers: boolean;
-  onOpenQuickEntry: () => void;
   selectedPropertyName: string;
 }
 
@@ -26,7 +25,6 @@ export const PnLView: React.FC<PnLViewProps> = ({
   series,
   periodMode,
   compactNumbers,
-  onOpenQuickEntry,
   selectedPropertyName,
 }) => {
   const { lang, t } = useLang();
@@ -55,53 +53,6 @@ export const PnLView: React.FC<PnLViewProps> = ({
       ? ((active.netProfit - prev.netProfit) / Math.abs(prev.netProfit)) * 100
       : 0;
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Periode',
-      'Kamar',
-      'F&B',
-      'Spa & Layanan',
-      'Event',
-      'Total Pendapatan',
-      'Gaji',
-      'Operasional',
-      'Bahan F&B',
-      'Maintenance',
-      'Marketing/OTA',
-      'Total Pengeluaran',
-      'Laba Bersih',
-      'Margin (%)',
-      'Okupansi (%)',
-    ];
-
-    const rows = series.map((pt) => [
-      pt.fullLabel,
-      pt.revenue.rooms,
-      pt.revenue.fnb,
-      pt.revenue.spaAndServices,
-      pt.revenue.events,
-      pt.totalRevenue,
-      pt.expense.payroll,
-      pt.expense.utilitiesAndOps,
-      pt.expense.fnbCost,
-      pt.expense.maintenance,
-      pt.expense.marketingAndOta,
-      pt.totalExpense,
-      pt.netProfit,
-      pt.profitMargin.toFixed(1),
-      pt.occupancy.toFixed(1),
-    ]);
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Laporan-Laba-Rugi-${periodMode}-${selectedPropertyName.replace(/\s+/g, '-')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="space-y-6">
       {/* Header & Period Picker */}
@@ -123,7 +74,7 @@ export const PnLView: React.FC<PnLViewProps> = ({
           <select
             value={safeIndex}
             onChange={(e) => setSelectedIndex(Number(e.target.value))}
-            className="text-xs font-medium bg-[#F6F5F0] border border-[#E2DFD5] rounded-xl px-3.5 py-2.5 text-[#14171F] focus:outline-none focus:border-[#B89352]"
+            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
           >
             {series.map((pt, idx) => (
               <option key={pt.id} value={idx}>
@@ -131,30 +82,6 @@ export const PnLView: React.FC<PnLViewProps> = ({
               </option>
             ))}
           </select>
-
-          <button
-            onClick={onOpenQuickEntry}
-            className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl pms-gradient text-white hover:brightness-110 transition cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {t('Catat Cepat', 'Quick Entry')}
-          </button>
-
-          <button
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-2.5 rounded-xl bg-white border border-[#E2DFD5] text-[#14171F] hover:bg-[#F6F5F0] transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            CSV
-          </button>
-
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-2.5 rounded-xl bg-white border border-[#E2DFD5] text-[#14171F] hover:bg-[#F6F5F0] transition cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            {t('Cetak / PDF', 'Print / PDF')}
-          </button>
         </div>
       </div>
 
