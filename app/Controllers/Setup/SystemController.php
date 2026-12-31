@@ -13,6 +13,10 @@ class SystemController extends BaseController
 {
     public function index()
     {
+        if ($resp = $this->guardSystemAccess()) {
+            return $resp;
+        }
+
         $tab = $this->request->getGet('tab') ?? 'menu';
         
         $data = array_merge($this->viewData, [
@@ -359,5 +363,28 @@ class SystemController extends BaseController
         } catch (\Throwable $e) {
             return redirect()->to('setup/system?tab=backup')->with('error', ($isId ? 'Gagal menjalankan Database Seeds: ' : 'Database Seeding failed: ') . $e->getMessage());
         }
+    }
+
+    /**
+     * Block Admin Property (level 50, non-SuperAdmin & non-Admin OnePMS) from accessing Settings > System.
+     */
+    private function guardSystemAccess()
+    {
+        if (! empty($this->viewData['is_superadmin']) || $this->getActorRoleLevel() >= \App\Models\PmsRoleModel::LEVEL_ADMIN_ONEPMS) {
+            return null;
+        }
+
+        if ($this->getActorRoleLevel() === \App\Models\PmsRoleModel::LEVEL_ADMIN_PROPERTY) {
+            $msg = pms_t(
+                'Akses ditolak: Admin Property tidak diperbolehkan membuka menu Settings → System.',
+                'Access denied: Admin Property is not permitted to access Settings → System.'
+            );
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => $msg]);
+            }
+            return redirect()->to('dashboard')->with('error', $msg);
+        }
+
+        return null;
     }
 }

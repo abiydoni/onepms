@@ -276,8 +276,9 @@ abstract class BaseController extends Controller
             return [[], [], false, false, $roleLevel];
         }
 
-        $packageAllowedItems = $this->getPackageAllowedItemIds($db);
+        $packageAllowedItems  = $this->getPackageAllowedItemIds($db);
         $hasFullPackageAccess = $isSuper || $isOwner;
+        $isPropertyAdminOnly  = ! $isSuper && ! $isOwner && ! empty($userData['is_admin_property']);
 
         // 1. Load active modules, sub-menus, and menu items in 3 queries
         $modules = $db->table('pms_modules')
@@ -345,12 +346,22 @@ abstract class BaseController extends Controller
             $authSubs   = [];
 
             foreach ($childSubs as $sub) {
+                // Admin Property is strictly prohibited from seeing Settings -> System
+                if ($isPropertyAdminOnly && in_array((string) ($sub['sub_key'] ?? ''), ['system', 'system_log'], true)) {
+                    continue;
+                }
+
                 $subId      = (int) $sub['id'];
                 $subAllowed = $hasFullPackageAccess || isset($allowedSubs[$subId]);
                 $childItems = $itemsBySub[$subId] ?? [];
                 $authItems  = [];
 
                 foreach ($childItems as $item) {
+                    $itemRoute = ltrim((string) ($item['route'] ?? ''), '/');
+                    if ($isPropertyAdminOnly && str_starts_with($itemRoute, 'setup/system')) {
+                        continue;
+                    }
+
                     $itemId = (int) $item['id'];
                     $inPackage = $isSuper || $packageAllowedItems === null || isset($packageAllowedItems[$itemId]);
                     if ($inPackage && ($hasFullPackageAccess || isset($allowedItems[$itemId]))) {

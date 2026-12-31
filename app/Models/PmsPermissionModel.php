@@ -165,7 +165,9 @@ class PmsPermissionModel extends PmsBaseModel
             ],
 
             'admin_property' => [
-                'all' => $full,
+                'all'               => $full,
+                'exclude_sub_menus' => ['system', 'system_log'],
+                'exclude_items'     => ['error_logs_info'],
             ],
 
             'it_manager' => [ // IT Manager
@@ -828,30 +830,63 @@ class PmsPermissionModel extends PmsBaseModel
             'can_export'   => (int) ($f['x'] ?? 0),
         ];
 
-        $allFlag     = $preset['all'] ?? null;
-        $modPresets  = $preset['modules'] ?? [];
-        $subPresets  = $preset['sub_menus'] ?? [];
-        $itemPresets = $preset['items'] ?? [];
+        $allFlag         = $preset['all'] ?? null;
+        $modPresets      = $preset['modules'] ?? [];
+        $subPresets      = $preset['sub_menus'] ?? [];
+        $itemPresets     = $preset['items'] ?? [];
+        $excludeSubMenus = array_flip($preset['exclude_sub_menus'] ?? []);
+        $excludeItems    = array_flip($preset['exclude_items'] ?? []);
 
         foreach ($modules as $mod) {
             $modId   = (int) $mod['id'];
             $modFlag = $allFlag ?? ($modPresets[$mod['module_key']] ?? null);
 
-            // Hanya centang level Modul jika seluruh modul memang diizinkan
-            if ($modFlag !== null) {
+            // Check if any sub-menu/item inside this module is explicitly excluded
+            $hasExcludedInMod = false;
+            foreach ($subsByMod[$modId] ?? [] as $chkSub) {
+                if (isset($excludeSubMenus[$chkSub['sub_key']])) {
+                    $hasExcludedInMod = true;
+                    break;
+                }
+                foreach ($itemsBySub[(int) $chkSub['id']] ?? [] as $chkItem) {
+                    if (isset($excludeItems[$chkItem['item_key']])) {
+                        $hasExcludedInMod = true;
+                        break 2;
+                    }
+                }
+            }
+
+            // Hanya centang level Modul jika seluruh modul memang diizinkan tanpa pengecualian
+            if ($modFlag !== null && ! $hasExcludedInMod) {
                 $permissions[] = $toRow($modId, null, null, $modFlag);
             }
 
             foreach ($subsByMod[$modId] ?? [] as $sub) {
+                if (isset($excludeSubMenus[$sub['sub_key']])) {
+                    continue;
+                }
+
                 $subId   = (int) $sub['id'];
                 $subFlag = $subPresets[$sub['sub_key']] ?? $modFlag;
 
-                // Hanya centang level Sub-Menu jika seluruh sub-menu memang diizinkan
-                if ($subFlag !== null) {
+                $hasExcludedInSub = false;
+                foreach ($itemsBySub[$subId] ?? [] as $chkItem) {
+                    if (isset($excludeItems[$chkItem['item_key']])) {
+                        $hasExcludedInSub = true;
+                        break;
+                    }
+                }
+
+                // Hanya centang level Sub-Menu jika seluruh sub-menu memang diizinkan tanpa pengecualian
+                if ($subFlag !== null && ! $hasExcludedInSub) {
                     $permissions[] = $toRow(null, $subId, null, $subFlag);
                 }
 
                 foreach ($itemsBySub[$subId] ?? [] as $item) {
+                    if (isset($excludeItems[$item['item_key']])) {
+                        continue;
+                    }
+
                     $itemId   = (int) $item['id'];
                     $itemFlag = $itemPresets[$item['item_key']] ?? $subFlag;
 

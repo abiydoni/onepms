@@ -493,6 +493,11 @@ class OnePmsSeeder extends Seeder
             if ($existing === 0) {
                 $permModel->applyStandardPreset((int) $role['id'], null);
             }
+
+            // Ensure Admin Property never holds Settings > System permissions even on re-seeded databases
+            if (($role['role_key'] ?? '') === 'admin_property') {
+                $permModel->applyStandardPreset((int) $role['id'], null);
+            }
         }
     }
 
