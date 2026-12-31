@@ -79,6 +79,35 @@
             </div>
 
             <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1"><?= ld('App.branch_property') ?></label>
+                <?php if (! empty($can_access_all_branches)): ?>
+                    <select name="branch_id" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
+                        <option value=""><?= ld('App.all_branches_ho') ?></option>
+                        <?php foreach ($branches ?? [] as $b): ?>
+                            <option value="<?= (int) $b['id'] ?>" <?= (int) old('branch_id', $user['branch_id'] ?? 0) === (int) $b['id'] ? 'selected' : '' ?>>
+                                <?= esc($b['code'] . ' — ' . $b['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php else: ?>
+                    <?php
+                        $lockedBranch = $scoped_branch ?? ($branches[0] ?? null);
+                        $lockedId     = $lockedBranch ? (int) $lockedBranch['id'] : (int) ($user['branch_id'] ?? 0);
+                        $lockedLabel  = $lockedBranch
+                            ? (($lockedBranch['code'] ?? '') . ' — ' . ($lockedBranch['name'] ?? ''))
+                            : pms_t('Properti Aktif', 'Active Property');
+                    ?>
+                    <input type="hidden" name="branch_id" value="<?= $lockedId ?: '' ?>">
+                    <div class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between">
+                        <span><?= esc($lockedLabel) ?></span>
+                        <span class="text-[10px] font-bold text-slate-400 flex items-center gap-1">
+                            <i class="cil-lock-locked"></i> <?= esc(pms_t('Terkunci', 'Locked')) ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="sm:col-span-2">
                 <label class="block text-xs font-bold text-slate-600 mb-1">
                     <?= ld('App.password') ?> <?= $user ? '<span class="text-slate-400 font-normal">' . esc(ld('App.password_leave_blank')) . '</span>' : '<span class="text-rose-500">*</span>' ?>
                 </label>

@@ -20,22 +20,62 @@ class UserRoleController extends BaseController
     /** GET /setup/users/roles — Daftar semua user + role-nya */
     public function index(): string
     {
-        $users = $this->userModel->select('id, full_name, username, email, shift, is_active')
-                                 ->orderBy('full_name', 'ASC')
-                                 ->findAll();
+        $canAllBranches = $this->canAccessAllBranches();
+        $scopedBranch   = $this->getScopedBranchId();
+        $maxManageLevel = $this->getMaxManageableRoleLevel();
+
+        $builder = $this->userModel->select('id, full_name, username, email, shift, branch_id, is_active')
+                                   ->orderBy('full_name', 'ASC');
+
+        if (! $canAllBranches) {
+            if ($scopedBranch !== null) {
+                $builder->where('branch_id', $scopedBranch);
+            } else {
+                $builder->where('id', (int) session('pms_user_id'));
+            }
+        }
+
+        if ($maxManageLevel < PmsRoleModel::LEVEL_SUPERADMIN) {
+            $hasRoleLevel = \Config\Database::connect()->fieldExists('role_level', 'pms_roles');
+            if ($hasRoleLevel) {
+                $builder->where(
+                    "id NOT IN (SELECT ur_hi.user_id FROM pms_user_roles ur_hi JOIN pms_roles r_hi ON r_hi.id = ur_hi.role_id WHERE ur_hi.revoked_at IS NULL AND r_hi.deleted_at IS NULL AND (r_hi.role_level > {$maxManageLevel} OR r_hi.is_superadmin = 1))",
+                    null,
+                    false
+                );
+            } else {
+                $builder->where(
+                    'id NOT IN (SELECT ur_hi.user_id FROM pms_user_roles ur_hi JOIN pms_roles r_hi ON r_hi.id = ur_hi.role_id WHERE ur_hi.revoked_at IS NULL AND r_hi.is_superadmin = 1)',
+                    null,
+                    false
+                );
+            }
+        }
+
+        $users = $builder->findAll();
 
         // Batch attach roles (termasuk pivot_id untuk tombol revoke!)
         $users = $this->userModel->attachRolesToUsers($users);
+        $roles = $this->roleModel->getActiveRoles();
+        if (empty($this->viewData['is_superadmin'])) {
+            $roles = array_values(array_filter($roles, static function ($r) use ($maxManageLevel) {
+                return empty($r['is_superadmin']) && PmsRoleModel::resolveRoleLevel($r) <= $maxManageLevel;
+            }));
+        }
 
         return view('setup/users/roles', array_merge($this->viewData, [
             'users' => $users,
-            'roles' => $this->roleModel->getActiveRoles(),
+            'roles' => $roles,
         ]));
     }
 
     /** GET /setup/users/roles/{user_id} — Detail role 1 user (JSON) */
     public function show(int $userId)
     {
+        if (! $this->canManageTargetUser($userId)) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak untuk user dari properti lain.']);
+        }
+
         $roles = db_connect()->table('pms_user_roles ur')
                      ->select('r.id, r.role_key, r.name, r.is_superadmin, ur.id as pivot_id, ur.assigned_at')
                      ->join('pms_roles r', 'r.id = ur.role_id')
@@ -55,6 +95,17 @@ class UserRoleController extends BaseController
 
         if ($userId <= 0 || $roleId <= 0) {
             return redirect()->back()->with('error', 'Pilih user dan role terlebih dahulu.');
+        }
+
+        if (! $this->canManageTargetUser($userId)) {
+            return redirect()->back()->with('error', pms_t('Anda tidak dapat mengatur role user dari properti lain.', 'You cannot manage roles for users from another property.'));
+        }
+
+        if (empty($this->viewData['is_superadmin'])) {
+            $roleRow = $this->roleModel->find($roleId);
+            if (! $roleRow || ! empty($roleRow['is_superadmin']) || PmsRoleModel::resolveRoleLevel($roleRow) > $this->getMaxManageableRoleLevel()) {
+                return redirect()->back()->with('error', pms_t('Anda tidak memiliki izin memberikan role yang lebih tinggi dari level Anda.', 'You cannot assign a role above your privilege tier.'));
+            }
         }
 
         $db  = db_connect();
@@ -102,8 +153,9 @@ class UserRoleController extends BaseController
         }
 
         $db    = db_connect();
+        $hasRl = $db->fieldExists('role_level', 'pms_roles');
         $pivot = $db->table('pms_user_roles ur')
-                    ->select('ur.id, ur.user_id, ur.role_id, r.is_superadmin')
+                    ->select('ur.id, ur.user_id, ur.role_id, r.role_key, r.is_superadmin' . ($hasRl ? ', r.role_level' : ''))
                     ->join('pms_roles r', 'r.id = ur.role_id')
                     ->where('ur.id', $pivotId)
                     ->where('ur.revoked_at', null)
@@ -111,6 +163,11 @@ class UserRoleController extends BaseController
 
         if (! $pivot) {
             return redirect()->back()->with('error', 'Role sudah dicabut atau tidak ditemukan.');
+        }
+
+        $pivotLvl = PmsRoleModel::resolveRoleLevel($pivot);
+        if (! $this->canManageTargetUser((int) $pivot['user_id']) || (empty($this->viewData['is_superadmin']) && (! empty($pivot['is_superadmin']) || $pivotLvl > $this->getMaxManageableRoleLevel()))) {
+            return redirect()->back()->with('error', pms_t('Anda tidak memiliki izin mencabut role user ini.', 'You do not have permission to revoke this user role.'));
         }
 
         // Cegah mencabut role superadmin terakhir
@@ -125,5 +182,30 @@ class UserRoleController extends BaseController
         ]);
 
         return redirect()->to('setup/users/roles')->with('success', 'Role berhasil dicabut.');
+    }
+
+    private function canManageTargetUser(int $userId): bool
+    {
+        if (! empty($this->viewData['is_superadmin'])) {
+            return true;
+        }
+        $target = $this->userModel->getUserWithRoles($userId);
+        if (! $target) {
+            return false;
+        }
+        $maxManage   = $this->getMaxManageableRoleLevel();
+        $targetLevel = (int) ($target['role_level'] ?? PmsRoleModel::LEVEL_STAFF);
+        if (! empty($target['is_superadmin']) || $targetLevel > $maxManage) {
+            return false;
+        }
+        if (! $this->canAccessAllBranches()) {
+            $scopedBranch = $this->getScopedBranchId();
+            if ($scopedBranch === null) {
+                return $userId === (int) session('pms_user_id');
+            }
+            return (int) ($target['branch_id'] ?? 0) === $scopedBranch;
+        }
+
+        return true;
     }
 }

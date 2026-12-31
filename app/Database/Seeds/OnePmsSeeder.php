@@ -21,10 +21,10 @@ class OnePmsSeeder extends Seeder
         $this->seedMenuItems($now);
         $this->seedRoles($now);
         $this->seedStandardPermissions();
-        $this->seedUsers($now);
         $this->seedRoomMaster();
         $this->seedAccountingMaster();
         $this->seedCompanyMaster($now);
+        $this->seedUsers($now);
         $this->seedHousekeepingMaster($now);
         $this->seedFnbMaster($now);
         $this->seedRebateMaster($now);
@@ -399,9 +399,11 @@ class OnePmsSeeder extends Seeder
     private function seedRoles(string $now): void
     {
         $roles = [
-            // 1. Executive & IT
-            ['role_key' => 'superadmin',        'name' => 'Super Administrator',               'description' => '[Executive] Akses penuh ke seluruh sistem tanpa batasan permission.', 'is_superadmin' => 1, 'is_active' => 1],
-            ['role_key' => 'manager',           'name' => 'General Manager (GM)',              'description' => '[Executive] Akses baca, laporan, dan persetujuan jurnal seluruh departemen.', 'is_superadmin' => 0, 'is_active' => 1],
+            // 1. Executive & IT (Hierarchy: superadmin=100, admin_onepms=80, admin_property=50, others=10)
+            ['role_key' => 'superadmin',        'name' => 'Super Administrator',               'description' => '[Executive] Akses penuh ke seluruh sistem & semua properti tanpa batasan.', 'is_superadmin' => 1, 'role_level' => 100, 'is_active' => 1],
+            ['role_key' => 'admin_onepms',      'name' => 'Admin OnePMS',                      'description' => '[OnePMS HQ] Administrator lintas properti OnePMS. Dapat mengelola semua properti & Admin Property, tetapi tidak dapat melihat/membuat/mengubah Super Administrator.', 'is_superadmin' => 0, 'role_level' => 80, 'is_active' => 1],
+            ['role_key' => 'admin_property',    'name' => 'Admin Property',                    'description' => '[Property Admin] Administrator khusus 1 properti/cabang. Hanya dapat mengelola operasional & user di propertinya sendiri (tidak dapat melihat Admin OnePMS & Super Administrator).', 'is_superadmin' => 0, 'role_level' => 50, 'is_active' => 1],
+            ['role_key' => 'manager',           'name' => 'General Manager (GM)',              'description' => '[Executive] Akses baca, laporan, dan persetujuan jurnal seluruh departemen.', 'is_superadmin' => 0, 'role_level' => 10, 'is_active' => 1],
             ['role_key' => 'om',                'name' => 'Operations Manager (OM)',           'description' => '[Executive] Pengawasan operasional FO, Housekeeping, F&B, Sales, dan Engineering.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'it_manager',        'name' => 'IT Manager',                        'description' => '[IT] Pengelolaan penuh pengaturan sistem, user, role, menu, lokalisasi, log, dan backup.', 'is_superadmin' => 0, 'is_active' => 1],
             ['role_key' => 'it_staff',          'name' => 'IT Staff / IT Support',             'description' => '[IT] Dukungan teknis sistem, bantuan akun user, log sistem, backup, dan work order IT.', 'is_superadmin' => 0, 'is_active' => 1],
@@ -453,7 +455,11 @@ class OnePmsSeeder extends Seeder
             ['role_key' => 'receiving',         'name' => 'Receiving Clerk',                   'description' => '[Accounting] Penerimaan barang dari supplier, verifikasi PO/invoice pembelian, dan update inventori.', 'is_superadmin' => 0, 'is_active' => 1],
         ];
 
+        $hasRoleLevel = $this->db->fieldExists('role_level', 'pms_roles');
         foreach ($roles as $row) {
+            if (! $hasRoleLevel) {
+                unset($row['role_level']);
+            }
             $exists = $this->db->table('pms_roles')->where('role_key', $row['role_key'])->get()->getRowArray();
             if (!$exists) {
                 $this->db->table('pms_roles')->insert(array_merge($row, [
@@ -461,11 +467,15 @@ class OnePmsSeeder extends Seeder
                     'updated_at' => $now,
                 ]));
             } else {
-                $this->db->table('pms_roles')->where('id', $exists['id'])->update([
+                $patch = [
                     'name'        => $row['name'],
                     'description' => $row['description'],
                     'updated_at'  => $now,
-                ]);
+                ];
+                if ($hasRoleLevel && isset($row['role_level'])) {
+                    $patch['role_level'] = $row['role_level'];
+                }
+                $this->db->table('pms_roles')->where('id', $exists['id'])->update($patch);
             }
         }
     }
@@ -494,19 +504,44 @@ class OnePmsSeeder extends Seeder
             'role_key'
         );
 
+        // Resolve main property branch for property-scoped accounts (Admin Property & Staff)
+        $mainBranchId = null;
+        if ($this->db->tableExists('pms_branches')) {
+            $mainBranch = $this->db->table('pms_branches')
+                ->select('id')
+                ->where('is_active', 1)
+                ->where('deleted_at', null)
+                ->orderBy('is_main', 'DESC')
+                ->orderBy('id', 'ASC')
+                ->limit(1)
+                ->get()->getRowArray();
+            if ($mainBranch) {
+                $mainBranchId = (int) $mainBranch['id'];
+            }
+        }
+
+        // Default accounts automatically seeded on every new hotel setup:
+        // 1. Super Admin (all properties, full system control)
+        // 2. Admin OnePMS (all properties, manages Admin Property & staff — cannot view/create/edit Super Admin)
+        // 3. Admin Property (locked to own property — cannot view/touch Admin OnePMS or Super Admin)
+        // 4. Sample operational staff (locked to own property)
         $users = [
-            ['username' => 'admin',        'email' => 'admin@onepms.com',   'full_name' => 'Administrator',     'role_key' => 'superadmin'],
-            ['username' => 'receptionist', 'email' => 'fo@onepms.com',      'full_name' => 'Siti Receptionist', 'role_key' => 'front_desk'],
-            ['username' => 'accountant',   'email' => 'acc@onepms.com',     'full_name' => 'Budi Accountant',   'role_key' => 'accountant'],
-            ['username' => 'fajar',        'email' => 'fajar@onepms.com',   'full_name' => 'Fajar Fahrodin',    'role_key' => 'superadmin'],
+            ['username' => 'admin',          'email' => 'admin@onepms.com',          'full_name' => 'Super Administrator', 'role_key' => 'superadmin',     'branch_id' => null],
+            ['username' => 'admin_onepms',   'email' => 'admin.onepms@onepms.com',   'full_name' => 'Admin OnePMS',        'role_key' => 'admin_onepms',   'branch_id' => null],
+            ['username' => 'admin_property', 'email' => 'admin.property@onepms.com', 'full_name' => 'Admin Property',      'role_key' => 'admin_property', 'branch_id' => $mainBranchId],
+            ['username' => 'receptionist',   'email' => 'fo@onepms.com',             'full_name' => 'Siti Receptionist',   'role_key' => 'front_desk',     'branch_id' => $mainBranchId],
+            ['username' => 'accountant',     'email' => 'acc@onepms.com',            'full_name' => 'Budi Accountant',     'role_key' => 'accountant',     'branch_id' => $mainBranchId],
+            ['username' => 'fajar',          'email' => 'fajar@onepms.com',          'full_name' => 'Fajar Fahrodin',      'role_key' => 'superadmin',     'branch_id' => null],
         ];
 
+        $hasBranchCol = $this->db->fieldExists('branch_id', 'pms_users');
+
         foreach ($users as $u) {
-            $roleKey = $u['role_key'];
+            $roleKey  = $u['role_key'];
             $existing = $this->db->table('pms_users')->where('username', $u['username'])->get()->getRowArray();
 
             if (!$existing) {
-                $this->db->table('pms_users')->insert([
+                $insertRow = [
                     'username'   => $u['username'],
                     'email'      => $u['email'],
                     'password'   => $password,
@@ -514,10 +549,20 @@ class OnePmsSeeder extends Seeder
                     'is_active'  => 1,
                     'created_at' => $now,
                     'updated_at' => $now,
-                ]);
+                ];
+                if ($hasBranchCol) {
+                    $insertRow['branch_id'] = $u['branch_id'];
+                }
+                $this->db->table('pms_users')->insert($insertRow);
                 $userId = $this->db->insertID();
             } else {
                 $userId = $existing['id'];
+                if ($hasBranchCol && empty($existing['branch_id']) && $u['branch_id'] !== null) {
+                    $this->db->table('pms_users')->where('id', $userId)->update([
+                        'branch_id'  => $u['branch_id'],
+                        'updated_at' => $now,
+                    ]);
+                }
             }
 
             $roleId = $roleMap[$roleKey] ?? null;

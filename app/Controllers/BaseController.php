@@ -25,12 +25,123 @@ abstract class BaseController extends Controller
         $this->session = service('session');
 
         // Load Authorized Menu & Routes for the UI (batched — 4 queries max instead of N+1)
-        [$authTree, $authRoutes, $isSuper] = $this->buildAuthorizedAccess();
-        $this->viewData['authorized_menu']      = $authTree;
-        $this->viewData['authorized_routes']    = $authRoutes;
-        $this->viewData['is_superadmin']        = $isSuper;
-        $this->viewData['active_business_date'] = $this->getBusinessDate();
-        $this->viewData['chat_unread_total']    = $this->getChatUnreadTotal();
+        [$authTree, $authRoutes, $isSuper, $actorRoleLevel] = $this->buildAuthorizedAccess();
+        $canAllBranches = $isSuper || $actorRoleLevel >= \App\Models\PmsRoleModel::LEVEL_ADMIN_ONEPMS;
+        $activeBranch   = $this->resolveActiveBranch($canAllBranches);
+        $this->viewData['authorized_menu']         = $authTree;
+        $this->viewData['authorized_routes']       = $authRoutes;
+        $this->viewData['is_superadmin']           = $isSuper;
+        $this->viewData['actor_role_level']        = $actorRoleLevel;
+        $this->viewData['can_access_all_branches'] = $canAllBranches;
+        $this->viewData['active_branch_id']        = $activeBranch ? (int) $activeBranch['id'] : null;
+        $this->viewData['active_branch']           = $activeBranch;
+        $this->viewData['active_business_date']    = $this->getBusinessDate();
+        $this->viewData['chat_unread_total']       = $this->getChatUnreadTotal();
+    }
+
+    /**
+     * Resolve and cache the logged-in user's property/branch context.
+     * Property-scoped users (Admin Property & Staff) always resolve to their assigned property (or main property fallback).
+     */
+    protected function resolveActiveBranch(bool $canAllBranches): ?array
+    {
+        $userId = (int) ($this->session->get('pms_user_id') ?? 0);
+        if ($userId <= 0) {
+            return null;
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            if (! $db->tableExists('pms_branches')) {
+                return null;
+            }
+
+            $userRow  = $db->table('pms_users')->select('branch_id')->where('id', $userId)->get()->getRowArray();
+            $branchId = ! empty($userRow['branch_id']) ? (int) $userRow['branch_id'] : null;
+            $branch   = null;
+
+            if ($branchId) {
+                $branch = $db->table('pms_branches')
+                    ->select('id, code, name')
+                    ->where('id', $branchId)
+                    ->where('deleted_at', null)
+                    ->get()->getRowArray();
+            }
+
+            if (! $branch && ! $canAllBranches) {
+                $branch = $db->table('pms_branches')
+                    ->select('id, code, name')
+                    ->where('is_active', 1)
+                    ->where('deleted_at', null)
+                    ->orderBy('is_main', 'DESC')
+                    ->orderBy('id', 'ASC')
+                    ->limit(1)
+                    ->get()->getRowArray();
+            }
+
+            $this->session->set([
+                'pms_branch_id'        => $branch ? (int) $branch['id'] : null,
+                'pms_branch_code'      => $branch['code'] ?? null,
+                'pms_branch_name'      => $branch['name'] ?? null,
+                'pms_can_all_branches' => $canAllBranches,
+            ]);
+
+            return $branch ?: null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Return numeric hierarchy level of the logged-in user (100=SuperAdmin, 80=Admin OnePMS, 50=Admin Property, 10=Staff).
+     */
+    protected function getActorRoleLevel(): int
+    {
+        return (int) ($this->viewData['actor_role_level'] ?? \App\Models\PmsRoleModel::LEVEL_STAFF);
+    }
+
+    /**
+     * True for SuperAdmin (100) and Admin OnePMS (80); false for Admin Property (50) and Staff (10).
+     */
+    protected function canAccessAllBranches(): bool
+    {
+        return ! empty($this->viewData['can_access_all_branches']);
+    }
+
+    /**
+     * Return the enforced branch/property ID for the current user.
+     * SuperAdmin & Admin OnePMS return null (all properties); Admin Property & Staff return their locked property ID.
+     */
+    protected function getScopedBranchId(): ?int
+    {
+        if ($this->canAccessAllBranches()) {
+            return null;
+        }
+
+        return ! empty($this->viewData['active_branch_id']) ? (int) $this->viewData['active_branch_id'] : null;
+    }
+
+    /**
+     * Highest target role_level that the current actor is permitted to view, assign, or manage:
+     * - SuperAdmin (100)     -> 100 (all roles & users)
+     * - Admin OnePMS (80)    -> 80  (Admin OnePMS, Admin Property & Staff — CANNOT see/create/edit SuperAdmin)
+     * - Admin Property (50)  -> 50  (Admin Property & Staff in own property — CANNOT see/touch Admin OnePMS or SuperAdmin)
+     * - Staff (<50)          -> 49  (Staff in own property only — CANNOT see/touch any Admin tier)
+     */
+    protected function getMaxManageableRoleLevel(): int
+    {
+        $lvl = $this->getActorRoleLevel();
+        if ($lvl >= \App\Models\PmsRoleModel::LEVEL_SUPERADMIN) {
+            return \App\Models\PmsRoleModel::LEVEL_SUPERADMIN;
+        }
+        if ($lvl >= \App\Models\PmsRoleModel::LEVEL_ADMIN_ONEPMS) {
+            return \App\Models\PmsRoleModel::LEVEL_ADMIN_ONEPMS;
+        }
+        if ($lvl >= \App\Models\PmsRoleModel::LEVEL_ADMIN_PROPERTY) {
+            return \App\Models\PmsRoleModel::LEVEL_ADMIN_PROPERTY;
+        }
+
+        return \App\Models\PmsRoleModel::LEVEL_ADMIN_PROPERTY - 1;
     }
 
     /**
@@ -105,7 +216,7 @@ abstract class BaseController extends Controller
     {
         $userId = session('pms_user_id');
         if (! $userId) {
-            return [[], [], false];
+            return [[], [], false, \App\Models\PmsRoleModel::LEVEL_STAFF];
         }
 
         $db        = \Config\Database::connect();
@@ -113,14 +224,15 @@ abstract class BaseController extends Controller
         $userData  = $userModel->getUserWithRoles((int) $userId);
 
         if (! $userData || empty($userData['is_active'])) {
-            return [[], [], false];
+            return [[], [], false, \App\Models\PmsRoleModel::LEVEL_STAFF];
         }
 
-        $isSuper = ! empty($userData['is_superadmin']);
-        $roleIds = array_column($userData['roles'] ?? [], 'id');
+        $isSuper   = ! empty($userData['is_superadmin']);
+        $roleLevel = (int) ($userData['role_level'] ?? ($isSuper ? \App\Models\PmsRoleModel::LEVEL_SUPERADMIN : \App\Models\PmsRoleModel::LEVEL_STAFF));
+        $roleIds   = array_column($userData['roles'] ?? [], 'id');
 
         if (! $isSuper && empty($roleIds)) {
-            return [[], [], false];
+            return [[], [], false, $roleLevel];
         }
 
         // 1. Load active modules, sub-menus, and menu items in 3 queries
@@ -223,6 +335,6 @@ abstract class BaseController extends Controller
             }
         }
 
-        return [$authorizedTree, $authorizedRoutes, $isSuper];
+        return [$authorizedTree, $authorizedRoutes, $isSuper, $roleLevel];
     }
 }

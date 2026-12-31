@@ -76,8 +76,11 @@ class PmsUserModel extends PmsBaseModel
             return null;
         }
 
+        $hasRoleLevel = $this->db->fieldExists('role_level', 'pms_roles');
+        $selectCols   = 'r.id, r.role_key, r.name, r.is_superadmin' . ($hasRoleLevel ? ', r.role_level' : '') . ', ur.id as pivot_id, ur.assigned_at';
+
         $roles = $this->db->table('pms_user_roles ur')
-                          ->select('r.id, r.role_key, r.name, r.is_superadmin, ur.id as pivot_id, ur.assigned_at')
+                          ->select($selectCols)
                           ->join('pms_roles r', 'r.id = ur.role_id')
                           ->where('ur.user_id', $userId)
                           ->where('ur.revoked_at', null)
@@ -85,15 +88,26 @@ class PmsUserModel extends PmsBaseModel
                           ->where('r.is_active', 1)
                           ->get()->getResultArray();
 
-        $user['roles'] = $roles;
-        $user['is_superadmin'] = false;
+        $user['roles']          = $roles;
+        $user['is_superadmin']  = false;
+        $maxLevel               = PmsRoleModel::LEVEL_STAFF;
 
-        foreach ($roles as $r) {
-            if (! empty($r['is_superadmin'])) {
+        foreach ($roles as &$r) {
+            $lvl             = PmsRoleModel::resolveRoleLevel($r);
+            $r['role_level'] = $lvl;
+            if ($lvl > $maxLevel) {
+                $maxLevel = $lvl;
+            }
+            if (! empty($r['is_superadmin']) || $lvl >= PmsRoleModel::LEVEL_SUPERADMIN) {
                 $user['is_superadmin'] = true;
-                break;
             }
         }
+        unset($r);
+
+        $user['role_level']              = $maxLevel;
+        $user['is_admin_onepms']         = ! $user['is_superadmin'] && $maxLevel >= PmsRoleModel::LEVEL_ADMIN_ONEPMS;
+        $user['is_admin_property']       = ! $user['is_superadmin'] && ! $user['is_admin_onepms'] && $maxLevel >= PmsRoleModel::LEVEL_ADMIN_PROPERTY;
+        $user['can_access_all_branches'] = $maxLevel >= PmsRoleModel::LEVEL_ADMIN_ONEPMS;
 
         return $user;
     }
@@ -107,9 +121,12 @@ class PmsUserModel extends PmsBaseModel
             return [];
         }
 
-        $userIds = array_column($users, 'id');
+        $userIds      = array_column($users, 'id');
+        $hasRoleLevel = $this->db->fieldExists('role_level', 'pms_roles');
+        $selectCols   = 'ur.id as pivot_id, ur.user_id, ur.assigned_at, r.id, r.role_key, r.name, r.is_superadmin' . ($hasRoleLevel ? ', r.role_level' : '') . ', r.is_active';
+
         $rows = $this->db->table('pms_user_roles ur')
-                         ->select('ur.id as pivot_id, ur.user_id, ur.assigned_at, r.id, r.role_key, r.name, r.is_superadmin, r.is_active')
+                         ->select($selectCols)
                          ->join('pms_roles r', 'r.id = ur.role_id')
                          ->whereIn('ur.user_id', $userIds)
                          ->where('ur.revoked_at', null)
@@ -120,12 +137,17 @@ class PmsUserModel extends PmsBaseModel
 
         $byUser = [];
         foreach ($rows as $row) {
+            $row['role_level'] = PmsRoleModel::resolveRoleLevel($row);
             $byUser[$row['user_id']][] = $row;
         }
 
         foreach ($users as &$u) {
-            $u['roles'] = $byUser[$u['id']] ?? [];
+            $u['roles']      = $byUser[$u['id']] ?? [];
+            $u['role_level'] = ! empty($u['roles'])
+                ? max(array_map(static fn ($r) => (int) ($r['role_level'] ?? 10), $u['roles']))
+                : PmsRoleModel::LEVEL_STAFF;
         }
+        unset($u);
 
         return $users;
     }

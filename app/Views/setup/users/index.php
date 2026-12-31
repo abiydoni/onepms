@@ -51,6 +51,7 @@
             </option>
         <?php endforeach; ?>
     </select>
+    <?php if (! empty($can_access_all_branches)): ?>
     <select name="branch_id" onchange="this.form.submit()"
             class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pms-primary/30">
         <option value=""><?= ld('App.all_branches') ?></option>
@@ -60,10 +61,17 @@
             </option>
         <?php endforeach; ?>
     </select>
+    <?php elseif (! empty($scoped_branch)): ?>
+    <div class="px-3 py-2 text-xs bg-slate-100 border border-slate-200 rounded-xl text-slate-700 font-bold flex items-center gap-1.5"
+         title="<?= esc(pms_t('Properti terkunci sesuai akun yang login', 'Property locked to your logged-in account')) ?>">
+        <i class="cil-lock-locked text-slate-400"></i>
+        <span><?= esc(($scoped_branch['code'] ?? '') . ' — ' . ($scoped_branch['name'] ?? '')) ?></span>
+    </div>
+    <?php endif; ?>
     <button type="submit" class="px-4 py-2 bg-pms-primary text-white text-xs font-bold rounded-xl hover:opacity-90">
         <?= ld('App.search') ?>
     </button>
-    <?php if (! empty($search) || ! empty($roleFilter) || ! empty($branchFilter)): ?>
+    <?php if (! empty($search) || ! empty($roleFilter) || (! empty($can_access_all_branches) && ! empty($branchFilter))): ?>
         <a href="<?= base_url('setup/users/list') ?>" class="px-3 py-2 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-200">
             <?= ld('App.reset') ?>
         </a>
@@ -120,8 +128,17 @@
                         <?php else: ?>
                             <div class="flex flex-wrap gap-1">
                                 <?php foreach ($user['roles'] as $r): ?>
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold
-                                        <?= ! empty($r['is_superadmin']) ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-blue-50 text-blue-700 border border-blue-200' ?>">
+                                    <?php
+                                        $rLvl = (int) ($r['role_level'] ?? \App\Models\PmsRoleModel::resolveRoleLevel($r));
+                                        $rCls = ! empty($r['is_superadmin']) || $rLvl >= 100
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                            : ($rLvl >= 80
+                                                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                                : ($rLvl >= 50
+                                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                    : 'bg-blue-50 text-blue-700 border border-blue-200'));
+                                    ?>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold <?= $rCls ?>">
                                         <?= esc($r['name']) ?>
                                     </span>
                                 <?php endforeach; ?>

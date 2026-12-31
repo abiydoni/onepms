@@ -160,6 +160,14 @@ class PmsPermissionModel extends PmsBaseModel
                 'all' => $full,
             ],
 
+            'admin_onepms' => [
+                'all' => $full,
+            ],
+
+            'admin_property' => [
+                'all' => $full,
+            ],
+
             'it_manager' => [ // IT Manager
                 'modules' => [
                     'setup' => $full,

@@ -168,22 +168,58 @@ class LoginController extends BaseController
         $roleIds     = array_values(array_map('intval', array_column($activeRoles, 'id')));
         $sessToken   = bin2hex(random_bytes(32));
 
+        $isSuper        = ! empty($userDetails['is_superadmin']);
+        $roleLevel      = (int) ($userDetails['role_level'] ?? \App\Models\PmsRoleModel::LEVEL_STAFF);
+        $canAllBranches = ! empty($userDetails['can_access_all_branches']) || $isSuper;
+        $branchId       = ! empty($user['branch_id']) ? (int) $user['branch_id'] : null;
+        $branch         = null;
+        $db             = \Config\Database::connect();
+
+        if ($db->tableExists('pms_branches')) {
+            if ($branchId) {
+                $branch = $db->table('pms_branches')
+                    ->select('id, code, name')
+                    ->where('id', $branchId)
+                    ->where('deleted_at', null)
+                    ->get()->getRowArray();
+            }
+            // Property-scoped users (Admin Property & Staff) without explicit branch_id auto-bind to the main active property
+            if (! $branch && ! $canAllBranches) {
+                $branch = $db->table('pms_branches')
+                    ->select('id, code, name')
+                    ->where('is_active', 1)
+                    ->where('deleted_at', null)
+                    ->orderBy('is_main', 'DESC')
+                    ->orderBy('id', 'ASC')
+                    ->limit(1)
+                    ->get()->getRowArray();
+                if ($branch) {
+                    $branchId = (int) $branch['id'];
+                }
+            }
+        }
+
         // Persist single active session token on pms_users
-        \Config\Database::connect()->table('pms_users')
+        $db->table('pms_users')
             ->where('id', (int) $user['id'])
             ->update(['active_session_token' => $sessToken]);
 
         $session->regenerate(true);
         $session->set([
-            'pms_user_id'       => (int) $user['id'],
-            'pms_user_name'     => $user['full_name'],
-            'pms_user_role'     => ! empty($roleNames) ? implode(' · ', $roleNames) : 'Staff',
-            'pms_user_role_ids' => $roleIds,
-            'pms_is_superadmin' => ! empty($userDetails['is_superadmin']),
-            'pms_session_token' => $sessToken,
-            'pms_device_id'     => $deviceId,
-            'pms_last_activity' => time(),
-            'logged_in'         => true,
+            'pms_user_id'          => (int) $user['id'],
+            'pms_user_name'        => $user['full_name'],
+            'pms_user_role'        => ! empty($roleNames) ? implode(' · ', $roleNames) : 'Staff',
+            'pms_user_role_ids'    => $roleIds,
+            'pms_is_superadmin'    => $isSuper,
+            'pms_role_level'       => $roleLevel,
+            'pms_can_all_branches' => $canAllBranches,
+            'pms_branch_id'        => $branchId,
+            'pms_branch_code'      => $branch['code'] ?? null,
+            'pms_branch_name'      => $branch['name'] ?? null,
+            'pms_session_token'    => $sessToken,
+            'pms_device_id'        => $deviceId,
+            'pms_last_activity'    => time(),
+            'logged_in'            => true,
         ]);
 
         SecurityGuard::logEvent('LOGIN_OK', 'INFO', $user['username'], (int) $user['id'], $deviceId ?: null, $ip, $ua, 'Authenticated [' . implode(', ', $roleNames) . ']');

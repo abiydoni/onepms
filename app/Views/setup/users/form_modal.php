@@ -52,14 +52,31 @@
         <!-- Cabang / Properti -->
         <div class="sm:col-span-2">
             <label class="block text-xs font-bold text-slate-600 mb-1"><?= ld('App.branch_property') ?></label>
-            <select name="branch_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-pms-primary outline-none text-xs bg-white">
-                <option value=""><?= ld('App.all_branches_ho') ?></option>
-                <?php foreach ($branches ?? [] as $b): ?>
-                    <option value="<?= (int) $b['id'] ?>" <?= (int) ($user['branch_id'] ?? 0) === (int) $b['id'] ? 'selected' : '' ?>>
-                        <?= esc($b['code'] . ' — ' . $b['name']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
+            <?php if (! empty($can_access_all_branches)): ?>
+                <select name="branch_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-pms-primary outline-none text-xs bg-white">
+                    <option value=""><?= ld('App.all_branches_ho') ?></option>
+                    <?php foreach ($branches ?? [] as $b): ?>
+                        <option value="<?= (int) $b['id'] ?>" <?= (int) ($user['branch_id'] ?? 0) === (int) $b['id'] ? 'selected' : '' ?>>
+                            <?= esc($b['code'] . ' — ' . $b['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php else: ?>
+                <?php
+                    $lockedBranch = $scoped_branch ?? ($branches[0] ?? null);
+                    $lockedId     = $lockedBranch ? (int) $lockedBranch['id'] : (int) ($user['branch_id'] ?? 0);
+                    $lockedLabel  = $lockedBranch
+                        ? (($lockedBranch['code'] ?? '') . ' — ' . ($lockedBranch['name'] ?? ''))
+                        : pms_t('Properti Aktif', 'Active Property');
+                ?>
+                <input type="hidden" name="branch_id" value="<?= $lockedId ?: '' ?>">
+                <div class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between">
+                    <span><?= esc($lockedLabel) ?></span>
+                    <span class="text-[10px] font-bold text-slate-400 flex items-center gap-1">
+                        <i class="cil-lock-locked"></i> <?= esc(pms_t('Terkunci', 'Locked')) ?>
+                    </span>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- Password -->
@@ -86,8 +103,13 @@
                            class="w-3.5 h-3.5 rounded accent-pms-primary" <?= $checked ? 'checked' : '' ?>>
                     <span class="font-semibold text-slate-700"><?= esc($r['name']) ?></span>
                 </span>
-                <?php if (! empty($r['is_superadmin'])): ?>
+                <?php $rLvl = \App\Models\PmsRoleModel::resolveRoleLevel($r); ?>
+                <?php if (! empty($r['is_superadmin']) || $rLvl >= 100): ?>
                     <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">SUPERADMIN</span>
+                <?php elseif ($rLvl >= 80): ?>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">ADMIN ONEPMS</span>
+                <?php elseif ($rLvl >= 50): ?>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">ADMIN PROPERTY</span>
                 <?php else: ?>
                     <code class="text-[10px] text-slate-400"><?= esc($r['role_key']) ?></code>
                 <?php endif; ?>
